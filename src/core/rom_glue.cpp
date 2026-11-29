@@ -15,6 +15,8 @@
 #include <lua/lua_manager.hpp>
 #include <paths/paths.hpp>
 
+void h2_init_plugin_files(); // borrowed hades2/plugin_files.cpp
+
 namespace
 {
 	// Hell2Modding src/main.cpp:1566-1574: give Lua the system allocator instead of the game's fixed-size pool.
@@ -67,6 +69,7 @@ static void rom_boot()
 	logf_("rom: symbol map has %zu names; InitLua at %p", big::hades2_symbol_to_address.m_map.size(), (void*)init_lua);
 	hooking::detour_hook_helper::add_queue<hook_sgg_ScriptManager_InitLua>("sgg::ScriptManager::InitLua", init_lua);
 	big::hades::lua::init_hooks();
+	h2_init_plugin_files(); // scan plugins_data for packages and queue the redirect (Hell2Modding main.cpp:3207, 3330)
 	logf_("rom: installing hooks");
 	g_hooking->enable();
 	LOG(INFO) << "Lua hooks installed";

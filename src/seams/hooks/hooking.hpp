@@ -11,8 +11,10 @@
 
 namespace big
 {
-	// Implemented in hooking.cpp on frida-gum. Returns the trampoline to the original, or nullptr on failure.
-	void* h2_install_replacement(const std::string& name, void* target, void* detour);
+	// Implemented in hooking.cpp on frida-gum. Installs detour on target and stores the function it must call next in
+	// *original. A second detour on the same target is chained in front of the first (as PolyHook stacks detours
+	// upstream): calls go new detour -> previous detour -> the game's function.
+	void h2_install_replacement(const std::string& name, void* target, void* detour, void** original);
 
 	class hooking
 	{
@@ -46,7 +48,7 @@ namespace big
 
 			static void install(const pending& p)
 			{
-				*p.original = h2_install_replacement(p.name, p.target, p.detour);
+				h2_install_replacement(p.name, p.target, p.detour, p.original);
 			}
 
 		public:

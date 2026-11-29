@@ -1,5 +1,7 @@
 // h2macos: borrowed from ReturnOfModdingBase src/toml_v2/config_file.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
 #pragma once
+#include <cstdlib>
+#include <cxxabi.h> // h2macos: type names for the "# Setting type:" comment
 #include "config_definition.hpp"
 #include "config_description.hpp"
 #include "toml_type_converter.hpp"
@@ -123,7 +125,11 @@ namespace toml_v2
 				}
 				else
 				{
-					stream_ << "# Setting type: " << type().name() << std::endl;
+					// h2macos: demangled, so clang's "d" reads "double" as MSVC's type name does on Windows.
+					int status      = 0;
+					char* demangled = abi::__cxa_demangle(type().name(), nullptr, nullptr, &status);
+					stream_ << "# Setting type: " << (status == 0 && demangled ? demangled : type().name()) << std::endl;
+					std::free(demangled);
 				}
 
 				stream_ << "# Default value: " << toml_type_converter::convert_to_string(*m_default_value);

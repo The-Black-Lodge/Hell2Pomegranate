@@ -3,6 +3,9 @@
 
 #include "logger/logger.hpp"
 
+#include <mutex>
+#include <unordered_map>
+
 extern "C"
 {
 #include "frida-gum.h"
@@ -10,25 +13,57 @@ extern "C"
 
 namespace big
 {
-	void* h2_install_replacement(const std::string& name, void* target, void* detour)
+	namespace
 	{
+		struct chain_top
+		{
+			void* detour;
+			void** original; // where the current top detour finds the function after it
+		};
+		std::unordered_map<void*, chain_top> g_chains;
+		std::mutex g_chains_mutex;
+	} // namespace
+
+	void h2_install_replacement(const std::string& name, void* target, void* detour, void** original)
+	{
+		*original = nullptr;
 		if (!target)
 		{
 			LOG(ERROR) << "Hook " << name << ": no target address";
-			return nullptr;
+			return;
 		}
+		std::scoped_lock lock(g_chains_mutex);
 		gum_init_embedded();
 		GumInterceptor* interceptor = gum_interceptor_obtain();
-		gpointer original           = nullptr;
-		const auto rc               = gum_interceptor_replace(interceptor, target, detour, &original, nullptr);
+
+		const auto existing = g_chains.find(target);
+		if (existing != g_chains.end())
+		{
+			// Re-point the target at the new detour; the old top now calls the fresh trampoline to the game function.
+			gum_interceptor_revert(interceptor, target);
+		}
+
+		gpointer trampoline = nullptr;
+		const auto rc       = gum_interceptor_replace(interceptor, target, detour, &trampoline, nullptr);
 		g_object_unref(interceptor);
 		if (rc != GUM_REPLACE_OK)
 		{
 			LOG(ERROR) << "Hook " << name << " at " << target << " failed (frida-gum " << (int)rc << ")";
-			return nullptr;
+			return;
 		}
-		LOG(DEBUG) << "Hooked " << name << " at " << target;
-		return original;
+
+		if (existing != g_chains.end())
+		{
+			*existing->second.original = trampoline;
+			*original                  = existing->second.detour;
+			LOG(DEBUG) << "Hooked " << name << " at " << target << " (chained in front of an existing detour)";
+		}
+		else
+		{
+			*original = trampoline;
+			LOG(DEBUG) << "Hooked " << name << " at " << target;
+		}
+		g_chains[target] = {detour, original};
 	}
 
 	hooking::hooking()
