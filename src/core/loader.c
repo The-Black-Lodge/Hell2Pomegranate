@@ -95,14 +95,38 @@ static void open_console(const char *dir, const char *log_path) {
 		"TAIL=$!\n"
 		"while kill -0 \"$GAME_PID\" 2>/dev/null; do sleep 1; done\n"
 		"sleep 1; kill \"$TAIL\" 2>/dev/null\n"
-		"echo; echo '[h2macos] Hades II exited.'\n"
-		"exit 0\n",
+		"exit 0\n", // a clean exit closes the window (see the settings file below)
 		getpid(), log_path);
 	fclose(f);
 	chmod(script, 0755);
 
+	// Open it through a Terminal settings file whose "when the shell exits" action is "close if the shell exited
+	// cleanly" (shellExitAction 1), so the window closes with the game (#18). Opening a .terminal file applies
+	// those settings to the new window only: no Terminal profile is added, and no Automation permission is needed.
+	char settings[1100];
+	snprintf(settings, sizeof settings, "%s/h2macos-console.terminal", dir);
+	f = fopen(settings, "w");
+	if (!f) { logf_("console: could not write %s", settings); return; }
+	fprintf(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+		"<plist version=\"1.0\">\n<dict>\n"
+		"\t<key>name</key><string>h2macos console</string>\n"
+		"\t<key>type</key><string>Window Settings</string>\n"
+		"\t<key>ProfileCurrentVersion</key><real>2.07</real>\n"
+		"\t<key>CommandString</key><string>");
+	for (const char *c = script; *c; c++) { // XML-escape the path
+		if (*c == '&') fputs("&amp;", f); else if (*c == '<') fputs("&lt;", f); else if (*c == '>') fputs("&gt;", f); else fputc(*c, f);
+	}
+	fprintf(f, "</string>\n"
+		"\t<key>RunCommandAsShell</key><false/>\n"
+		"\t<key>shellExitAction</key><integer>1</integer>\n"
+		"\t<key>columnCount</key><integer>140</integer>\n"
+		"\t<key>rowCount</key><integer>36</integer>\n"
+		"</dict>\n</plist>\n");
+	fclose(f);
+
 	pid_t pid;
-	char *argv[] = {"/usr/bin/open", "-a", "Terminal", script, NULL};
+	char *argv[] = {"/usr/bin/open", settings, NULL};
 	int rc = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
 	logf_("console: open Terminal -> %s", rc == 0 ? "spawned" : strerror(rc));
 }

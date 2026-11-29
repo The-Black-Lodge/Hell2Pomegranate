@@ -45,7 +45,7 @@ Mods go in `~/Library/Application Support/h2macos/plugins/` ([ADR 0004](docs/adr
 Then launch Hades II from Steam.
 
 - **Overlay:** nothing shows at the main menu. Once a save is loaded, F10 (or Fn+F10) or Insert opens the overlay: a menu bar with a Mods menu holding each mod's entry, plus the mods' own windows. While it's open, clicks and typing on ImGui windows don't reach the game.
-- **Console:** a Terminal window titled "h2macos console" shows the log. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos-General.cfg`.
+- **Console:** a Terminal window titled "h2macos console" shows the log and closes by itself when the game quits. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos-General.cfg`.
 - **Logs:** `~/Library/Logs/h2macos/probe.log` (everything, including the game's own output) and `~/Library/Application Support/h2macos/LogOutput.log` (the mod loader's log, as on Windows).
 
 To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of game files*, which restores the original library. Your installation is changed in one place only: `install.sh` renames `Contents/Frameworks/libsdkencryptedappticket.dylib` to `libsdkencryptedappticket.orig.dylib` and puts the proxy in its place. It also keeps a backup copy in `~/Library/Application Support/h2macos/backup`.
