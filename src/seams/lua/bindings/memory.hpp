@@ -7,4 +7,9 @@
 namespace lua::memory
 {
 	void bind(sol::table& state);
+
+	// h2macos: drops every dynamic_hook Lua callback (the hooks stay installed and pass calls through). Called while
+	// the game's Lua state is closing (lua_manager_extension delete_everything, on a save load and at quit), when the
+	// callbacks' references can still be released. Upstream keeps them in the mods' module data, destroyed there too.
+	void release_dynamic_hook_callbacks();
 } // namespace lua::memory

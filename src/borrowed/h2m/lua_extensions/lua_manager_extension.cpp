@@ -4,6 +4,7 @@
 
 #include "bindings/gui_ext.hpp"
 #include "bindings/hades/data.hpp"
+#include <lua/bindings/memory.hpp>
 #include "bindings/hades/draw.hpp"
 #include "bindings/hades/inputs.hpp"
 #include "bindings/lpeg.hpp"
@@ -21,6 +22,8 @@ namespace big::lua_manager_extension
 		std::scoped_lock l(g_manager_mutex);
 
 		lua::hades::inputs::vanilla_key_callbacks.clear();
+		// h2macos: rom.memory dynamic_hook callbacks live in this state too; upstream keeps them in module data (#22).
+		lua::memory::release_dynamic_hook_callbacks();
 
 		g_is_lua_state_valid = false;
 
