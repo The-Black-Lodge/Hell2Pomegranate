@@ -1,3 +1,5 @@
+> **Correction (2026-11-28, from [mac-symbol-map.md](mac-symbol-map.md)):** `PlatformOpenFile` is present on Mac as `FileStreamOpen` (0x10005a1d8, extra leading `IFileSystem*`). `CreateStream`/`CreateStreamWithRetry` are inlined, but one hook on `FileStreamOpen` covers them.
+
 # Priority mods: Zagreus Journey and Jowday mods
 
 Gathered 2026-11-28 at the user's request. Facts only, no decisions. Downloaded from Thunderstore (latest versions) into the session scratchpad and only grepped/inspected; nothing was executed.

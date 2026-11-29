@@ -1,7 +1,7 @@
 # Do Windows-built mod assets load in the Mac build?
 
 Type: research
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -15,3 +15,12 @@ Spot checks so far ([priority mods](../research/priority-mods.md)): same `.pkg` 
 - Anything else the Mac build reads from a platform folder that mods would need to mirror.
 
 Static analysis only. Findings go in `../research/mod-asset-compat.md`. If an asset type can't be read, say whether conversion is feasible.
+
+## Answer
+
+Yes, unchanged. The Mac build itself ships Windows-built assets (package texture names are `..\Temp\Win\Atlases\…`, text files are CRLF), so mod assets are in the formats it already reads.
+- Packages: the same LZ4 v7 container; textures are BC7, plus a few BGRA8 (the same set vanilla Mac uses); manifests are atlas v4 on both sides.
+- Bink: `libBink2MacArm64` accepts `KB2j` and `KB2n` (it rejects only `KB2l`). FMOD banks (FMT 142) and FSB5 Vorbis are identical. `thing_bin` is `SGB1` v12 on both.
+- Mac Hades II has no platform folder (only `Content/Shaders/Metal`). Its layout matches Windows (`Maps/bin`, `Packages/1080p`, `Movies/1080p`, `Audio/Desktop`). No conversion is needed. What remains is the loader's file redirection.
+
+Details: [mod asset compat](../research/mod-asset-compat.md)
