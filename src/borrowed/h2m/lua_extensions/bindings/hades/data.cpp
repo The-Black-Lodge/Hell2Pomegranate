@@ -261,8 +261,8 @@ namespace lua::hades::data
 
 		ns["SJSON_DATA_DIR_NAME"] = sjson_overlay::SJSON_DATA_DIR_NAME;
 
-		// h2macos: the rest of rom.data (including the draw_* functions from draw.cpp) is not ported yet.
-		for (const char* fn : {"reload_game_data", "get_string_from_hash_guid", "get_hash_guid_from_string", "load_package_overrides_get", "load_package_overrides_set", "add_granny_file", "add_package_file", "register_sjson_file", "register_content_directory", "register_file_redirect", "register_plugin_file", "draw_set_visible", "draw_dump_pool_stats", "draw_populate_entry_textures", "draw_set_mesh_visible", "draw_swap_to_variant", "draw_restore_stock"})
+		// h2macos: the rest of rom.data is not ported yet, nor are the draw_* functions draw.cpp leaves out (see there).
+		for (const char* fn : {"reload_game_data", "get_string_from_hash_guid", "get_hash_guid_from_string", "load_package_overrides_get", "load_package_overrides_set", "add_granny_file", "add_package_file", "register_sjson_file", "register_content_directory", "register_file_redirect", "register_plugin_file", "draw_set_visible", "draw_dump_pool_stats", "draw_populate_entry_textures", "draw_swap_to_variant", "draw_restore_stock"})
 		{
 			const std::string full = std::format("rom.data.{}", fn);
 			ns.set_function(fn,

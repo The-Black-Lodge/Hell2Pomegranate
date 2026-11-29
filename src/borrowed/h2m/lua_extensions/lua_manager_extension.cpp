@@ -4,6 +4,7 @@
 
 #include "bindings/gui_ext.hpp"
 #include "bindings/hades/data.hpp"
+#include "bindings/hades/draw.hpp"
 #include "bindings/hades/inputs.hpp"
 #include "bindings/lpeg.hpp"
 #include "bindings/paths_ext.hpp"
@@ -316,6 +317,7 @@ namespace big::lua_manager_extension
 		// h2macos: only the first slice's bindings; the rest raise "not yet supported on macOS" (ADR 0003 pattern).
 		h2_bind_not_yet_supported(lua_ext);
 		lua::hades::data::bind(state, lua_ext);
+		lua::hades::draw::bind(state, lua_ext);
 		lua::hades::inputs::bind(state, lua_ext);
 		lua::gui_ext::bind(lua_ext);
 		lua::lpeg::bind(lua_ext);
