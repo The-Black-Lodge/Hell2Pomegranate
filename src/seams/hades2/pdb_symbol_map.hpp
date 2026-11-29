@@ -1,0 +1,36 @@
+// h2macos platform seam for Hell2Modding src/hades2/pdb_symbol_map.hpp @ a800697.
+//
+// Upstream fills hades2_symbol_to_address from the game's PDB: demangled names without parameter lists
+// ("sgg::ScriptManager::Load", "lua_pcallk"), with _2, _3... appended on collisions. The Mac executable
+// carries the same names in its symbol table (#4), so the map is filled the same way from there, on first use.
+#pragma once
+
+#include "memory/gm_address.hpp"
+
+#include <string>
+#include <unordered_map>
+
+namespace big
+{
+	struct hades2_symbol_map
+	{
+		std::unordered_map<std::string, gmAddress> m_map;
+		bool m_loaded = false;
+
+		void load_if_needed();
+
+		gmAddress& operator[](const std::string& name)
+		{
+			load_if_needed();
+			return m_map[name];
+		}
+
+		bool contains(const std::string& name)
+		{
+			load_if_needed();
+			return m_map.contains(name);
+		}
+	};
+
+	inline hades2_symbol_map hades2_symbol_to_address;
+} // namespace big

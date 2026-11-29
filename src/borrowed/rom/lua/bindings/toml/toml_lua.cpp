@@ -20,6 +20,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 */
 
 #include "sol/forward.hpp"
+#include "h2macos/mod_path.hpp" // h2macos: Mod path normalisation
 
 #include <cstddef>
 #include <exception>
@@ -83,7 +84,7 @@ extern "C"
 {
 #endif
 
-	int encode(lua_State* L)
+	static int encode(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		try
 		{
@@ -129,7 +130,7 @@ extern "C"
 		}
 	}
 
-	int encodeToFile(lua_State* L)
+	static int encodeToFile(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		try
 		{
@@ -142,13 +143,13 @@ extern "C"
 
 				if (auto fp = sol::stack::get<std::optional<std::string>>(L, 2))
 				{
-					filePath = *fp;
+					filePath = h2_mod_path(*fp); // h2macos: Mod path
 				}
 				else if (auto fileAndOptions = sol::stack::get<std::optional<sol::table>>(L, 2))
 				{
 					if ((*fileAndOptions)["file"].get_type() == sol::type::string)
 					{
-						filePath = (*fileAndOptions)["file"].get<std::string>();
+						filePath = h2_mod_path((*fileAndOptions)["file"].get<std::string>()); // h2macos: Mod path
 					}
 					else
 					{
@@ -221,7 +222,7 @@ extern "C"
 		return 0;
 	}
 
-	int decode(lua_State* L)
+	static int decode(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		sol::state_view state(L);
 		auto res = getTableFromStringInState(state);
@@ -254,7 +255,7 @@ extern "C"
 		}
 	}
 
-	int decodeFromFile(lua_State* L)
+	static int decodeFromFile(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		try
 		{
@@ -266,7 +267,7 @@ extern "C"
 
 				try
 				{
-					toml::table tomlTable = toml::parse_file(*filePath);
+					toml::table tomlTable = toml::parse_file(h2_mod_path(*filePath)); // h2macos: Mod path
 					auto luaTable         = state.create_table();
 					tomlToLuaTable(&tomlTable, luaTable, options);
 
@@ -306,13 +307,13 @@ extern "C"
 		}
 	}
 
-	int toJSON(lua_State* L)
+	static int toJSON(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		auto flags = tableToFormatFlags(sol::stack::check_get<sol::table>(L, 2));
 		return tomlTo<toml::json_formatter>(sol::state_view(L), flags);
 	}
 
-	int toYAML(lua_State* L)
+	static int toYAML(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		auto flags = tableToFormatFlags(sol::stack::check_get<sol::table>(L, 2));
 		return tomlTo<toml::yaml_formatter>(sol::state_view(L), flags);

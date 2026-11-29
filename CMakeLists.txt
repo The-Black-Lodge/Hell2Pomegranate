@@ -46,18 +46,25 @@ add_library(h2lua OBJECT
 	src/lua/lapi_missing.cpp
 	${lua522_SOURCE_DIR}/liolib.c
 	${lua522_SOURCE_DIR}/loslib.c
-	${lua522_SOURCE_DIR}/loadlib.c)
+	${lua522_SOURCE_DIR}/loadlib.c
+	${lpeg_SOURCE_DIR}/lpcap.c
+	${lpeg_SOURCE_DIR}/lpcode.c
+	${lpeg_SOURCE_DIR}/lpcset.c
+	${lpeg_SOURCE_DIR}/lpprint.c
+	${lpeg_SOURCE_DIR}/lptree.c
+	${lpeg_SOURCE_DIR}/lpvm.c)
 target_include_directories(h2lua PUBLIC ${lua522_SOURCE_DIR})
 target_compile_definitions(h2lua PUBLIC LUA_USE_MACOSX)
 target_compile_options(h2lua PRIVATE -w)
 
-# Borrowed ReturnOfModdingBase files (src/borrowed/rom, at upstream's relative paths) and the macOS platform
-# seams they call (src/seams, same paths and shapes as upstream's Windows versions). ADR 0003.
-file(GLOB_RECURSE H2_ROM_SOURCES CONFIGURE_DEPENDS src/borrowed/rom/*.cpp src/seams/*.cpp)
-add_library(h2rom STATIC ${H2_ROM_SOURCES})
-target_include_directories(h2rom PUBLIC src/seams src/borrowed/rom)
+# Borrowed ReturnOfModdingBase and Hell2Modding files (src/borrowed/{rom,h2m}, at upstream's relative paths), the
+# macOS platform seams they call (src/seams, same paths and shapes as upstream's Windows versions), and the glue to
+# our core. ADR 0003.
+file(GLOB_RECURSE H2_ROM_SOURCES CONFIGURE_DEPENDS src/borrowed/rom/*.cpp src/borrowed/h2m/*.cpp src/seams/*.cpp)
+add_library(h2rom STATIC ${H2_ROM_SOURCES} src/core/rom_glue.cpp)
+target_include_directories(h2rom PUBLIC src/seams src/borrowed/rom src/borrowed/h2m src/core)
 target_compile_definitions(h2rom PUBLIC SOL_ALL_SAFETIES_ON=1 SOL_NO_CHECK_NUMBER_PRECISION=1)
-target_link_libraries(h2rom PUBLIC rom_deps sol2 imgui h2lua)
+target_link_libraries(h2rom PUBLIC rom_deps sol2 imgui h2lua frida_gum sdl2_headers)
 # Borrowed code expects Hell2Modding's precompiled common.hpp; ours is the macOS seam version.
 target_precompile_headers(h2rom PRIVATE src/seams/common.hpp)
 target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header)
@@ -66,8 +73,7 @@ add_library(h2macos SHARED
 	src/core/loader.c
 	src/core/frame.mm
 	src/core/render.mm
-	src/core/input.mm
-	src/core/lua_boot.cpp)
+	src/core/input.mm)
 add_dependencies(h2macos link_stub)
 set_target_properties(h2macos PROPERTIES
 	OUTPUT_NAME sdkencryptedappticket
@@ -77,7 +83,7 @@ set_target_properties(h2macos PROPERTIES
 	LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_include_directories(h2macos PRIVATE src/core)
 target_compile_options(h2macos PRIVATE -Wall $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
-target_link_libraries(h2macos PRIVATE h2lua sol2 frida_gum imgui sdl2_headers ${H2_GAME_LUA_LINK_FLAGS}
+target_link_libraries(h2macos PRIVATE h2rom h2lua sol2 frida_gum imgui sdl2_headers ${H2_GAME_LUA_LINK_FLAGS}
 	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit"
 	"-Wl,-reexport_library,${H2_STUB}" -Wl,-dead_strip
 	-Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0)

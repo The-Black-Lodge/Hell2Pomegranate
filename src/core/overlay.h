@@ -22,18 +22,21 @@ bool h2_overlay_filter_event(const void *ev);
 // Main thread, from the SDL_GetMouseState hook. True hides mouse buttons from the game.
 bool h2_overlay_hide_mouse_buttons(void);
 
+// rom_glue.cpp: start the borrowed Lua layer (config, logger, Lua hooks). Called once from the dylib constructor.
+void h2_rom_boot(void);
+// Borrowed inputs.cpp (h2macos divergence): a key press the game will see, for rom.inputs.on_key_pressed.
+void h2_inputs_key_down(int sdl_keycode, int sdl_mod);
+
 #ifdef __cplusplus
 }
 
-#include <functional>
 #include <mutex>
-#include <string>
 struct ImDrawData;
 struct ImGuiIO;
 
 // ---- frame.mm (main thread) ----
-// Stand-in for ReturnOfModdingBase's lua_manager_extension::g_manager_mutex. Held around the frame build,
-// so Lua ImGui callbacks run under it, as in Hell2Modding (src/gui/renderer.cpp:341-348).
+// The Lua manager mutex (Hell2Modding lua_manager_extension::g_manager_mutex). The frame build holds it, so Lua
+// ImGui callbacks run under it, as in Hell2Modding (src/gui/renderer.cpp:341-348). Defined in rom_glue.cpp.
 std::recursive_mutex &h2_lua_mutex();
 bool h2_gui_is_open();
 void h2_gui_toggle();
@@ -42,13 +45,11 @@ bool h2_frames_active();
 bool h2_want_capture_mouse();
 bool h2_want_capture_keyboard();
 
-// The kinds of ImGui callback a mod can register (rom.gui), see ReturnOfModdingBase lua_manager.cpp:473-562.
-enum class h2_gui_kind {
-	always,    // gui.add_always_draw_imgui: every built frame, open or closed
-	menu_bar,  // gui.add_to_menu_bar: inside the mod's submenu under "Mods"
-	open_only, // gui.add_imgui: only while the overlay is open
-};
-void h2_gui_add(h2_gui_kind kind, std::string owner, std::function<void()> fn);
+// ---- rom_glue.cpp: the mods' ImGui callbacks (ReturnOfModdingBase lua_manager.cpp:473-562) ----
+void h2_rom_process_file_watcher_queue(); // ReLoad hot reload; every built frame
+void h2_rom_always_draw();                // rom.gui.add_always_draw_imgui; every built frame
+void h2_rom_draw_menu_bar_callbacks();    // rom.gui.add_to_menu_bar; one submenu per mod, inside "Mods"
+void h2_rom_draw_independent_gui();       // rom.gui.add_imgui; only while the overlay is open
 
 // ---- input.mm (main thread) ----
 void h2_input_feed(ImGuiIO &io, const void *sdl_event);

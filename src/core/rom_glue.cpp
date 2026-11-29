@@ -1,0 +1,127 @@
+// Glue between h2macos's core (proxy loader, overlay) and the borrowed ReturnOfModdingBase / Hell2Modding Lua layer
+// (ADR 0003). Compiled with the borrowed code's settings (prelude, include paths), so it can use their headers.
+//
+// Startup follows Hell2Modding's order (src/main.cpp:2795, 3228-3232, 3316, 3080, 3511): rom::init, mod root and
+// file manager, general config, logger, then the Lua hooks. The Lua manager itself is created later, when the game
+// loads "Main.lua" (hades_lua.hpp hook_in).
+#include "hades2/hades_lua.hpp"
+#include "lua_extensions/lua_manager_extension.hpp"
+#include "overlay.h"
+
+#include <config/config.hpp>
+#include <file_manager/file_manager.hpp>
+#include <hades2/pdb_symbol_map.hpp>
+#include <hooks/hooking.hpp>
+#include <lua/lua_manager.hpp>
+#include <paths/paths.hpp>
+
+namespace
+{
+	// Hell2Modding src/main.cpp:1566-1574: give Lua the system allocator instead of the game's fixed-size pool.
+	void hook_sgg_ScriptManager_InitLua()
+	{
+		auto LuaMemoryPoolSize = big::hades2_symbol_to_address["sgg::ConfigOptions::LuaMemoryPoolSize"].as<int*>();
+		if (LuaMemoryPoolSize)
+		{
+			*LuaMemoryPoolSize = 0;
+			LOG(INFO) << "Setting LuaMemoryPoolSize to " << *LuaMemoryPoolSize << ", mods will hit the limit otherwise.";
+		}
+		else
+		{
+			LOG(ERROR) << "sgg::ConfigOptions::LuaMemoryPoolSize not found";
+		}
+		return big::g_hooking->get_original<hook_sgg_ScriptManager_InitLua>()();
+	}
+} // namespace
+
+std::recursive_mutex& h2_lua_mutex()
+{
+	return big::lua_manager_extension::g_manager_mutex;
+}
+
+static void rom_boot()
+{
+	using namespace big;
+
+	if (!rom::is_rom_enabled())
+	{
+		logf_("rom: disabled by rom_enabled (environment or argument)");
+		return;
+	}
+
+	// Lua API: Namespace
+	// Name: rom
+	rom::init("Hell2Modding", "Hades II", "rom"); // Loader identity: Hell2Modding to mods (ADR 0003)
+
+	g_file_manager.init(paths::get_project_root_folder());
+	paths::init_dump_file_path();
+	config::init_general();
+
+	static auto logger_instance = std::make_unique<logger>("h2macos", g_file_manager.get_project_file("./LogOutput.log"));
+	LOG(INFO) << "h2macos, loader identity " << rom::g_project_name << " " << big::version::VERSION_NUMBER;
+	Logger::FlushQueue();
+
+	static hooking hooking_instance;
+	logf_("rom: loading the symbol map");
+	const auto init_lua = big::hades2_symbol_to_address["sgg::ScriptManager::InitLua"];
+	logf_("rom: symbol map has %zu names; InitLua at %p", big::hades2_symbol_to_address.m_map.size(), (void*)init_lua);
+	hooking::detour_hook_helper::add_queue<hook_sgg_ScriptManager_InitLua>("sgg::ScriptManager::InitLua", init_lua);
+	big::hades::lua::init_hooks();
+	logf_("rom: installing hooks");
+	g_hooking->enable();
+	LOG(INFO) << "Lua hooks installed";
+	Logger::FlushQueue();
+}
+
+// Runs from the dylib constructor (C), so no exception may escape it.
+extern "C" void h2_rom_boot(void)
+{
+	try
+	{
+		rom_boot();
+		logf_("rom: boot done");
+	}
+	catch (const std::exception& e)
+	{
+		logf_("rom: boot failed: %s", e.what());
+	}
+	catch (...)
+	{
+		logf_("rom: boot failed: unknown exception");
+	}
+	Logger::FlushQueue();
+}
+
+// ---- called by the overlay's frame build (src/core/frame.mm), main thread, under h2_lua_mutex() ----
+
+void h2_rom_process_file_watcher_queue()
+{
+	if (big::g_lua_manager)
+	{
+		big::g_lua_manager->process_file_watcher_queue();
+	}
+}
+
+void h2_rom_always_draw()
+{
+	if (big::g_lua_manager)
+	{
+		big::g_lua_manager->always_draw_independent_gui();
+	}
+}
+
+void h2_rom_draw_menu_bar_callbacks()
+{
+	if (big::g_lua_manager)
+	{
+		big::g_lua_manager->draw_menu_bar_callbacks();
+	}
+}
+
+void h2_rom_draw_independent_gui()
+{
+	if (big::g_lua_manager)
+	{
+		big::g_lua_manager->draw_independent_gui();
+	}
+}

@@ -26,6 +26,31 @@ static ImGuiKey map_key(SDL_Keycode k) {
 	}
 }
 
+// Windows virtual-key code for an SDL key (winuser.h values). Key codes are VK codes on macOS too (ADR 0003): passed
+// to ImGui as the native keycode, they make io.KeysDown[VK_*] (used by the borrowed ImGui.Hotkey widget) match Windows.
+static int map_vk(SDL_Keycode k) {
+	if (k >= SDLK_a && k <= SDLK_z) return 'A' + (k - SDLK_a);
+	if (k >= SDLK_0 && k <= SDLK_9) return '0' + (k - SDLK_0);
+	if (k >= SDLK_F1 && k <= SDLK_F12) return 0x70 + (k - SDLK_F1);
+	if (k >= SDLK_F13 && k <= SDLK_F24) return 0x7C + (k - SDLK_F13);
+	if (k >= SDLK_KP_1 && k <= SDLK_KP_9) return 0x61 + (k - SDLK_KP_1);
+	switch (k) {
+	case SDLK_BACKSPACE: return 0x08; case SDLK_TAB: return 0x09; case SDLK_RETURN: return 0x0D; case SDLK_PAUSE: return 0x13;
+	case SDLK_CAPSLOCK: return 0x14; case SDLK_ESCAPE: return 0x1B; case SDLK_SPACE: return 0x20; case SDLK_PAGEUP: return 0x21;
+	case SDLK_PAGEDOWN: return 0x22; case SDLK_END: return 0x23; case SDLK_HOME: return 0x24; case SDLK_LEFT: return 0x25;
+	case SDLK_UP: return 0x26; case SDLK_RIGHT: return 0x27; case SDLK_DOWN: return 0x28; case SDLK_PRINTSCREEN: return 0x2C;
+	case SDLK_INSERT: return 0x2D; case SDLK_DELETE: return 0x2E; case SDLK_LGUI: return 0x5B; case SDLK_RGUI: return 0x5C;
+	case SDLK_APPLICATION: return 0x5D; case SDLK_KP_0: return 0x60; case SDLK_KP_MULTIPLY: return 0x6A; case SDLK_KP_PLUS: return 0x6B;
+	case SDLK_KP_MINUS: return 0x6D; case SDLK_KP_PERIOD: return 0x6E; case SDLK_KP_DIVIDE: return 0x6F; case SDLK_KP_ENTER: return 0x0D;
+	case SDLK_NUMLOCKCLEAR: return 0x90; case SDLK_SCROLLLOCK: return 0x91; case SDLK_LSHIFT: return 0xA0; case SDLK_RSHIFT: return 0xA1;
+	case SDLK_LCTRL: return 0xA2; case SDLK_RCTRL: return 0xA3; case SDLK_LALT: return 0xA4; case SDLK_RALT: return 0xA5;
+	case SDLK_SEMICOLON: return 0xBA; case SDLK_EQUALS: return 0xBB; case SDLK_COMMA: return 0xBC; case SDLK_MINUS: return 0xBD;
+	case SDLK_PERIOD: return 0xBE; case SDLK_SLASH: return 0xBF; case SDLK_BACKQUOTE: return 0xC0; case SDLK_LEFTBRACKET: return 0xDB;
+	case SDLK_BACKSLASH: return 0xDC; case SDLK_RIGHTBRACKET: return 0xDD; case SDLK_QUOTE: return 0xDE;
+	default: return -1;
+	}
+}
+
 void h2_input_feed(ImGuiIO &io, const void *ev) {
 	const SDL_Event &e = *(const SDL_Event *)ev;
 	switch (e.type) {
@@ -44,7 +69,10 @@ void h2_input_feed(ImGuiIO &io, const void *ev) {
 		io.AddKeyEvent(ImGuiMod_Alt, (mod & KMOD_ALT) != 0);
 		io.AddKeyEvent(ImGuiMod_Super, (mod & KMOD_GUI) != 0);
 		ImGuiKey k = map_key(e.key.keysym.sym);
-		if (k != ImGuiKey_None) io.AddKeyEvent(k, e.type == SDL_KEYDOWN);
+		if (k != ImGuiKey_None) {
+			io.AddKeyEvent(k, e.type == SDL_KEYDOWN);
+			io.SetKeyEventNativeData(k, map_vk(e.key.keysym.sym), e.key.keysym.scancode);
+		}
 		break;
 	}
 	case SDL_WINDOWEVENT:
@@ -65,15 +93,21 @@ extern "C" bool h2_overlay_filter_event(const void *ev) {
 		if (e.type == SDL_KEYDOWN && !e.key.repeat) h2_gui_toggle();
 		return true; // the toggle key never reaches the game
 	}
+	bool hide = false;
 	// Feed ImGui only while frames are built; otherwise its input queue would grow with nothing draining it.
-	if (!h2_frames_active()) return false;
-	h2_input_feed(ImGui::GetIO(), ev);
-	if (!h2_gui_is_open()) return false;
-	switch (e.type) {
-	case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: case SDL_MOUSEWHEEL: return h2_want_capture_mouse();
-	case SDL_KEYDOWN: case SDL_KEYUP: case SDL_TEXTINPUT: case SDL_TEXTEDITING: return h2_want_capture_keyboard();
-	default: return false; // the game keeps tracking motion, focus and window events
+	if (h2_frames_active()) {
+		h2_input_feed(ImGui::GetIO(), ev);
+		if (h2_gui_is_open()) {
+			switch (e.type) {
+			case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: case SDL_MOUSEWHEEL: hide = h2_want_capture_mouse(); break;
+			case SDL_KEYDOWN: case SDL_KEYUP: case SDL_TEXTINPUT: case SDL_TEXTEDITING: hide = h2_want_capture_keyboard(); break;
+			default: break; // the game keeps tracking motion, focus and window events
+			}
+		}
 	}
+	// rom.inputs.on_key_pressed: presses the game sees (upstream fires them from the game's debug-key handling).
+	if (!hide && e.type == SDL_KEYDOWN && !e.key.repeat) h2_inputs_key_down(e.key.keysym.sym, e.key.keysym.mod);
+	return hide;
 }
 
 // The game reads mouse buttons via SDL_GetMouseState; hide clicks while the open overlay owns the mouse.

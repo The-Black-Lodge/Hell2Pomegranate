@@ -13,7 +13,7 @@ namespace big::config
 	void init_general()
 	{
 		general = std::make_unique<toml_v2::config_file>((char*)g_file_manager
-		                                                     .get_project_file(std::format("config/{}-{}-General.cfg", rom::g_project_name, rom::g_project_name))
+		                                                     .get_project_file("config/h2macos-General.cfg") // h2macos: file names people see say h2macos (ADR 0003); upstream: "config/{g_project_name}-{g_project_name}-General.cfg"
 		                                                     .get_path()
 		                                                     .u8string()
 		                                                     .c_str(),

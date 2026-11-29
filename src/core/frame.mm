@@ -11,18 +11,11 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <atomic>
-#include <vector>
 #include "imgui.h"
 #include "backends/imgui_impl_metal.h"
 #include "overlay.h"
 
 namespace {
-struct gui_callback {
-	h2_gui_kind kind;
-	std::string owner;
-	std::function<void()> fn;
-};
-std::vector<gui_callback> g_callbacks;
 std::atomic<bool> g_open{false}; // Hell2Modding default: is_open_at_startup = false (src/gui/gui.cpp:696)
 bool g_want_mouse, g_want_keyboard;
 bool g_ready;
@@ -32,11 +25,6 @@ bool g_had_frames;
 long g_frames_built;
 } // namespace
 
-std::recursive_mutex &h2_lua_mutex() {
-	static std::recursive_mutex m;
-	return m;
-}
-
 bool h2_gui_is_open() { return g_open; }
 void h2_gui_toggle() {
 	g_open = !g_open;
@@ -45,16 +33,6 @@ void h2_gui_toggle() {
 bool h2_frames_active() { return g_ready && g_last_build_tick >= g_app_tick - 1; }
 bool h2_want_capture_mouse() { return g_want_mouse; }
 bool h2_want_capture_keyboard() { return g_want_keyboard; }
-
-void h2_gui_add(h2_gui_kind kind, std::string owner, std::function<void()> fn) {
-	std::lock_guard<std::recursive_mutex> lock(h2_lua_mutex());
-	g_callbacks.push_back({kind, std::move(owner), std::move(fn)});
-}
-
-// Placeholder for lua_manager::process_file_watcher_queue (ReLoad hot reload). Runs every built frame.
-static void process_file_watcher_queue() {}
-
-static void register_demo_callbacks();
 
 static bool init_imgui() {
 	float w, h, scale;
@@ -73,7 +51,6 @@ static bool init_imgui() {
 	ImGui_ImplMetal_Init(dev);
 	// Create the font texture and pipeline state here, so the render thread never touches io.Fonts.
 	ImGui_ImplMetal_CreateDeviceObjects(dev);
-	register_demo_callbacks();
 	g_ready = true;
 	logf_("overlay: ImGui %s initialised on main thread %p, display %.0fx%.0f pt, scale %.1f", IMGUI_VERSION,
 		(void *)pthread_self(), w, h, scale);
@@ -100,18 +77,7 @@ static void draw_main_menu_bar() {
 		ImGui::EndMenu();
 	}
 	if (ImGui::BeginMenu("Mods")) {
-		// One submenu per mod, as in ReturnOfModdingBase lua_manager::draw_menu_bar_callbacks (lua_manager.cpp:473).
-		std::vector<std::string> owners;
-		for (auto &cb : g_callbacks)
-			if (cb.kind == h2_gui_kind::menu_bar && std::find(owners.begin(), owners.end(), cb.owner) == owners.end())
-				owners.push_back(cb.owner);
-		for (auto &owner : owners) {
-			if (ImGui::BeginMenu(owner.c_str())) {
-				for (auto &cb : g_callbacks)
-					if (cb.kind == h2_gui_kind::menu_bar && cb.owner == owner) cb.fn();
-				ImGui::EndMenu();
-			}
-		}
+		h2_rom_draw_menu_bar_callbacks(); // one submenu per mod (ReturnOfModdingBase lua_manager.cpp:473)
 		ImGui::EndMenu();
 	}
 	ImGui::EndMainMenuBar();
@@ -133,13 +99,11 @@ extern "C" void h2_overlay_build_frame(void) {
 	io.MouseDrawCursor = open; // the game hides the OS cursor and draws its own; Hell2Modding does the same when open
 
 	ImGui::NewFrame();
-	process_file_watcher_queue();
-	for (auto &cb : g_callbacks)
-		if (cb.kind == h2_gui_kind::always) cb.fn();
+	h2_rom_process_file_watcher_queue();
+	h2_rom_always_draw();
 	if (open) {
 		draw_main_menu_bar();
-		for (auto &cb : g_callbacks)
-			if (cb.kind == h2_gui_kind::open_only) cb.fn();
+		h2_rom_draw_independent_gui();
 	}
 	ImGui::Render();
 	h2_render_submit(ImGui::GetDrawData(), ImGui::GetTime());
@@ -153,39 +117,4 @@ extern "C" void h2_overlay_build_frame(void) {
 		logf_("overlay: frames started at app tick %ld (thread %p)", g_app_tick, (void *)pthread_self());
 	}
 	if (n == 1 || n == 600 || n % 36000 == 0) logf_("overlay: built %ld frames", n);
-}
-
-// Stand-ins for what mods will register through rom.gui, one of each kind.
-static void register_demo_callbacks() {
-	h2_gui_add(h2_gui_kind::always, "h2macos-demo", [] {
-		ImGuiViewport *vp = ImGui::GetMainViewport();
-		ImGui::SetNextWindowPos(ImVec2(vp->Size.x - 10, vp->Size.y - 10), ImGuiCond_Always, ImVec2(1, 1));
-		ImGui::SetNextWindowBgAlpha(0.35f);
-		ImGuiWindowFlags f = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-			ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs;
-		if (ImGui::Begin("h2macos always-draw", nullptr, f)) {
-			ImGui::Text("h2macos always-draw: %.0f FPS, overlay %s", ImGui::GetIO().Framerate, h2_gui_is_open() ? "open" : "closed");
-		}
-		ImGui::End();
-	});
-	h2_gui_add(h2_gui_kind::menu_bar, "h2macos-demo", [] {
-		static int clicks;
-		if (ImGui::MenuItem("Click me")) clicks++;
-		ImGui::Text("Clicked %d times", clicks);
-	});
-	h2_gui_add(h2_gui_kind::open_only, "h2macos-demo", [] {
-		ImGui::SetNextWindowPos(ImVec2(40, 60), ImGuiCond_FirstUseEver);
-		if (ImGui::Begin("h2macos")) {
-			ImGui::Text("Built on the main thread, drawn on the render thread.");
-			ImGui::Text("%.1f FPS", ImGui::GetIO().Framerate);
-			static bool check = true;
-			static int slider = 5;
-			static char text[128] = "type here";
-			ImGui::Checkbox("Checkbox", &check);
-			ImGui::SliderInt("SliderInt", &slider, 0, 10);
-			ImGui::InputText("InputText", text, sizeof text);
-		}
-		ImGui::End();
-		ImGui::ShowDemoWindow();
-	});
 }

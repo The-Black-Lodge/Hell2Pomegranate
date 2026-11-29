@@ -1,6 +1,7 @@
 // h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/path.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
 #pragma once
 #include "path.hpp"
+#include "h2macos/mod_path.hpp" // h2macos: Mod path normalisation
 
 #include "directory_watcher/directory_watcher.hpp"
 #include "lua/lua_manager.hpp"
@@ -16,6 +17,31 @@ using namespace al;
 
 namespace lua::path
 {
+	// h2macos: NTFS lists a directory's entries in case-insensitive name order, so on Windows recursive listings come
+	// out as a pre-order walk with sorted children. APFS order is arbitrary, so sort the result into that order
+	// (a Platform accident, ADR 0003): component by component, case-folded, parents before their children.
+	static std::vector<std::string> h2_ntfs_order(std::vector<std::string> paths)
+	{
+		auto folded = [](const std::filesystem::path& p)
+		{
+			std::vector<std::string> parts;
+			for (const auto& part : p)
+			{
+				std::string s = part.string();
+				std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)std::toupper(c); });
+				parts.push_back(std::move(s));
+			}
+			return parts;
+		};
+		std::stable_sort(paths.begin(),
+		                 paths.end(),
+		                 [&](const std::string& a, const std::string& b)
+		                 {
+			                 return folded(a) < folded(b);
+		                 });
+		return paths;
+	}
+
 	// Lua API: Table
 	// Name: path
 	// Table containing helpers for manipulating file or directory paths
@@ -38,11 +64,11 @@ namespace lua::path
 				{
 					if (res.empty())
 					{
-						res = arg.as<std::string>();
+						res = h2_mod_path(arg.as<std::string>()); // h2macos: Mod path
 					}
 					else
 					{
-						res /= arg.as<std::string>();
+						res /= h2_mod_path(arg.as<std::string>()); // h2macos: Mod path
 					}
 				}
 			}
@@ -351,15 +377,16 @@ namespace lua::path
 	{
 		auto ns = state.create_named("path");
 
+		// h2macos: every path argument goes through h2_mod_path, and listings through h2_ntfs_order.
 		ns["combine"]          = combine;
-		ns["get_parent"]       = get_parent;
-		ns["get_directories"]  = get_directories;
-		ns["get_files"]        = get_files;
-		ns["filename"]         = filename;
-		ns["stem"]             = stem;
-		ns["create_directory"] = create_directory;
-		ns["copy_file"]        = copy_file;
-		ns["exists"]           = exists;
-		ns["add_file_watcher"] = add_file_watcher;
+		ns["get_parent"]       = [](const std::string& path) { return get_parent(h2_mod_path(path)); };
+		ns["get_directories"]  = [](const std::string& root_path) -> get_directories_and_files_ret_type { return h2_ntfs_order(get_directories(h2_mod_path(root_path))); };
+		ns["get_files"]        = [](const std::string& root_path) -> get_directories_and_files_ret_type { return h2_ntfs_order(get_files(h2_mod_path(root_path))); };
+		ns["filename"]         = [](const std::string& path) { return filename(h2_mod_path(path)); };
+		ns["stem"]             = [](const std::string& path) { return stem(h2_mod_path(path)); };
+		ns["create_directory"] = [](const std::string& path) { return create_directory(h2_mod_path(path)); };
+		ns["copy_file"]        = [](const std::string& from, const std::string& to) { return copy_file(h2_mod_path(from), h2_mod_path(to)); };
+		ns["exists"]           = [](const std::string& path) { return exists(h2_mod_path(path)); };
+		ns["add_file_watcher"] = [](std::string directory, sol::protected_function callback, sol::this_environment env) { add_file_watcher(h2_mod_path(directory), callback, env); };
 	}
 } // namespace lua::path

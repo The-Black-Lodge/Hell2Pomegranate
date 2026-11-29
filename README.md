@@ -9,7 +9,7 @@ h2macos is an independent project, not a fork. Hell2Modding is used only as refe
 
 ## Status
 
-**Prototype.** Nothing here runs mods yet.
+**Prototype.** The first Hell2Modding mods run: JowdayDamageMeter and the template core libraries load, with their ImGui menus.
 
 Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
@@ -17,15 +17,16 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **Hooking:** game functions and SDL can be hooked with [frida-gum](https://github.com/frida/frida-gum) without the game being killed for code signing.
 - **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, where Lua mods' callbacks will run, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
 - **Lua:** h2macos runs Lua inside the game's own Lua state through sol2, without loading a second copy of Lua. It also supplies the `io`, `os` and `package` libraries and the Lua API functions the game binary left out.
+- **Mods (2026-11-29):** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files used behind macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). JowdayDamageMeter 2.9.16 runs with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon: its window, its Mods menu entry and its Ctrl+Y keybind work. Not yet: SJSON edits to game data (the meter's bar graphics), and `rom.data` file redirection, `rom.audio` and `rom.tethers`, which raise "not yet supported on macOS".
 - **Console:** an optional log window follows the loader's log and the game's output.
 
-Next: the minimal `rom.*` API and ImGui bindings, built from files borrowed from ReturnOfModdingBase and Hell2Modding ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)), aiming first at the Jowday mods.
+Next: SJSON-on-read through the game's file reads (`FileStreamOpen`/`FileStreamRead`), so mods like DamageMeter can edit game data, then the other Jowday mods.
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 
 ## Trying the prototype
 
-This section is for building from source. Requirements: an Apple Silicon Mac, Hades II from Steam, Xcode command line tools, CMake 3.24+ and `git`.
+This section is for building from source. Requirements: an Apple Silicon Mac on macOS 13.3 or later, Hades II from Steam, Xcode command line tools, CMake 3.24+ and `git`.
 
 ```sh
 cmake -S . -B build     # fetches frida-gum, ImGui 1.90.5 and SDL 2.32.10 headers at pinned versions
@@ -33,11 +34,19 @@ cmake --build build
 scripts/install.sh      # quit the game first
 ```
 
+Install mods from Thunderstore (dependencies included) with:
+
+```sh
+scripts/install-mod.sh Jowday-DamageMeter
+```
+
+Mods go in `~/Library/Application Support/h2macos/plugins/` ([ADR 0004](docs/adr/0004-mod-root-in-application-support.md)), laid out the way a mod manager lays them out. In Finder, use Go → Go to Folder… and paste that path.
+
 Then launch Hades II from Steam.
 
-- **Overlay:** nothing shows at the main menu. Once a save is loaded, a small always-draw label appears in the bottom-right corner. F10 (or Fn+F10) or Insert opens the overlay: a menu bar (GUI, Mods → h2macos-demo), a demo window and the ImGui demo. While it's open, clicks and typing on ImGui windows don't reach the game.
-- **Console:** a Terminal window titled "h2macos console" shows the log. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos.cfg`. That location is provisional.
-- **Log:** `~/Library/Logs/h2macos/probe.log`.
+- **Overlay:** nothing shows at the main menu. Once a save is loaded, F10 (or Fn+F10) or Insert opens the overlay: a menu bar with a Mods menu holding each mod's entry, plus the mods' own windows. While it's open, clicks and typing on ImGui windows don't reach the game.
+- **Console:** a Terminal window titled "h2macos console" shows the log. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos-General.cfg`.
+- **Logs:** `~/Library/Logs/h2macos/probe.log` (everything, including the game's own output) and `~/Library/Application Support/h2macos/LogOutput.log` (the mod loader's log, as on Windows).
 
 To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of game files*, which restores the original library. Your installation is changed in one place only: `install.sh` renames `Contents/Frameworks/libsdkencryptedappticket.dylib` to `libsdkencryptedappticket.orig.dylib` and puts the proxy in its place. It also keeps a backup copy in `~/Library/Application Support/h2macos/backup`.
 
@@ -45,8 +54,11 @@ To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of gam
 
 | Path | What |
 |---|---|
-| `src/core/` | The loader: proxy entry, hooks, ImGui overlay |
-| `scripts/` | Install and uninstall scripts |
+| `src/core/` | The loader: proxy entry, hooks, ImGui overlay, glue to the Lua layer |
+| `src/borrowed/` | Files borrowed from ReturnOfModdingBase and Hell2Modding (see its README) |
+| `src/seams/` | macOS versions of the Windows parts those files depend on |
+| `src/lua/` | The Lua API functions the game binary left out |
+| `scripts/` | Install/uninstall the loader, install mods from Thunderstore |
 | `cmake/` | Third-party dependencies at pinned versions |
 | `prototypes/` | Earlier throwaway prototypes |
 | `docs/adr/` | Architecture decision records |

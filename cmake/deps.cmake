@@ -100,3 +100,11 @@ add_subdirectory(${asynclogger_SOURCE_DIR} ${CMAKE_BINARY_DIR}/_deps/asynclogger
 set_property(TARGET AsyncLogger PROPERTY CXX_STANDARD 23)
 target_compile_options(AsyncLogger PRIVATE -w)
 target_link_libraries(rom_deps INTERFACE AsyncLogger)
+
+# LPeg 1.1.0 at Hell2Modding's pin (cmake_scripts/lpeg.cmake @ a800697); SJSON does require("lpeg"). MIT.
+FetchContent_Declare(lpeg GIT_REPOSITORY https://github.com/xiaoxiao921/lpeg-1.1.0.git
+	GIT_TAG 27fb17657b9529cd430f99fc21318183f53c1741)
+FetchContent_GetProperties(lpeg)
+if(NOT lpeg_POPULATED)
+	FetchContent_Populate(lpeg)
+endif()

@@ -52,24 +52,16 @@ static void redirect_std_streams(const char *log_path) {
 	setvbuf(stderr, NULL, _IONBF, 0);
 }
 
-// Reads [Logging] "Console Enabled" (same name and default as ReturnOfModdingBase, logger.cpp:57)
-// from a BepInEx-style .cfg, writing the default file if it doesn't exist. Location is provisional.
+// Reads [Logging] "Console Enabled" from the general config that the borrowed logger binds the same key in
+// (ReturnOfModdingBase logger.cpp:57; file name per ADR 0003). The console starts before that config exists, so a
+// missing file or key means the default, true.
 static int console_enabled(void) {
 	const char *home = getenv("HOME");
-	char dir[1100], cfg[1200];
-	snprintf(dir, sizeof dir, "%s/Library/Application Support/h2macos", home ? home : "/tmp");
-	mkdir(dir, 0755);
-	strncat(dir, "/config", sizeof dir - strlen(dir) - 1);
-	mkdir(dir, 0755);
-	snprintf(cfg, sizeof cfg, "%s/h2macos.cfg", dir);
+	char cfg[1200];
+	snprintf(cfg, sizeof cfg, "%s/Library/Application Support/h2macos/config/h2macos-General.cfg", home ? home : "/tmp");
 	FILE *f = fopen(cfg, "r");
 	if (!f) {
-		f = fopen(cfg, "w");
-		if (f) {
-			fputs("[Logging]\n\n## Enables showing a console for log output.\n# Setting type: Boolean\n# Default value: true\nConsole Enabled = true\n", f);
-			fclose(f);
-		}
-		logf_("config: wrote defaults to %s", cfg);
+		logf_("config: %s not found, Console Enabled = true", cfg);
 		return 1;
 	}
 	char line[512], section[128] = "";
@@ -148,13 +140,15 @@ static void on_world_update_enter(GumInvocationContext *ic, gpointer user_data) 
 	h2_overlay_build_frame();
 }
 
-// sgg::ScriptManager::Load(const char*) is static (no this). Hell2Modding builds its Lua manager when the file
-// is "Main.lua", before the original runs (src/hades2/hades_lua.hpp:172-181).
-void h2_lua_on_script_load(const char *file, void *lua_state);
-static void on_script_load_enter(GumInvocationContext *ic, gpointer user_data) {
-	(void)user_data;
-	const char *file = gum_invocation_context_get_nth_argument(ic, 0);
-	h2_lua_on_script_load(file, g_lua_interface ? *g_lua_interface : NULL);
+// The borrowed C++ layer has global objects with dynamic initialisers, which dyld runs after this file's
+// constructor. So the Lua layer boots on entry to the game's main(): after every initialiser, before the game
+// reaches sgg::ScriptManager::InitLua.
+static void on_main_enter(GumInvocationContext *ic, gpointer user_data) {
+	(void)ic; (void)user_data;
+	static int booted;
+	if (booted++) return;
+	logf_("hook: main() entered, booting the Lua layer");
+	h2_rom_boot();
 }
 
 typedef int (*SDL_PollEvent_fn)(void *event);
@@ -203,8 +197,8 @@ static void install_hooks(void) {
 	logf_("symbol sgg::World::Update -> %p (unslid 0x100259544), sgg::ScriptManager::LuaInterface -> %p (unslid 0x10602b648)",
 		(void *)world_update, (void *)lua_iface);
 
-	GumAddress script_load = find_sym(main_mod, "_ZN3sgg13ScriptManager4LoadEPKc");
-	logf_("symbol sgg::ScriptManager::Load -> %p (unslid 0x1003459e4)", (void *)script_load);
+	GumAddress game_main = find_sym(main_mod, "main");
+	logf_("symbol main -> %p (unslid 0x1003637f4)", (void *)game_main);
 
 	GumModule *sdl = gum_process_find_module_by_name("SDL2");
 	GumAddress poll = sdl ? gum_module_find_export_by_name(sdl, "SDL_PollEvent") : 0;
@@ -216,15 +210,15 @@ static void install_hooks(void) {
 		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(app_update), l, NULL);
 		logf_("attach sgg::App::Update: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
 	}
+	if (game_main) {
+		GumInvocationListener *l = gum_make_call_listener(on_main_enter, NULL, NULL, NULL);
+		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(game_main), l, NULL);
+		logf_("attach main: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
+	}
 	if (world_update) {
 		GumInvocationListener *l = gum_make_call_listener(on_world_update_enter, NULL, NULL, NULL);
 		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(world_update), l, NULL);
 		logf_("attach sgg::World::Update: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
-	}
-	if (script_load) {
-		GumInvocationListener *l = gum_make_call_listener(on_script_load_enter, NULL, NULL, NULL);
-		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(script_load), l, NULL);
-		logf_("attach sgg::ScriptManager::Load: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
 	}
 	if (poll) {
 		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(poll), hook_SDL_PollEvent, (gpointer *)&orig_SDL_PollEvent, NULL);
@@ -250,7 +244,7 @@ __attribute__((constructor)) static void h2macos_probe_init(void) {
 
 	char exe[2048]; uint32_t sz = sizeof exe;
 	if (_NSGetExecutablePath(exe, &sz) != 0) strcpy(exe, "?");
-	logf_("==== h2macos loader (overlay step 3) ====");
+	logf_("==== h2macos loader ====");
 	logf_("executable: %s", exe);
 	logf_("arch: %s", 
 #if defined(__arm64__)
@@ -285,6 +279,6 @@ __attribute__((constructor)) static void h2macos_probe_init(void) {
 		});
 	}
 	open_console(dir, path);
-	install_hooks();
+	install_hooks(); // the Lua layer boots later, on entry to main() (see on_main_enter)
 	logf_("constructor done");
 }
