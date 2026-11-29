@@ -16,8 +16,43 @@ namespace big::version
 // h2macos: no Lua internals here. There is one Lua in the process, the game's, so the luaO_nilobject /
 // dummynode redirection below is not needed (#5).
 
-// h2macos: lovely patching (lovely_init / lovely_apply_buffer_patches) is outside the first slice: no Jowday or
-// template-core mod ships lovely patches.
+enum class lovely_PatchTableLoadResultEnum : int32_t
+{
+	Ok                  = 0,
+	CannotReadModDir    = 1,
+	BadDirEntry         = 2,
+	CannotReadLovelyDir = 3,
+	StripPrefixFailed   = 4,
+	MissingParentDir    = 5,
+	FileReadFailed      = 6,
+	ParseError          = 7,
+};
+
+enum class lovely_ApplyBufferPatchesResultEnum : int32_t
+{
+	Ok                            = 0,
+	ChunkNameInvalid              = 1,
+	ModDirNameInvalid             = 2,
+	ByteBufferInvalid             = 3,
+	NoFreeNeededUseOriginalBuffer = 4,
+	DumpDirCreationFailed         = 5,
+	DumpFileWriteFailed           = 6,
+	DumpMetaWriteFailed           = 7,
+	BufferAllocationFailed        = 8,
+};
+
+struct lovely_ApplyBufferPatchesResult
+{
+	char *data_ptr;
+	size_t data_len;
+	lovely_ApplyBufferPatchesResultEnum status;
+};
+
+extern "C"
+{
+	lovely_PatchTableLoadResultEnum lovely_init(const char *plugins_directory_path_ptr);
+	lovely_ApplyBufferPatchesResult *lovely_apply_buffer_patches(const char *buf_ptr, size_t size, const char *name_ptr, const char *plugins_directory_path_ptr);
+}
 
 extern "C"
 {

@@ -108,3 +108,32 @@ FetchContent_GetProperties(lpeg)
 if(NOT lpeg_POPULATED)
 	FetchContent_Populate(lpeg)
 endif()
+
+# lovely-lib at Hell2Modding's pin (cmake_scripts/lovely.cmake @ a800697), MIT. Rust: built with cargo (stable; the
+# crate pins nightly, which it doesn't need) as an arm64 static library. Two-line patch for macOS (#8):
+# patches/lovely-lib-macos.patch. Output goes to build/lovely-target. No MACOSX_DEPLOYMENT_TARGET: with it set, rustc
+# cannot load its proc-macro dylibs; Rust's default arm64 target (macOS 11.0) is below ours anyway.
+FetchContent_Declare(lovely_lib GIT_REPOSITORY https://github.com/xiaoxiao921/lovely-lib.git
+	GIT_TAG 19f5a98430bd09a6a0e337cd9e62d189b9c43f6a
+	PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH=${CMAKE_CURRENT_LIST_DIR}/patches/lovely-lib-macos.patch
+		-P ${CMAKE_CURRENT_LIST_DIR}/apply-patch.cmake)
+FetchContent_GetProperties(lovely_lib)
+if(NOT lovely_lib_POPULATED)
+	FetchContent_Populate(lovely_lib)
+endif()
+find_program(CARGO cargo HINTS $ENV{HOME}/.cargo/bin REQUIRED)
+set(LOVELY_TARGET_DIR ${CMAKE_BINARY_DIR}/lovely-target)
+set(LOVELY_LIB ${LOVELY_TARGET_DIR}/aarch64-apple-darwin/release/liblovely_lib.a)
+file(GLOB_RECURSE LOVELY_SOURCES CONFIGURE_DEPENDS ${lovely_lib_SOURCE_DIR}/crates/*.rs ${lovely_lib_SOURCE_DIR}/crates/*.toml)
+add_custom_command(OUTPUT ${LOVELY_LIB}
+	COMMAND ${CMAKE_COMMAND} -E env RUSTUP_TOOLCHAIN=stable
+		CARGO_TARGET_DIR=${LOVELY_TARGET_DIR}
+		${CARGO} build --release --locked --target aarch64-apple-darwin -p lovely-lib
+	WORKING_DIRECTORY ${lovely_lib_SOURCE_DIR}
+	DEPENDS ${LOVELY_SOURCES} ${lovely_lib_SOURCE_DIR}/Cargo.lock
+	COMMENT "Building lovely-lib (cargo)"
+	VERBATIM)
+add_custom_target(lovely_build DEPENDS ${LOVELY_LIB})
+add_library(lovely_lib STATIC IMPORTED GLOBAL)
+set_target_properties(lovely_lib PROPERTIES IMPORTED_LOCATION ${LOVELY_LIB} INTERFACE_LINK_LIBRARIES iconv)
+add_dependencies(lovely_lib lovely_build)

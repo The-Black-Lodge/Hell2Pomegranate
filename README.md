@@ -17,19 +17,19 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **Hooking:** game functions and SDL can be hooked with [frida-gum](https://github.com/frida/frida-gum) without the game being killed for code signing.
 - **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, where Lua mods' callbacks will run, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
 - **Lua:** h2macos runs Lua inside the game's own Lua state through sol2, without loading a second copy of Lua. It also supplies the `io`, `os` and `package` libraries and the Lua API functions the game binary left out.
-- **Mods (2026-11-29):** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files used behind macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). JowdayDamageMeter 2.9.16 runs with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon: its window, its Mods menu entry, its Ctrl+Y keybind and its SJSON edits to game data (the meter's bar graphics) all work. JowdayBoonBuddy 1.1.0, JowdayPerfectoinist 0.2.3 (including its own texture package from `plugins_data`), JowdayBanManager 0.2.1 and PonyWarrior-PonyMenu 0.12.3 work too. Not yet: the rest of `rom.data` (file redirects, granny/map/VO/bik files), `rom.audio` and `rom.tethers`, which raise "not yet supported on macOS".
+- **Mods (2026-11-29):** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files used behind macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). JowdayDamageMeter 2.9.16 runs with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon: its window, its Mods menu entry, its Ctrl+Y keybind and its SJSON edits to game data (the meter's bar graphics) all work. JowdayBoonBuddy 1.1.0, JowdayPerfectoinist 0.2.3 (including its own texture package from `plugins_data`), JowdayBanManager 0.2.1 and PonyWarrior-PonyMenu 0.12.3 work too. Lovely patches to the game's Lua scripts apply as on Windows (verified with zerp-WeaponFusion 1.8.1's five patch files). Not yet: the rest of `rom.data` (file redirects, granny/map/VO/bik files, the draw functions), new files in `plugins_data/<mod>/Hell2Modding-SJSON/`, `rom.memory`, `rom.audio` and `rom.tethers`. These raise "not yet supported on macOS", except the SJSON folder, whose new files are not loaded yet.
 - **Console:** an optional log window follows the loader's log and the game's output.
 
-Next: the remaining Jowday mods (ItsComplicated, Scyllaphonia).
+Next: zerp-WeaponFusion (draw functions #21, SJSON overlay files #23, `rom.memory` #22).
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 
 ## Trying the prototype
 
-This section is for building from source. Requirements: an Apple Silicon Mac on macOS 13.3 or later, Hades II from Steam, Xcode command line tools, CMake 3.24+ and `git`.
+This section is for building from source. Requirements: an Apple Silicon Mac on macOS 13.3 or later, Hades II from Steam, Xcode command line tools, CMake 3.24+, `git` and Rust ([rustup](https://rustup.rs), stable toolchain) for lovely-lib.
 
 ```sh
-cmake -S . -B build     # fetches frida-gum, ImGui 1.90.5 and SDL 2.32.10 headers at pinned versions
+cmake -S . -B build     # fetches frida-gum, ImGui 1.90.5, lovely-lib and the other dependencies at pinned versions
 cmake --build build
 scripts/install.sh      # quit the game first
 ```
@@ -46,7 +46,7 @@ Then launch Hades II from Steam.
 
 - **Overlay:** nothing shows at the main menu. Once a save is loaded, F10 (or Fn+F10) or Insert opens the overlay: a menu bar with a Mods menu holding each mod's entry, plus the mods' own windows. While it's open, clicks and typing on ImGui windows don't reach the game.
 - **Console:** a Terminal window titled "h2macos console" shows the log and closes by itself when the game quits. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos-General.cfg`.
-- **Logs:** `~/Library/Logs/h2macos/probe.log` (everything, including the game's own output) and `~/Library/Application Support/h2macos/LogOutput.log` (the mod loader's log, as on Windows: it starts with the build line, and earlier runs' logs move to `backup/`).
+- **Logs:** `~/Library/Logs/h2macos/probe.log` (everything, including the game's own output) and `~/Library/Application Support/h2macos/LogOutput.log` (the mod loader's log, as on Windows: it starts with the build line, and earlier runs' logs move to `backup/`). Lovely patches log to `lovely.log` in the same folder, and `lovely_dump/` there holds the patched game scripts.
 
 To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of game files*, which restores the original library. Your installation is changed in one place only: `install.sh` renames `Contents/Frameworks/libsdkencryptedappticket.dylib` to `libsdkencryptedappticket.orig.dylib` and puts the proxy in its place. It also keeps a backup copy in `~/Library/Application Support/h2macos/backup`.
 
@@ -70,7 +70,7 @@ To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of gam
 ## Credits
 
 - [Hell2Modding](https://github.com/SGG-Modding/Hell2Modding) and [ReturnOfModdingBase](https://github.com/xiaoxiao921/ReturnOfModdingBase) (MIT), the reference implementation.
-- [frida-gum](https://github.com/frida/frida-gum) (wxWindows Library Licence), [Dear ImGui](https://github.com/ocornut/imgui) (MIT), [SDL](https://github.com/libsdl-org/SDL) headers (zlib).
+- [frida-gum](https://github.com/frida/frida-gum) (wxWindows Library Licence), [lovely-lib](https://github.com/xiaoxiao921/lovely-lib) (MIT), [Dear ImGui](https://github.com/ocornut/imgui) (MIT), [SDL](https://github.com/libsdl-org/SDL) headers (zlib).
 - Hades II is © Supergiant Games. This project is not affiliated with or endorsed by Supergiant Games.
 
 ## License

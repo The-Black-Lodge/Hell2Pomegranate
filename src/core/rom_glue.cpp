@@ -16,6 +16,7 @@
 #include <paths/paths.hpp>
 
 void h2_init_plugin_files(); // borrowed hades2/plugin_files.cpp
+void h2_init_lovely();       // borrowed hades2/lovely.cpp
 
 namespace
 {
@@ -82,6 +83,7 @@ static void rom_boot()
 	hooking::detour_hook_helper::add_queue<hook_sgg_ScriptManager_InitLua>("sgg::ScriptManager::InitLua", init_lua);
 	big::hades::lua::init_hooks();
 	h2_init_plugin_files(); // scan plugins_data for packages and queue the redirect (Hell2Modding main.cpp:3207, 3330)
+	h2_init_lovely();       // lovely patch table and the luaL_loadbufferx hook (Hell2Modding main.cpp:2927, 3485)
 	logf_("rom: installing hooks");
 	g_hooking->enable();
 	LOG(INFO) << "Lua hooks installed";

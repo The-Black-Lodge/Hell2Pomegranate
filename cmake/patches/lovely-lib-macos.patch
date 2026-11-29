@@ -1,0 +1,30 @@
+diff --git a/crates/lovely-lib/build.rs b/crates/lovely-lib/build.rs
+index be645d7..f4294b4 100644
+--- a/crates/lovely-lib/build.rs
++++ b/crates/lovely-lib/build.rs
+@@ -1,7 +1,9 @@
+ // build.rs
+ fn main() {
+     // Tell Cargo to tell rustc to link against the required Windows libs
+-    println!("cargo:rustc-link-lib=userenv");
+-    println!("cargo:rustc-link-lib=ntdll");
+-    println!("cargo:rustc-link-lib=ws2_32");
++    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
++        println!("cargo:rustc-link-lib=userenv");
++        println!("cargo:rustc-link-lib=ntdll");
++        println!("cargo:rustc-link-lib=ws2_32");
++    }
+ }
+diff --git a/crates/lovely-lib/src/lib.rs b/crates/lovely-lib/src/lib.rs
+index 93fcf0b..435efa7 100644
+--- a/crates/lovely-lib/src/lib.rs
++++ b/crates/lovely-lib/src/lib.rs
+@@ -40,7 +40,7 @@ mod sys_alloc {
+ 
+ #[cfg(not(windows))]
+ mod sys_alloc {
+-    use super::*;
++    use std::ffi::c_void;
+     extern "C" {
+         fn malloc(size: usize) -> *mut c_void;
+     }
