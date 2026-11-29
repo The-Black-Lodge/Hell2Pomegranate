@@ -1,8 +1,9 @@
 // h2macos: borrowed in part from Hell2Modding src/lua_extensions/bindings/hades/data.cpp @ a800697 (MIT, see
 // src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
 //
-// h2macos: ported so far: on_sjson_read_as_string with the game file-stream hooks that fire it, and
-// SJSON_DATA_DIR_NAME. On Mac, Windows' CreateStream / CreateStreamWithRetry / PlatformOpenFile hooks become one
+// h2macos: ported so far: on_sjson_read_as_string with the game file-stream hooks that fire it,
+// SJSON_DATA_DIR_NAME, get_string_from_hash_guid / get_hash_guid_from_string, load_package_overrides_get / _set (with
+// the LoadPackage hook) and add_granny_file (#24). On Mac, Windows' CreateStream / CreateStreamWithRetry / PlatformOpenFile hooks become one
 // hook on FileStreamOpen, The Forge's PlatformOpenFile with an extra leading IFileSystem* (research:
 // mac-symbol-map.md, file redirection). Every other rom.data function raises a "not yet supported on macOS" error.
 #include "data.hpp"
@@ -16,9 +17,160 @@
 #include <lua_extensions/lua_manager_extension.hpp>
 #include <lua_extensions/lua_module_ext.hpp>
 #include <mutex>
+#include <ankerl/unordered_dense.h>
+#include <sstream>
+
+// Defined in hades2/plugin_files.cpp (upstream main.cpp): file redirect map for custom GPK assets
+extern std::unordered_map<std::string, std::string> additional_granny_files;
+
+namespace sgg
+{
+	// h2macos: from Hell2Modding hades_ida.hpp (not borrowed whole).
+	struct HashGuid
+	{
+		unsigned int mId;
+	};
+
+	enum PackageGroup : int32_t
+	{
+	};
+} // namespace sgg
 
 namespace lua::hades::data
 {
+	static std::recursive_mutex g_load_packages_overrides_mutex;
+
+	using HashGuidIdType = decltype(sgg::HashGuid::mId);
+
+	static ankerl::unordered_dense::map<HashGuidIdType, std::vector<HashGuidIdType>> g_load_packages_overrides;
+
+	// Lua API: Function
+	// Table: data
+	// Name: get_string_from_hash_guid
+	// Param: hash_guid: integer: Hash value.
+	// Returns: string: Returns the string corresponding to the provided hash value.
+	static const char* get_string_from_hash_guid(lua_Number hash_guid)
+	{
+		static auto gStringBuffer = *big::hades2_symbol_to_address["sgg::HashGuid::gStringBuffer"].as<const char**>();
+
+		return &gStringBuffer[(HashGuidIdType)hash_guid];
+	}
+
+	// Lua API: Function
+	// Table: data
+	// Name: get_hash_guid_from_string
+	// Param: str: string: String value.
+	// Returns: number: Returns the hash guid corresponding to the provided string value.
+	HashGuidIdType get_hash_guid_from_string(std::string str)
+	{
+		// h2macos: Mac HashGuid::Lookup is `static HashGuid Lookup(const char*, size_t)` with the result in w0; upstream
+		// calls the MSVC hidden-return-pointer form Lookup(&res, str, len) (#4, mac-symbol-map.md section 4).
+		static auto Lookup = big::hades2_symbol_to_address["sgg::HashGuid::Lookup"].as_func<uint32_t(const char*, size_t)>();
+		sgg::HashGuid res{};
+		res.mId = Lookup(str.c_str(), str.size());
+
+		return res.mId;
+	}
+
+	static void hook_LoadPackage(void* this_, sgg::HashGuid packageName, sgg::PackageGroup group)
+	{
+		std::scoped_lock l(g_load_packages_overrides_mutex);
+
+		// Example logs:
+		// NikkelM-ColouredBiomeMap
+		// MainMenu
+		// Launch
+		// GUI
+		//LOG(ERROR) << get_string_from_hash_guid(packageName.mId);
+
+		auto it = g_load_packages_overrides.find(packageName.mId);
+		if (it != g_load_packages_overrides.end())
+		{
+			for (const auto p : it->second)
+			{
+				big::g_hooking->get_original<hook_LoadPackage>()(this_, sgg::HashGuid{.mId = p}, group);
+			}
+		}
+		else
+		{
+			big::g_hooking->get_original<hook_LoadPackage>()(this_, packageName, group);
+		}
+	}
+
+	// Lua API: Function
+	// Table: data
+	// Name: load_package_overrides_get
+	// Param: hash_guid: number: The HashGuid to look up.
+	// Returns: table<number>: A table of HashGuid values that replace the input.
+	// Returns the override list for the given HashGuid. If LoadPackage(hash_guid)
+	// is called, each HashGuid in this list will be loaded instead.
+	static sol::table load_package_overrides_get(lua_Number hash_guid)
+	{
+		std::scoped_lock l(g_load_packages_overrides_mutex);
+
+		auto res = sol::table(big::g_lua_manager->lua_state(), sol::create);
+
+		for (const auto id : g_load_packages_overrides[(HashGuidIdType)hash_guid])
+		{
+			res.add((lua_Number)id);
+		}
+
+		return res;
+	}
+
+	// Lua API: Function
+	// Table: data
+	// Name: load_package_overrides_set
+	// Param: hash_guid: number: The original HashGuid that will be replaced.
+	// Param: hash_guid_table_override: table<number>: List of HashGuid values that should be used instead.
+	// Defines an override list for a given HashGuid. When LoadPackage(hash_guid)
+	// is called, it will instead load each HashGuid listed in the override table.
+	static void load_package_overrides_set(lua_Number hash_guid, sol::table overrides)
+	{
+		std::scoped_lock l(g_load_packages_overrides_mutex);
+
+		std::stringstream ss;
+
+		ss << "Overrides for " << (HashGuidIdType)hash_guid << "(" << get_string_from_hash_guid(hash_guid) << ")"
+		   << ": ";
+
+		bool first = true;
+
+		for (const auto& [k, v] : overrides)
+		{
+			if (v.is<lua_Number>())
+			{
+				const auto id = (HashGuidIdType)v.as<lua_Number>();
+				g_load_packages_overrides[hash_guid].push_back(id);
+
+				if (!first)
+				{
+					ss << ", ";
+				}
+				first = false;
+
+				ss << id;
+			}
+		}
+
+		LOG(INFO) << ss.str();
+	}
+
+	// Lua API: Function
+	// Table: data
+	// Name: add_granny_file
+	// Param: filename: string: The GPK filename (e.g. "Melinoe.gpk").
+	// Param: full_path: string: The full filesystem path to the GPK file.
+	// Registers a custom GPK file for file-redirection at runtime, allowing
+	// hot-loading of GPK assets that were not present during initial scan.
+	static void add_granny_file(const std::string& filename, const std::string& full_path)
+	{
+		// Explicitly not checking for duplicates/overrides as the only way mods currently work are by
+		// replacing vanilla .gpk files.
+		additional_granny_files[filename] = full_path;
+		LOG(INFO) << "Adding to granny files (runtime): " << full_path;
+	}
+
 	static std::unordered_map<void*, std::filesystem::path> g_sjson_FileStream_to_filepath;
 	static constexpr size_t g_sjson_size_multiplier_for_patches = 8;
 
@@ -256,13 +408,24 @@ namespace lua::hades::data
 			static auto hook_append = big::hooking::detour_hook_helper::add<hook_fsAppendPathComponent>("hook_fsAppendPathComponent", big::hades2_symbol_to_address["fsAppendPathComponent"]);
 		}
 
+		{
+			static auto hook_ = big::hooking::detour_hook_helper::add<hook_LoadPackage>("hook_LoadPackage", big::hades2_symbol_to_address["sgg::GameAssetManager::LoadPackage"]);
+		}
+
 		auto ns = lua_ext.create_named("data");
 		ns.set_function("on_sjson_read_as_string", sol::overload(on_sjson_read_as_string_no_path_filter, on_sjson_read_as_string_with_path_filter));
+
+		ns.set_function("get_string_from_hash_guid", get_string_from_hash_guid);
+		ns.set_function("get_hash_guid_from_string", get_hash_guid_from_string);
+
+		ns.set_function("load_package_overrides_get", load_package_overrides_get);
+		ns.set_function("load_package_overrides_set", load_package_overrides_set);
+		ns.set_function("add_granny_file", add_granny_file);
 
 		ns["SJSON_DATA_DIR_NAME"] = sjson_overlay::SJSON_DATA_DIR_NAME;
 
 		// h2macos: the rest of rom.data is not ported yet, nor are the draw_* functions draw.cpp leaves out (see there).
-		for (const char* fn : {"reload_game_data", "get_string_from_hash_guid", "get_hash_guid_from_string", "load_package_overrides_get", "load_package_overrides_set", "add_granny_file", "add_package_file", "register_sjson_file", "register_content_directory", "register_file_redirect", "register_plugin_file", "draw_set_visible", "draw_dump_pool_stats", "draw_populate_entry_textures", "draw_swap_to_variant", "draw_restore_stock"})
+		for (const char* fn : {"reload_game_data", "add_package_file", "register_sjson_file", "register_content_directory", "register_file_redirect", "register_plugin_file", "draw_set_visible", "draw_dump_pool_stats", "draw_populate_entry_textures", "draw_swap_to_variant", "draw_restore_stock"})
 		{
 			const std::string full = std::format("rom.data.{}", fn);
 			ns.set_function(fn,

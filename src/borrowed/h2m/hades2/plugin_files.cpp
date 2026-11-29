@@ -1,9 +1,9 @@
 // h2macos: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE).
 // Divergences are marked "h2macos:".
 //
-// h2macos: ported so far: the package (.pkg / .pkg_manifest) and SJSON-overlay parts of upstream's plugin-file
-// redirection: the plugins_data scan at startup, those branches of the fsAppendPathComponent redirect, and those
-// branches of the fsGetFilesWithExtension listing hook. The granny (.gpk), map, VO and bik branches are not.
+// h2macos: ported so far: the package (.pkg / .pkg_manifest), granny (.gpk) and SJSON-overlay parts of upstream's
+// plugin-file redirection: the plugins_data scan at startup, those branches of the fsAppendPathComponent redirect, and
+// those branches of the fsGetFilesWithExtension listing hook. The map, VO and bik branches are not.
 #include "hades2/plugin_file_registry.hpp"
 #include "sjson_overlay.hpp"
 
@@ -65,6 +65,7 @@ static bool extension_matches(const char *first, const char *second)
 	return !strcmp(first_ext.data(), second_ext.data());
 }
 
+std::unordered_map<std::string, std::string> additional_granny_files;
 std::unordered_map<std::string, resolution_file_paths> additional_package_files;
 std::shared_mutex g_plugin_files_mutex;
 
@@ -96,7 +97,21 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 			}
 		}
 
-		// h2macos: the granny, map, VO and bik redirects that come here upstream are not ported yet.
+		{
+			std::shared_lock lock(g_plugin_files_mutex);
+			for (const auto &[filename, full_file_path] : additional_granny_files)
+			{
+				if (strcmp(pathComponent, filename.c_str()) == 0)
+				{
+					LOG(DEBUG) << pathComponent << " | " << filename << " | " << full_file_path;
+
+					strcpy(output, full_file_path.c_str());
+					break;
+				}
+			}
+		}
+
+		// h2macos: the map, VO and bik redirects that come here upstream are not ported yet.
 
 		// SJSON overlay: Redirect file paths to the mod's SJSON data directory.
 		std::string normalized_output = sjson_overlay::normalize_path(output);
@@ -196,6 +211,7 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 
 	bool has_pkg_manifest = false;
 	bool has_pkg          = false;
+	bool has_gpk          = false;
 	for (const auto &xd : *out)
 	{
 		if (ends_with(xd.c_str(), ".pkg_manifest"))
@@ -208,7 +224,10 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 			has_pkg = true;
 		}
 
-		// h2macos: no .gpk check; the granny branch is not ported.
+		if (ends_with(xd.c_str(), ".gpk"))
+		{
+			has_gpk = true;
+		}
 	}
 
 	{
@@ -232,6 +251,14 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 				{
 					out->push_back(filename.c_str());
 				}
+			}
+		}
+
+		if (has_gpk)
+		{
+			for (const auto &[filename, full_file_path] : additional_granny_files)
+			{
+				out->push_back(filename.c_str());
 			}
 		}
 	}
@@ -401,6 +428,13 @@ void h2_init_plugin_files()
 				additional_package_files[package_filename].add(parent_dir, full_path);
 
 				LOG(INFO) << "Adding to package files: " << full_path;
+			}
+			else if (ends_with((char *)entry.path().u8string().c_str(), ".gpk"))
+			{
+				additional_granny_files.emplace((char *)entry.path().filename().u8string().c_str(),
+				                                (char *)entry.path().u8string().c_str());
+
+				LOG(INFO) << "Adding to granny files: " << (char *)entry.path().u8string().c_str();
 			}
 		}
 	}

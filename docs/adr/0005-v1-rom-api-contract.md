@@ -15,7 +15,7 @@ Status: accepted (2026-11-29). Resolves issue #13. Terms are defined in [CONTEXT
   - Lovely patches, mod `.pkg` packages and SJSON overlay files.
   - Lua libraries: the standard set, as upstream opens it, plus `lpeg`.
 - **Partly supported, with stated limits:**
-  - `rom.data`: `draw_set_mesh_visible`. The other draw functions and the file/package functions raise "not yet supported" (AspectYoungMel's needs are #24).
+  - `rom.data`: `draw_set_mesh_visible`, plus (added 2026-11-29 for AspectYoungMel, #24) `add_granny_file`, `load_package_overrides_get`/`_set` and `get_hash_guid_from_string`/`get_string_from_hash_guid`. The other draw functions and the remaining file/package functions raise "not yet supported".
   - `rom.memory`, through the table of Known patterns (ADR 0003 as amended):
     - `scan_pattern` returns the Mac function for a known pattern, and null otherwise;
     - `dynamic_hook` works for integer and pointer signatures;
