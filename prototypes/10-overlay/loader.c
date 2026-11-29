@@ -1,0 +1,236 @@
+// Overlay prototype (ticket 10), step 1: proxy loader + frida-gum hooks on game code and SDL.
+// Grew out of prototypes/09-injection/probe.c.
+#include "frida-gum.h"
+// Logs to ~/Library/Logs/h2macos/probe.log
+#include <dispatch/dispatch.h>
+#include <errno.h>
+#include <mach-o/dyld.h>
+#include <signal.h>
+#include <spawn.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include <pthread.h>
+
+static FILE *g_logfile;
+
+void logf_(const char *fmt, ...) {
+	if (!g_logfile) return;
+	struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+	struct tm tm; localtime_r(&ts.tv_sec, &tm);
+	fprintf(g_logfile, "%02d:%02d:%02d.%03ld [pid %d] ", tm.tm_hour, tm.tm_min, tm.tm_sec, ts.tv_nsec / 1000000, getpid());
+	va_list ap; va_start(ap, fmt); vfprintf(g_logfile, fmt, ap); va_end(ap);
+	fputc('\n', g_logfile); fflush(g_logfile);
+}
+
+static void on_signal(int sig) {
+	// Not strictly async-signal-safe; good enough for a throwaway probe.
+	logf_("CRASH: signal %d (%s)", sig, strsignal(sig));
+	signal(sig, SIG_DFL);
+	raise(sig);
+}
+
+static void on_exit_(void) { logf_("process exiting normally (atexit)"); }
+
+extern char **environ;
+
+// Mirror the game's stdout/stderr into the log so the console shows game output too.
+static void redirect_std_streams(const char *log_path) {
+	int fd = open(log_path, O_WRONLY | O_APPEND | O_CREAT, 0644);
+	if (fd < 0) return;
+	fflush(stdout); fflush(stderr);
+	dup2(fd, STDOUT_FILENO);
+	dup2(fd, STDERR_FILENO);
+	close(fd);
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	setvbuf(stderr, NULL, _IONBF, 0);
+}
+
+// Reads [Logging] "Console Enabled" (same name and default as ReturnOfModdingBase, logger.cpp:57)
+// from a BepInEx-style .cfg, writing the default file if it doesn't exist. Location is provisional.
+static int console_enabled(void) {
+	const char *home = getenv("HOME");
+	char dir[1100], cfg[1200];
+	snprintf(dir, sizeof dir, "%s/Library/Application Support/h2macos", home ? home : "/tmp");
+	mkdir(dir, 0755);
+	strncat(dir, "/config", sizeof dir - strlen(dir) - 1);
+	mkdir(dir, 0755);
+	snprintf(cfg, sizeof cfg, "%s/h2macos.cfg", dir);
+	FILE *f = fopen(cfg, "r");
+	if (!f) {
+		f = fopen(cfg, "w");
+		if (f) {
+			fputs("[Logging]\n\n## Enables showing a console for log output.\n# Setting type: Boolean\n# Default value: true\nConsole Enabled = true\n", f);
+			fclose(f);
+		}
+		logf_("config: wrote defaults to %s", cfg);
+		return 1;
+	}
+	char line[512], section[128] = "";
+	int enabled = 1;
+	while (fgets(line, sizeof line, f)) {
+		char *p = line; while (*p == ' ' || *p == '\t') p++;
+		if (*p == '[') { sscanf(p, "[%127[^]]", section); continue; }
+		if (strcmp(section, "Logging") == 0 && strncmp(p, "Console Enabled", 15) == 0) {
+			char *eq = strchr(p, '=');
+			if (eq) { eq++; while (*eq == ' ') eq++; enabled = strncasecmp(eq, "false", 5) != 0; }
+		}
+	}
+	fclose(f);
+	logf_("config: Console Enabled = %s (%s)", enabled ? "true" : "false", cfg);
+	return enabled;
+}
+
+// Open a Terminal window that follows the log for as long as the game runs.
+static void open_console(const char *dir, const char *log_path) {
+	if (!console_enabled()) return;
+
+	char script[1100];
+	snprintf(script, sizeof script, "%s/console.command", dir);
+	FILE *f = fopen(script, "w");
+	if (!f) { logf_("console: could not write %s", script); return; }
+	fprintf(f,
+		"#!/bin/bash\n"
+		"printf '\\033]0;h2macos console\\007'\n"
+		"GAME_PID=%d\n"
+		"tail -n +1 -F \"%s\" &\n"
+		"TAIL=$!\n"
+		"while kill -0 \"$GAME_PID\" 2>/dev/null; do sleep 1; done\n"
+		"sleep 1; kill \"$TAIL\" 2>/dev/null\n"
+		"echo; echo '[h2macos] Hades II exited.'\n"
+		"exit 0\n",
+		getpid(), log_path);
+	fclose(f);
+	chmod(script, 0755);
+
+	pid_t pid;
+	char *argv[] = {"/usr/bin/open", "-a", "Terminal", script, NULL};
+	int rc = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
+	logf_("console: open Terminal -> %s", rc == 0 ? "spawned" : strerror(rc));
+}
+
+// ---- frida-gum hooks ----
+#include <stdbool.h>
+void h2_overlay_install(void);
+bool h2_overlay_filter_event(const void *ev);
+bool h2_overlay_hide_mouse_buttons(void);
+
+static GumInterceptor *g_interceptor;
+static volatile long g_frames;
+
+static void on_app_update_enter(GumInvocationContext *ic, gpointer user_data) {
+	(void)ic; (void)user_data;
+	long n = __atomic_add_fetch(&g_frames, 1, __ATOMIC_RELAXED);
+	if (n == 1) h2_overlay_install();
+	if (n == 1 || n == 300 || n == 3000 || n % 36000 == 0)
+		logf_("hook: sgg::App::Update called %ld times (thread %p)", n, (void *)pthread_self());
+}
+
+typedef int (*SDL_PollEvent_fn)(void *event);
+static SDL_PollEvent_fn orig_SDL_PollEvent;
+static volatile long g_events;
+
+static int hook_SDL_PollEvent(void *event) {
+	for (;;) {
+		int r = orig_SDL_PollEvent(event);
+		if (r != 1 || !event) return r;
+		long n = __atomic_add_fetch(&g_events, 1, __ATOMIC_RELAXED);
+		if (n <= 3) logf_("hook: SDL_PollEvent #%ld type=0x%x", n, *(uint32_t *)event);
+		if (!h2_overlay_filter_event(event)) return r; // otherwise ImGui consumed it; fetch the next one
+	}
+}
+
+typedef uint32_t (*SDL_GetMouseState_fn)(int *x, int *y);
+static SDL_GetMouseState_fn orig_SDL_GetMouseState;
+static uint32_t hook_SDL_GetMouseState(int *x, int *y) {
+	uint32_t b = orig_SDL_GetMouseState(x, y);
+	return h2_overlay_hide_mouse_buttons() ? 0 : b;
+}
+
+static void install_hooks(void) {
+	gum_init_embedded();
+	g_interceptor = gum_interceptor_obtain();
+
+	GumModule *main_mod = gum_process_get_main_module();
+	GumAddress app_update = gum_module_find_symbol_by_name(main_mod, "_ZN3sgg3App6UpdateEf");
+	if (!app_update) app_update = gum_module_find_symbol_by_name(main_mod, "__ZN3sgg3App6UpdateEf");
+	logf_("symbol sgg::App::Update -> %p (unslid 0x100320428)", (void *)app_update);
+
+	GumModule *sdl = gum_process_find_module_by_name("SDL2");
+	GumAddress poll = sdl ? gum_module_find_export_by_name(sdl, "SDL_PollEvent") : 0;
+	logf_("export SDL_PollEvent -> %p (SDL2 module %s)", (void *)poll, sdl ? "found" : "NOT found");
+
+	gum_interceptor_begin_transaction(g_interceptor);
+	if (app_update) {
+		GumInvocationListener *l = gum_make_call_listener(on_app_update_enter, NULL, NULL, NULL);
+		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(app_update), l, NULL);
+		logf_("attach sgg::App::Update: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
+	}
+	if (poll) {
+		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(poll), hook_SDL_PollEvent, (gpointer *)&orig_SDL_PollEvent, NULL);
+		logf_("replace SDL_PollEvent: %s", rr == GUM_REPLACE_OK ? "OK" : "FAILED");
+	}
+	GumAddress gms = sdl ? gum_module_find_export_by_name(sdl, "SDL_GetMouseState") : 0;
+	if (gms) {
+		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(gms), hook_SDL_GetMouseState, (gpointer *)&orig_SDL_GetMouseState, NULL);
+		logf_("replace SDL_GetMouseState: %s", rr == GUM_REPLACE_OK ? "OK" : "FAILED");
+	}
+	gum_interceptor_end_transaction(g_interceptor);
+	logf_("hooks committed");
+}
+
+__attribute__((constructor)) static void h2macos_probe_init(void) {
+	const char *home = getenv("HOME");
+	char dir[1024], path[1100];
+	snprintf(dir, sizeof dir, "%s/Library/Logs/h2macos", home ? home : "/tmp");
+	mkdir(dir, 0755);
+	snprintf(path, sizeof path, "%s/probe.log", dir);
+	g_logfile = fopen(path, "a");
+	redirect_std_streams(path);
+
+	char exe[2048]; uint32_t sz = sizeof exe;
+	if (_NSGetExecutablePath(exe, &sz) != 0) strcpy(exe, "?");
+	logf_("==== h2macos loader (overlay step 2) ====");
+	logf_("executable: %s", exe);
+	logf_("arch: %s", 
+#if defined(__arm64__)
+		"arm64"
+#else
+		"other"
+#endif
+	);
+	const char *dil = getenv("DYLD_INSERT_LIBRARIES");
+	logf_("DYLD_INSERT_LIBRARIES=%s", dil ? dil : "(unset)");
+	logf_("images loaded so far: %u", _dyld_image_count());
+
+	// Hooking research predicts MAP_JIT fails without com.apple.security.cs.allow-jit.
+	void *jit = mmap(NULL, 16384, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+	logf_("MAP_JIT mmap: %s", jit == MAP_FAILED ? strerror(errno) : "succeeded");
+	if (jit != MAP_FAILED) munmap(jit, 16384);
+	// allow-unsigned-executable-memory should allow plain RWX/RX anonymous memory.
+	void *rx = mmap(NULL, 16384, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+	int prot_rc = rx == MAP_FAILED ? -1 : mprotect(rx, 16384, PROT_READ | PROT_EXEC);
+	logf_("anon RW->RX mprotect: %s", prot_rc == 0 ? "succeeded" : strerror(errno));
+
+	int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGFPE, SIGTRAP};
+	for (unsigned i = 0; i < sizeof sigs / sizeof *sigs; i++) signal(sigs[i], on_signal);
+	atexit(on_exit_);
+
+	// Heartbeats prove the game got past launch and its main run loop is alive.
+	int marks[] = {5, 15, 60};
+	for (unsigned i = 0; i < 3; i++) {
+		int s = marks[i];
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)s * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+			logf_("heartbeat: main queue alive at +%ds, %u images loaded", s, _dyld_image_count());
+		});
+	}
+	open_console(dir, path);
+	install_hooks();
+	logf_("constructor done");
+}
