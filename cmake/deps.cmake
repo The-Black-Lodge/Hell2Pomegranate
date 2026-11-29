@@ -109,6 +109,15 @@ if(NOT lpeg_POPULATED)
 	FetchContent_Populate(lpeg)
 endif()
 
+# LuaSocket at Hell2Modding's pin (cmake_scripts/luasocket.cmake @ a800697), MIT. Built into h2lua with usocket.c in
+# place of upstream's wsocket.c (#25).
+FetchContent_Declare(luasocket GIT_REPOSITORY https://github.com/xiaoxiao921/luasocket.git
+	GIT_TAG e86e864dc585b65f86769d51a8ed4cc804429040)
+FetchContent_GetProperties(luasocket)
+if(NOT luasocket_POPULATED)
+	FetchContent_Populate(luasocket)
+endif()
+
 # lovely-lib at Hell2Modding's pin (cmake_scripts/lovely.cmake @ a800697), MIT. Rust: built with cargo (stable; the
 # crate pins nightly, which it doesn't need) as an arm64 static library. Two-line patch for macOS (#8):
 # patches/lovely-lib-macos.patch. Output goes to build/lovely-target. No MACOSX_DEPLOYMENT_TARGET: with it set, rustc

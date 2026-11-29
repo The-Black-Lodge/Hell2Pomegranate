@@ -7,6 +7,8 @@
 #include "hades2/hades_lua.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
 #include "lua_extensions/bindings/hades/audio.hpp"
+#include "lua_extensions/bindings/tolk/tolk.hpp"
+#include "discord/discord_presence.hpp"
 #include "overlay.h"
 
 #include <config/config.hpp>
@@ -45,6 +47,14 @@ namespace
 		return big::g_hooking->get_original<hook_sgg_ScriptManager_InitLua>()();
 	}
 } // namespace
+
+// Hell2Modding main.cpp:1491-1496: stop Discord presence (clearing the activity) when the game exits. h2macos: the
+// game then exits normally (upstream calls TerminateProcess to speed it up).
+static void hook_sgg_IrisApp_Exit(void* this_)
+{
+	big::discord::service().stop();
+	big::g_hooking->get_original<hook_sgg_IrisApp_Exit>()(this_);
+}
 
 // ADR 0005: Windows-native mods (.asi/.dll/.exe) still load their Lua, as on Windows, with a warning that their
 // native parts can't run on macOS.
@@ -142,6 +152,11 @@ static void rom_boot()
 	h2_init_string_intern(); // larger HashGuid string tables (Hell2Modding main.cpp:2845-2876)
 	h2_init_lua_error_hook(); // traceback on game script errors (Hell2Modding main.cpp)
 	lua::hades::audio::init(); // custom voice banks (Hell2Modding main.cpp:3124)
+	lua::tolk::init();         // text box and button hooks for rom.tolk (Hell2Modding main.cpp:2936-3038)
+	if (auto exit = big::hades2_symbol_to_address["sgg::IrisApp::Exit"])
+	{
+		big::hooking::detour_hook_helper::add_queue<hook_sgg_IrisApp_Exit>("sgg::IrisApp::Exit", exit);
+	}
 	h2_patch_pool_sizes();     // bigger static vertex/index pools (Hell2Modding main.cpp:3226-3316)
 	h2_init_fmod_event_hook(); // "event:{guid}" names FMOD accepts (Hell2Modding main.cpp:1747-1794)
 	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (h2macos)

@@ -52,15 +52,29 @@ add_library(h2lua OBJECT
 	${lpeg_SOURCE_DIR}/lpcset.c
 	${lpeg_SOURCE_DIR}/lpprint.c
 	${lpeg_SOURCE_DIR}/lptree.c
-	${lpeg_SOURCE_DIR}/lpvm.c)
-target_include_directories(h2lua PUBLIC ${lua522_SOURCE_DIR})
+	${lpeg_SOURCE_DIR}/lpvm.c
+	${luasocket_SOURCE_DIR}/src/luasocket.c
+	${luasocket_SOURCE_DIR}/src/timeout.c
+	${luasocket_SOURCE_DIR}/src/buffer.c
+	${luasocket_SOURCE_DIR}/src/io.c
+	${luasocket_SOURCE_DIR}/src/auxiliar.c
+	${luasocket_SOURCE_DIR}/src/options.c
+	${luasocket_SOURCE_DIR}/src/inet.c
+	${luasocket_SOURCE_DIR}/src/except.c
+	${luasocket_SOURCE_DIR}/src/select.c
+	${luasocket_SOURCE_DIR}/src/tcp.c
+	${luasocket_SOURCE_DIR}/src/udp.c
+	${luasocket_SOURCE_DIR}/src/compat.c
+	${luasocket_SOURCE_DIR}/src/usocket.c
+	${luasocket_SOURCE_DIR}/src/mime.c)
+target_include_directories(h2lua PUBLIC ${lua522_SOURCE_DIR} ${luasocket_SOURCE_DIR}/src)
 target_compile_definitions(h2lua PUBLIC LUA_USE_MACOSX)
 target_compile_options(h2lua PRIVATE -w)
 
 # Borrowed ReturnOfModdingBase and Hell2Modding files (src/borrowed/{rom,h2m}, at upstream's relative paths), the
 # macOS platform seams they call (src/seams, same paths and shapes as upstream's Windows versions), and the glue to
 # our core. ADR 0003.
-file(GLOB_RECURSE H2_ROM_SOURCES CONFIGURE_DEPENDS src/borrowed/rom/*.cpp src/borrowed/h2m/*.cpp src/seams/*.cpp)
+file(GLOB_RECURSE H2_ROM_SOURCES CONFIGURE_DEPENDS src/borrowed/rom/*.cpp src/borrowed/h2m/*.cpp src/seams/*.cpp src/seams/*.mm)
 add_library(h2rom STATIC ${H2_ROM_SOURCES} src/core/rom_glue.cpp)
 target_include_directories(h2rom PUBLIC src/seams src/borrowed/rom src/borrowed/h2m src/core)
 target_compile_definitions(h2rom PUBLIC SOL_ALL_SAFETIES_ON=1 SOL_NO_CHECK_NUMBER_PRECISION=1)
@@ -74,7 +88,7 @@ if(NOT H2_GIT_COMMIT)
 	set(H2_GIT_COMMIT unknown)
 endif()
 set_source_files_properties(src/core/rom_glue.cpp PROPERTIES COMPILE_DEFINITIONS "H2_GIT_COMMIT=\"${H2_GIT_COMMIT}\"")
-target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header)
+target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
 
 add_library(h2macos SHARED
 	src/core/loader.c
@@ -91,7 +105,7 @@ set_target_properties(h2macos PROPERTIES
 target_include_directories(h2macos PRIVATE src/core)
 target_compile_options(h2macos PRIVATE -Wall $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
 target_link_libraries(h2macos PRIVATE h2rom h2lua sol2 frida_gum imgui sdl2_headers ${H2_GAME_LUA_LINK_FLAGS}
-	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit"
+	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit" "-framework AVFoundation"
 	"-Wl,-reexport_library,${H2_STUB}" -Wl,-dead_strip
 	-Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0)
 # The game requires a valid (ad-hoc) signature on every loaded dylib.

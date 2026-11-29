@@ -146,8 +146,8 @@ static void on_app_update_enter(GumInvocationContext *ic, gpointer user_data) {
 	(void)ic; (void)user_data;
 	long n = __atomic_add_fetch(&g_frames, 1, __ATOMIC_RELAXED);
 	h2_overlay_app_tick();
-	if (n == 1 || n == 300 || n == 3000 || n % 36000 == 0)
-		logf_("hook: sgg::App::Update called %ld times (thread %p)", n, (void *)pthread_self());
+	if (n == 1)
+		logf_("hook: first sgg::App::Update (thread %p)", (void *)pthread_self());
 }
 
 // sgg::ScriptManager::Update is inlined into sgg::World::Update(float) on Mac. The inlined block

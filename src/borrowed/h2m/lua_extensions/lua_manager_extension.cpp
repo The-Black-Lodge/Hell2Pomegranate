@@ -11,12 +11,15 @@
 #include "bindings/hades/audio.hpp"
 #include "bindings/hades/inputs.hpp"
 #include "bindings/lpeg.hpp"
+#include "bindings/discord.hpp"
+#include "bindings/luasocket/luasocket.hpp"
+#include "bindings/tolk/tolk.hpp"
 #include "bindings/paths_ext.hpp"
 #include "lua_module_ext.hpp"
 #include <hooks/hooking.hpp>
 #include <hades2/pdb_symbol_map.hpp>
-// h2macos: no discord, audio, draw, extent, gpk, tethers, luasocket or tolk bindings in the first slice; their
-// functions raise "not yet supported on macOS" errors instead (see init_lua_api; draw_* live in rom.data).
+// h2macos: bindings not ported yet raise "not yet supported on macOS" errors instead (h2_bind_not_yet_supported;
+// draw_* live in rom.data).
 
 namespace big::lua_manager_extension
 {
@@ -312,10 +315,8 @@ namespace big::lua_manager_extension
 	static void h2_bind_not_yet_supported(sol::table& lua_ext)
 	{
 		static const std::vector<std::pair<const char*, std::vector<const char*>>> tables = {
-		    {"discord", {"start", "set_activity"}},
 		    {"extent", {"toggle", "are_drawn"}},
 		    {"gpk", {"decompress_folder", "decompress_file"}},
-		    {"tolk", {"screen_read", "silence", "output", "on_button_hover", "get_lines_from_thing"}},
 		};
 		for (const auto& [table, functions] : tables)
 		{
@@ -371,10 +372,13 @@ namespace big::lua_manager_extension
 		// h2macos: only the first slice's bindings; the rest raise "not yet supported on macOS" (ADR 0003 pattern).
 		h2_bind_not_yet_supported(lua_ext);
 		lua::hades::audio::bind(lua_ext);
+		lua::discord::bind(lua_ext);
 		lua::hades::data::bind(state, lua_ext);
 		lua::hades::draw::bind(state, lua_ext);
 		lua::hades::inputs::bind(state, lua_ext);
 		lua::hades::tethers::bind(state, lua_ext);
+		lua::luasocket::bind(lua_ext);
+		lua::tolk::bind(lua_ext);
 		lua::gui_ext::bind(lua_ext);
 		lua::lpeg::bind(lua_ext);
 		lua::paths_ext::bind(lua_ext);

@@ -16,9 +16,12 @@ static void lua_print_traceback()
 	}
 }
 
-// h2macos: Mac signature ParseLuaErrorMessageAndAssert(lua_State*, char const*, unsigned long): the error message
-// and its length. The message is logged too; upstream relies on the game's own Windows error output for it.
-static void hook_ParseLuaErrorMessageAndAssert(lua_State* L, const char* message, unsigned long length)
+// h2macos: on Mac the function is static (_ZL...) and the compiler dropped its unused lua_State* parameter, whatever
+// the demangled name says: its three callers (ScriptManager::Load, l_msghandler, Lua::DoString) pass the message in
+// x0 and its length in x1, and the function reads only those. (Upstream's own parameter names, msg and len, match
+// this order.) x2 is passed through untouched. The message is logged too; upstream relies on the game's own Windows
+// error output for it.
+static void hook_ParseLuaErrorMessageAndAssert(const char* message, size_t length, uint64_t unused)
 {
 	if (message)
 	{
@@ -27,7 +30,7 @@ static void hook_ParseLuaErrorMessageAndAssert(lua_State* L, const char* message
 
 	lua_print_traceback();
 
-	big::g_hooking->get_original<hook_ParseLuaErrorMessageAndAssert>()(L, message, length);
+	big::g_hooking->get_original<hook_ParseLuaErrorMessageAndAssert>()(message, length, unused);
 }
 
 void h2_init_lua_error_hook()
