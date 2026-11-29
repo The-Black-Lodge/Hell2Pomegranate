@@ -9,7 +9,7 @@ h2macos is an independent project, not a fork. Hell2Modding is used only as refe
 
 ## Status
 
-**Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, JowdayBoonBuddy and JowdayPerfectoinist, with the template core libraries and their ImGui menus.
+**Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, BoonBuddy, Perfectoinist and BanManager, plus PonyWarrior's PonyMenu, with the template core libraries and their ImGui menus.
 
 Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
@@ -17,10 +17,10 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **Hooking:** game functions and SDL can be hooked with [frida-gum](https://github.com/frida/frida-gum) without the game being killed for code signing.
 - **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, where Lua mods' callbacks will run, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
 - **Lua:** h2macos runs Lua inside the game's own Lua state through sol2, without loading a second copy of Lua. It also supplies the `io`, `os` and `package` libraries and the Lua API functions the game binary left out.
-- **Mods (2026-11-29):** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files used behind macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). JowdayDamageMeter 2.9.16 runs with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon: its window, its Mods menu entry, its Ctrl+Y keybind and its SJSON edits to game data (the meter's bar graphics) all work. JowdayBoonBuddy 1.1.0 and JowdayPerfectoinist 0.2.3 work too, including Perfectoinist's own texture package from `plugins_data`. Not yet: the rest of `rom.data` (file redirects, granny/map/VO/bik files), `rom.audio` and `rom.tethers`, which raise "not yet supported on macOS".
+- **Mods (2026-11-29):** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files used behind macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). JowdayDamageMeter 2.9.16 runs with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon: its window, its Mods menu entry, its Ctrl+Y keybind and its SJSON edits to game data (the meter's bar graphics) all work. JowdayBoonBuddy 1.1.0, JowdayPerfectoinist 0.2.3 (including its own texture package from `plugins_data`), JowdayBanManager 0.2.1 and PonyWarrior-PonyMenu 0.12.3 work too. Not yet: the rest of `rom.data` (file redirects, granny/map/VO/bik files), `rom.audio` and `rom.tethers`, which raise "not yet supported on macOS".
 - **Console:** an optional log window follows the loader's log and the game's output.
 
-Next: the remaining Jowday mods (BanManager, ItsComplicated, Scyllaphonia).
+Next: the remaining Jowday mods (ItsComplicated, Scyllaphonia).
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 
