@@ -60,6 +60,16 @@ static void rom_boot()
 	config::init_general();
 
 	static auto logger_instance = std::make_unique<logger>("h2macos", g_file_manager.get_project_file("./LogOutput.log"));
+
+	// Hell2Modding src/main.cpp:3318-3324: join AsyncLogger's worker before static destruction. Without it the
+	// singleton's joinable std::thread is destroyed at exit, which calls std::terminate (#17).
+	static struct logger_cleanup
+	{
+		~logger_cleanup()
+		{
+			Logger::Destroy();
+		}
+	} g_logger_cleanup;
 	LOG(INFO) << "h2macos, loader identity " << rom::g_project_name << " " << big::version::VERSION_NUMBER;
 	Logger::FlushQueue();
 
