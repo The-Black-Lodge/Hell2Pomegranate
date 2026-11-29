@@ -55,3 +55,4 @@ A written spec for h2macos v1: a Mac-native loader for the Steam Mac build of Ha
 - r2modman / Thunderstore mod-manager integration (manual install only in v1).
 - Non-Steam Mac builds (Epic, Mac App Store).
 - Wine, CrossOver or any Windows-binary path.
+- Old-format (modimporter-style) mods that patch files in `Content/` directly. Only Hell2Modding-style plugin mods are supported (user decision, 2026-11-28).
