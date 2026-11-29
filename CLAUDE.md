@@ -1,0 +1,25 @@
+# h2macos
+
+A fully independent project to build a macOS mod loader for Hades II. It is not a fork of Hell2Modding and shares no code history with it. Agent config, skill config and tickets all live here.
+
+## Hell2Modding is reference only
+
+Use Hell2Modding (SGG-Modding/Hell2Modding) only to learn how a working loader is built: hooking, Lua bindings, mod loading and the like. It's reading material, nothing more.
+
+- Never edit, build, commit to or file issues against Hell2Modding.
+- Don't assume its code, build system or dependencies carry over. It's a Windows DLL loader, so decide each piece fresh for macOS and record the reason in an ADR.
+- When a design is modeled on Hell2Modding, cite the file you read (path and line), so the reasoning can be checked later.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live as local markdown under `h2macos/.scratch/<feature>/`, never in the Hell2Modding GitHub tracker. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, recorded as a `Status:` line in each ticket: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `h2macos/CONTEXT.md` plus `h2macos/docs/adr/`, both created lazily when needed. See `docs/agents/domain.md`.
