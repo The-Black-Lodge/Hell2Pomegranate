@@ -34,11 +34,29 @@ add_custom_command(OUTPUT ${H2_STUB}
 	COMMENT "Making link stub from ${H2_STUB_SRC}")
 add_custom_target(link_stub DEPENDS ${H2_STUB})
 
+# The game's Lua: we bind to the executable's exported Lua 5.2 (one copy in the process, #5) and only supply
+# what it dead-stripped. Only the listed symbols may stay undefined, so any other missing symbol still fails the link.
+file(STRINGS cmake/game-lua-exports.txt H2_GAME_LUA_EXPORTS REGEX "^_")
+set(H2_GAME_LUA_LINK_FLAGS "")
+foreach(sym IN LISTS H2_GAME_LUA_EXPORTS)
+	list(APPEND H2_GAME_LUA_LINK_FLAGS "-Wl,-U,${sym}")
+endforeach()
+add_library(h2lua OBJECT
+	src/lua/lauxlib_missing.c
+	src/lua/lapi_missing.cpp
+	${lua522_SOURCE_DIR}/liolib.c
+	${lua522_SOURCE_DIR}/loslib.c
+	${lua522_SOURCE_DIR}/loadlib.c)
+target_include_directories(h2lua PUBLIC ${lua522_SOURCE_DIR})
+target_compile_definitions(h2lua PUBLIC LUA_USE_MACOSX)
+target_compile_options(h2lua PRIVATE -w)
+
 add_library(h2macos SHARED
 	src/core/loader.c
 	src/core/frame.mm
 	src/core/render.mm
-	src/core/input.mm)
+	src/core/input.mm
+	src/core/lua_boot.cpp)
 add_dependencies(h2macos link_stub)
 set_target_properties(h2macos PROPERTIES
 	OUTPUT_NAME sdkencryptedappticket
@@ -48,7 +66,7 @@ set_target_properties(h2macos PROPERTIES
 	LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_include_directories(h2macos PRIVATE src/core)
 target_compile_options(h2macos PRIVATE -Wall $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
-target_link_libraries(h2macos PRIVATE frida_gum imgui sdl2_headers
+target_link_libraries(h2macos PRIVATE h2lua sol2 frida_gum imgui sdl2_headers ${H2_GAME_LUA_LINK_FLAGS}
 	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit"
 	"-Wl,-reexport_library,${H2_STUB}" -Wl,-dead_strip
 	-Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0)

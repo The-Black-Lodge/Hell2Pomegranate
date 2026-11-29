@@ -16,6 +16,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **Loading:** h2macos loads into the game as a proxy of a bundled library and the game runs normally ([ADR 0001](docs/adr/0001-load-via-proxy-dylib.md)).
 - **Hooking:** game functions and SDL can be hooked with [frida-gum](https://github.com/frida/frida-gum) without the game being killed for code signing.
 - **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, where Lua mods' callbacks will run, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
+- **Lua:** h2macos runs Lua inside the game's own Lua state through sol2, without loading a second copy of Lua. It also supplies the `io`, `os` and `package` libraries and the Lua API functions the game binary left out.
 - **Console:** an optional log window follows the loader's log and the game's output.
 
 Next: the minimal `rom.*` API and ImGui bindings, built from files borrowed from ReturnOfModdingBase and Hell2Modding ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)), aiming first at the Jowday mods.

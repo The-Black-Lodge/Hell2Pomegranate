@@ -45,3 +45,29 @@ target_compile_options(imgui PRIVATE -w)
 
 add_library(sdl2_headers INTERFACE)
 target_include_directories(sdl2_headers INTERFACE ${sdl2_SOURCE_DIR}/include)
+
+# Lua 5.2.2 sources: headers for the game's Lua ABI, and liolib/loslib/loadlib, which the game dead-stripped.
+# github.com/lua/lua @ c8e96d6e is the commit ReturnOfModdingBase cmake_scripts/lua.cmake uses as 5.2.2
+# (lua.org's tarball host doesn't resolve from every network). We never build Lua's core: the game's is used.
+FetchContent_Declare(lua522
+	GIT_REPOSITORY https://github.com/lua/lua.git
+	GIT_TAG c8e96d6e91dc2e3d5b175cc4cd811398ab35c82d)
+FetchContent_GetProperties(lua522)
+if(NOT lua522_POPULATED)
+	FetchContent_Populate(lua522)
+endif()
+
+# sol2 v3.3.0 (ReturnOfModdingBase cmake_scripts/lua.cmake), header-only, with the one-line fix Apple clang 21
+# needs (optional<T&>::emplace calls a nonexistent construct()); see patches/sol2-optional-emplace.patch.
+FetchContent_Declare(sol2
+	GIT_REPOSITORY https://github.com/ThePhD/sol2.git
+	GIT_TAG v3.3.0
+	GIT_SHALLOW ON
+	PATCH_COMMAND git apply --reverse --check ${CMAKE_CURRENT_LIST_DIR}/patches/sol2-optional-emplace.patch 2>/dev/null
+		|| git apply ${CMAKE_CURRENT_LIST_DIR}/patches/sol2-optional-emplace.patch)
+FetchContent_GetProperties(sol2)
+if(NOT sol2_POPULATED)
+	FetchContent_Populate(sol2)
+endif()
+add_library(sol2 INTERFACE)
+target_include_directories(sol2 INTERFACE ${sol2_SOURCE_DIR}/include)

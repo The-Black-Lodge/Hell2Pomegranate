@@ -148,6 +148,15 @@ static void on_world_update_enter(GumInvocationContext *ic, gpointer user_data) 
 	h2_overlay_build_frame();
 }
 
+// sgg::ScriptManager::Load(const char*) is static (no this). Hell2Modding builds its Lua manager when the file
+// is "Main.lua", before the original runs (src/hades2/hades_lua.hpp:172-181).
+void h2_lua_on_script_load(const char *file, void *lua_state);
+static void on_script_load_enter(GumInvocationContext *ic, gpointer user_data) {
+	(void)user_data;
+	const char *file = gum_invocation_context_get_nth_argument(ic, 0);
+	h2_lua_on_script_load(file, g_lua_interface ? *g_lua_interface : NULL);
+}
+
 typedef int (*SDL_PollEvent_fn)(void *event);
 static SDL_PollEvent_fn orig_SDL_PollEvent;
 static volatile long g_events;
@@ -194,6 +203,9 @@ static void install_hooks(void) {
 	logf_("symbol sgg::World::Update -> %p (unslid 0x100259544), sgg::ScriptManager::LuaInterface -> %p (unslid 0x10602b648)",
 		(void *)world_update, (void *)lua_iface);
 
+	GumAddress script_load = find_sym(main_mod, "_ZN3sgg13ScriptManager4LoadEPKc");
+	logf_("symbol sgg::ScriptManager::Load -> %p (unslid 0x1003459e4)", (void *)script_load);
+
 	GumModule *sdl = gum_process_find_module_by_name("SDL2");
 	GumAddress poll = sdl ? gum_module_find_export_by_name(sdl, "SDL_PollEvent") : 0;
 	logf_("export SDL_PollEvent -> %p (SDL2 module %s)", (void *)poll, sdl ? "found" : "NOT found");
@@ -208,6 +220,11 @@ static void install_hooks(void) {
 		GumInvocationListener *l = gum_make_call_listener(on_world_update_enter, NULL, NULL, NULL);
 		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(world_update), l, NULL);
 		logf_("attach sgg::World::Update: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
+	}
+	if (script_load) {
+		GumInvocationListener *l = gum_make_call_listener(on_script_load_enter, NULL, NULL, NULL);
+		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(script_load), l, NULL);
+		logf_("attach sgg::ScriptManager::Load: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
 	}
 	if (poll) {
 		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(poll), hook_SDL_PollEvent, (gpointer *)&orig_SDL_PollEvent, NULL);
