@@ -70,7 +70,9 @@ static void rom_boot()
 			Logger::Destroy();
 		}
 	} g_logger_cleanup;
-	LOG(INFO) << "h2macos, loader identity " << rom::g_project_name << " " << big::version::VERSION_NUMBER;
+	// Hell2Modding main.cpp:3325-3326 logs the project name, then "Build v{} (Commit {})".
+	LOG(INFO) << rom::g_project_name;
+	LOGF(INFO, "Build v{} (Commit {}) - h2macos, the macOS loader for Hades II", big::version::VERSION_NUMBER, H2_GIT_COMMIT);
 	Logger::FlushQueue();
 
 	static hooking hooking_instance;

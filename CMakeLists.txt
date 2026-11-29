@@ -67,6 +67,13 @@ target_compile_definitions(h2rom PUBLIC SOL_ALL_SAFETIES_ON=1 SOL_NO_CHECK_NUMBE
 target_link_libraries(h2rom PUBLIC rom_deps sol2 imgui h2lua frida_gum sdl2_headers)
 # Borrowed code expects Hell2Modding's precompiled common.hpp; ours is the macOS seam version.
 target_precompile_headers(h2rom PRIVATE src/seams/common.hpp)
+# The build line in LogOutput.log, like Hell2Modding's "Build v{} (Commit {})" (main.cpp:3326).
+execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+	OUTPUT_VARIABLE H2_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT H2_GIT_COMMIT)
+	set(H2_GIT_COMMIT unknown)
+endif()
+set_source_files_properties(src/core/rom_glue.cpp PROPERTIES COMPILE_DEFINITIONS "H2_GIT_COMMIT=\"${H2_GIT_COMMIT}\"")
 target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header)
 
 add_library(h2macos SHARED

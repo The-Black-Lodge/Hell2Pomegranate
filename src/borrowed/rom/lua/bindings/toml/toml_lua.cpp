@@ -20,6 +20,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 */
 
 #include "sol/forward.hpp"
+#include "h2macos/lua_error.hpp" // h2macos: Lua errors raised outside C++ catch handlers (#19)
 #include "h2macos/mod_path.hpp" // h2macos: Mod path normalisation
 
 #include <cstddef>
@@ -50,6 +51,7 @@ inline int tomlTo(sol::state_view state, toml::format_flags flags)
 	}
 	else if (auto s = sol::stack::get<std::optional<std::string>>(L, 1))
 	{
+		bool h2_raise_8 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 		try
 		{
 			table = new toml::table(toml::parse(*s));
@@ -59,6 +61,10 @@ inline int tomlTo(sol::state_view state, toml::format_flags flags)
 			auto table = state.create_table();
 			parseErrorToTable(e, table);
 			sol::stack::push(state.lua_state(), table);
+			h2_raise_8 = true; // h2macos: error value pushed above; raised after the handler (#19)
+		}
+		if (h2_raise_8)
+		{
 			return lua_error(state.lua_state());
 		}
 	}
@@ -86,6 +92,7 @@ extern "C"
 
 	static int encode(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
+		bool h2_raise_7 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 		try
 		{
 			sol::state_view state(L);
@@ -96,13 +103,18 @@ extern "C"
 
 				toml::table* tomlTable;
 
+				bool h2_raise_6 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 				try
 				{
 					tomlTable = tomlTableFromLuaTable(*table);
 				}
 				catch (std::exception& e)
 				{
-					return luaL_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str());
+					h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_6 = true; // h2macos: raised after the handler (#19)
+				}
+				if (h2_raise_6)
+				{
+					return lua_error(L);
 				}
 
 				std::stringstream ss;
@@ -122,16 +134,21 @@ extern "C"
 		}
 		catch (const std::exception& e)
 		{
-			return luaL_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str());
+			h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_7 = true; // h2macos: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			return luaL_error(L, "An unknown error occurred during encoding.");
+			h2_push_lua_error(L, "An unknown error occurred during encoding."); h2_raise_7 = true; // h2macos: raised after the handler (#19)
+		}
+		if (h2_raise_7)
+		{
+			return lua_error(L);
 		}
 	}
 
 	static int encodeToFile(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
+		bool h2_raise_5 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 		try
 		{
 			sol::state_view state(L);
@@ -174,13 +191,18 @@ extern "C"
 
 				toml::table* tomlTable;
 
+				bool h2_raise_4 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 				try
 				{
 					tomlTable = tomlTableFromLuaTable(*table);
 				}
 				catch (std::exception& e)
 				{
-					return luaL_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str());
+					h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_4 = true; // h2macos: raised after the handler (#19)
+				}
+				if (h2_raise_4)
+				{
+					return lua_error(L);
 				}
 
 				std::ofstream ofs = std::ofstream(filePath, overwrite ? std::ios::out : std::ios::app);
@@ -212,11 +234,15 @@ extern "C"
 		}
 		catch (const std::exception& e)
 		{
-			return luaL_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str());
+			h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_5 = true; // h2macos: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			return luaL_error(L, "An unknown error occurred during encoding.");
+			h2_push_lua_error(L, "An unknown error occurred during encoding."); h2_raise_5 = true; // h2macos: raised after the handler (#19)
+		}
+		if (h2_raise_5)
+		{
+			return lua_error(L);
 		}
 
 		return 0;
@@ -227,6 +253,7 @@ extern "C"
 		sol::state_view state(L);
 		auto res = getTableFromStringInState(state);
 
+		bool h2_raise_3 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 		try
 		{
 			try
@@ -247,16 +274,21 @@ extern "C"
 		}
 		catch (std::exception& e)
 		{
-			return luaL_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str());
+			h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_3 = true; // h2macos: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			return luaL_error(L, "An unknown error occurred during decoding.");
+			h2_push_lua_error(L, "An unknown error occurred during decoding."); h2_raise_3 = true; // h2macos: raised after the handler (#19)
+		}
+		if (h2_raise_3)
+		{
+			return lua_error(L);
 		}
 	}
 
 	static int decodeFromFile(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
+		bool h2_raise_2 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 		try
 		{
 			sol::state_view state(L);
@@ -265,6 +297,7 @@ extern "C"
 			{
 				auto options = tableToOptions(sol::stack::check_get<sol::table>(L, 2));
 
+				bool h2_raise_1 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 				try
 				{
 					toml::table tomlTable = toml::parse_file(h2_mod_path(*filePath)); // h2macos: Mod path
@@ -282,11 +315,15 @@ extern "C"
 					parseErrorToTable(e, table);
 
 					sol::stack::push(state.lua_state(), table);
-					return lua_error(state.lua_state());
+					h2_raise_1 = true; // h2macos: error value pushed above; raised after the handler (#19)
 				}
 				catch (std::exception& e)
 				{
-					return luaL_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str());
+					h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_1 = true; // h2macos: raised after the handler (#19)
+				}
+				if (h2_raise_1)
+				{
+					return lua_error(L);
 				}
 			}
 			else
@@ -299,11 +336,15 @@ extern "C"
 		}
 		catch (const std::exception& e)
 		{
-			return luaL_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str());
+			h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_2 = true; // h2macos: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			return luaL_error(L, "An unknown error occurred during decoding.");
+			h2_push_lua_error(L, "An unknown error occurred during decoding."); h2_raise_2 = true; // h2macos: raised after the handler (#19)
+		}
+		if (h2_raise_2)
+		{
+			return lua_error(L);
 		}
 	}
 

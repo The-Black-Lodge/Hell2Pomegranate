@@ -11,6 +11,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <atomic>
+#include <cxxabi.h>
 #include "imgui.h"
 #include "backends/imgui_impl_metal.h"
 #include "overlay.h"
@@ -85,6 +86,14 @@ static void draw_main_menu_bar() {
 
 extern "C" void h2_overlay_build_frame(void) {
 	std::lock_guard<std::recursive_mutex> lua_lock(h2_lua_mutex());
+	// Canary for #19: no C++ exception should still be registered as caught here, outside any handler. One would
+	// be if Lua code longjmp'd out of a catch block.
+	static bool warned_exception;
+	if (!warned_exception && abi::__cxa_current_exception_type()) {
+		warned_exception = true;
+		logf_("warning: a C++ exception (%s) is still registered as caught on the main thread; something raised a Lua error inside a C++ catch handler (#19)",
+			abi::__cxa_current_exception_type()->name());
+	}
 	if (!g_ready && !init_imgui()) return;
 
 	float w, h, scale;

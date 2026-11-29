@@ -1,5 +1,6 @@
 // h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/toml/utilities/utilities.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
 #include "utilities.hpp"
+#include "h2macos/lua_error.hpp" // h2macos: Lua errors raised outside C++ catch handlers (#19)
 
 #include "lua/bindings/toml/Options.hpp"
 #include "toml.hpp"
@@ -201,6 +202,7 @@ std::string solLuaDataTypeToString(sol::type type, bool withPrefix)
 std::variant<int, toml::table *> getTableFromStringInState(sol::state_view state, int index)
 {
 	auto L = state.lua_state();
+	bool h2_raise_9 = false; // h2macos: see h2macos/lua_error.hpp (#19)
 	try
 	{
 		if (auto toml = sol::stack::get<std::optional<std::string>>(L, 1))
@@ -220,10 +222,14 @@ std::variant<int, toml::table *> getTableFromStringInState(sol::state_view state
 		auto table = state.create_table();
 		parseErrorToTable(e, table);
 		sol::stack::push(state.lua_state(), table);
-		return lua_error(state.lua_state());
+		h2_raise_9 = true; // h2macos: error value pushed above; raised after the handler (#19)
 	}
 	catch (std::exception &e)
 	{
-		return luaL_error(state.lua_state(), (std::string("An error occurred during conversion: ") + e.what()).c_str());
+		h2_push_lua_error(state.lua_state(), (std::string("An error occurred during conversion: ") + e.what()).c_str()); h2_raise_9 = true; // h2macos: raised after the handler (#19)
+	}
+	if (h2_raise_9)
+	{
+		return lua_error(state.lua_state());
 	}
 }

@@ -1,0 +1,7 @@
+{
+  "name": "LuaErrorTest",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "h2macos test mod: Lua errors raised by the rom.toml binding (#19).",
+  "dependencies": []
+}
