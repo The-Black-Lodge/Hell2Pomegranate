@@ -18,7 +18,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, where Lua mods' callbacks will run, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
 - **Console:** an optional log window follows the loader's log and the game's output.
 
-Next: decide whether to port ReturnOfModdingBase or reimplement its Lua API (issue #7), then the minimal `rom.*` API and ImGui bindings, aiming first at the Jowday mods.
+Next: the minimal `rom.*` API and ImGui bindings, built from files borrowed from ReturnOfModdingBase and Hell2Modding ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)), aiming first at the Jowday mods.
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 
@@ -47,6 +47,7 @@ To remove it, run `./uninstall.sh` or use Steam's *Verify integrity of game file
 |---|---|
 | `prototypes/` | Working prototypes, one folder per map ticket |
 | `docs/adr/` | Architecture decision records |
+| `CONTEXT.md` | Glossary of the project's terms |
 | `.scratch/v1-loader-spec/research/` | Research notes linked from the issues |
 | `docs/agents/` | Configuration for the AI agent skills used on this repo |
 
