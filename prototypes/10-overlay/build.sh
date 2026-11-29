@@ -17,7 +17,10 @@ for f in $IM/imgui.cpp $IM/imgui_draw.cpp $IM/imgui_tables.cpp $IM/imgui_widgets
   [ -f "$o" ] || clang++ -arch arm64 -mmacosx-version-min=11.0 -std=c++17 -O2 -I$IM -c "$f" -o "$o"
 done
 [ -f build/obj/imgui_impl_metal.o ] || clang++ -arch arm64 -mmacosx-version-min=11.0 -std=c++17 -O2 -fobjc-arc -I$IM -c $IM/backends/imgui_impl_metal.mm -o build/obj/imgui_impl_metal.o
-clang++ -arch arm64 -mmacosx-version-min=11.0 -std=c++17 -O2 -fobjc-arc -Wall -I$IM -Ideps/SDL2/include -c overlay.mm -o build/obj/overlay.o
+rm -f build/obj/overlay.o
+for f in frame render input; do
+  clang++ -arch arm64 -mmacosx-version-min=11.0 -std=c++17 -O2 -fobjc-arc -Wall -I$IM -Ideps/SDL2/include -c $f.mm -o build/obj/$f.o
+done
 clang -arch arm64 -mmacosx-version-min=11.0 -O2 -Wall -Ideps/frida -c loader.c -o build/obj/loader.o
 clang++ -arch arm64 -mmacosx-version-min=11.0 -dynamiclib \
   -install_name @rpath/libsdkencryptedappticket.dylib -compatibility_version 1.0.0 -current_version 1.0.0 \

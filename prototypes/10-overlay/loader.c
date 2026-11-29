@@ -1,4 +1,4 @@
-// Overlay prototype (ticket 10), step 1: proxy loader + frida-gum hooks on game code and SDL.
+// Overlay prototype (ticket 11): proxy loader + frida-gum hooks on game code and SDL.
 // Grew out of prototypes/09-injection/probe.c.
 #include "frida-gum.h"
 // Logs to ~/Library/Logs/h2macos/probe.log
@@ -116,10 +116,7 @@ static void open_console(const char *dir, const char *log_path) {
 }
 
 // ---- frida-gum hooks ----
-#include <stdbool.h>
-void h2_overlay_install(void);
-bool h2_overlay_filter_event(const void *ev);
-bool h2_overlay_hide_mouse_buttons(void);
+#include "overlay.h"
 
 static GumInterceptor *g_interceptor;
 static volatile long g_frames;
@@ -127,9 +124,28 @@ static volatile long g_frames;
 static void on_app_update_enter(GumInvocationContext *ic, gpointer user_data) {
 	(void)ic; (void)user_data;
 	long n = __atomic_add_fetch(&g_frames, 1, __ATOMIC_RELAXED);
-	if (n == 1) h2_overlay_install();
+	h2_overlay_app_tick();
 	if (n == 1 || n == 300 || n == 3000 || n % 36000 == 0)
 		logf_("hook: sgg::App::Update called %ld times (thread %p)", n, (void *)pthread_self());
+}
+
+// sgg::ScriptManager::Update is inlined into sgg::World::Update(float) on Mac. The inlined block
+// (0x10025c1a8 in build 1.143476: drain ScriptActions, then call the sLuaUpdate Lua function) runs on every
+// path through World::Update except its first early return, `if (!(world->byte0 & 1)) return;`, and is
+// itself gated on ScriptManager::LuaInterface (the lua_State*) being non-null. So this guard on entry fires
+// on exactly the frames where Hell2Modding's ScriptManager::Update detour would (src/gui/renderer.cpp:341-348).
+static void **g_lua_interface; // &sgg::ScriptManager::LuaInterface
+static volatile long g_world_updates;
+
+static void on_world_update_enter(GumInvocationContext *ic, gpointer user_data) {
+	(void)user_data;
+	const uint8_t *world = gum_invocation_context_get_nth_argument(ic, 0);
+	if (!world || !(world[0] & 1)) return;
+	if (g_lua_interface && !*g_lua_interface) return;
+	long n = __atomic_add_fetch(&g_world_updates, 1, __ATOMIC_RELAXED);
+	if (n == 1) logf_("hook: first script-running sgg::World::Update (thread %p, lua_State %p)", (void *)pthread_self(),
+		g_lua_interface ? *g_lua_interface : NULL);
+	h2_overlay_build_frame();
 }
 
 typedef int (*SDL_PollEvent_fn)(void *event);
@@ -153,14 +169,30 @@ static uint32_t hook_SDL_GetMouseState(int *x, int *y) {
 	return h2_overlay_hide_mouse_buttons() ? 0 : b;
 }
 
+// Local (non-exported) symbols, by mangled name; frida-gum may or may not want the leading underscore.
+static GumAddress find_sym(GumModule *m, const char *mangled) {
+	GumAddress a = gum_module_find_symbol_by_name(m, mangled);
+	if (!a) {
+		char buf[256];
+		snprintf(buf, sizeof buf, "_%s", mangled);
+		a = gum_module_find_symbol_by_name(m, buf);
+	}
+	return a;
+}
+
 static void install_hooks(void) {
 	gum_init_embedded();
 	g_interceptor = gum_interceptor_obtain();
 
 	GumModule *main_mod = gum_process_get_main_module();
-	GumAddress app_update = gum_module_find_symbol_by_name(main_mod, "_ZN3sgg3App6UpdateEf");
-	if (!app_update) app_update = gum_module_find_symbol_by_name(main_mod, "__ZN3sgg3App6UpdateEf");
+	GumAddress app_update = find_sym(main_mod, "_ZN3sgg3App6UpdateEf");
 	logf_("symbol sgg::App::Update -> %p (unslid 0x100320428)", (void *)app_update);
+
+	GumAddress world_update = find_sym(main_mod, "_ZN3sgg5World6UpdateEf");
+	GumAddress lua_iface = find_sym(main_mod, "_ZN3sgg13ScriptManager12LuaInterfaceE");
+	g_lua_interface = (void **)GSIZE_TO_POINTER(lua_iface);
+	logf_("symbol sgg::World::Update -> %p (unslid 0x100259544), sgg::ScriptManager::LuaInterface -> %p (unslid 0x10602b648)",
+		(void *)world_update, (void *)lua_iface);
 
 	GumModule *sdl = gum_process_find_module_by_name("SDL2");
 	GumAddress poll = sdl ? gum_module_find_export_by_name(sdl, "SDL_PollEvent") : 0;
@@ -171,6 +203,11 @@ static void install_hooks(void) {
 		GumInvocationListener *l = gum_make_call_listener(on_app_update_enter, NULL, NULL, NULL);
 		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(app_update), l, NULL);
 		logf_("attach sgg::App::Update: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
+	}
+	if (world_update) {
+		GumInvocationListener *l = gum_make_call_listener(on_world_update_enter, NULL, NULL, NULL);
+		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(world_update), l, NULL);
+		logf_("attach sgg::World::Update: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
 	}
 	if (poll) {
 		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(poll), hook_SDL_PollEvent, (gpointer *)&orig_SDL_PollEvent, NULL);
@@ -196,7 +233,7 @@ __attribute__((constructor)) static void h2macos_probe_init(void) {
 
 	char exe[2048]; uint32_t sz = sizeof exe;
 	if (_NSGetExecutablePath(exe, &sz) != 0) strcpy(exe, "?");
-	logf_("==== h2macos loader (overlay step 2) ====");
+	logf_("==== h2macos loader (overlay step 3) ====");
 	logf_("executable: %s", exe);
 	logf_("arch: %s", 
 #if defined(__arm64__)

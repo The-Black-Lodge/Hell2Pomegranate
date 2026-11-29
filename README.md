@@ -11,14 +11,14 @@ h2macos is an independent project, not a fork. Hell2Modding is used only as refe
 
 **Prototype.** Nothing here runs mods yet.
 
-Verified in-game on 2026-11-28 (Steam build 1.143476, Apple Silicon):
+Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
 - **Loading:** h2macos loads into the game as a proxy of a bundled library and the game runs normally ([ADR 0001](docs/adr/0001-load-via-proxy-dylib.md)).
 - **Hooking:** game functions and SDL can be hooked with [frida-gum](https://github.com/frida/frida-gum) without the game being killed for code signing.
-- **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert.
+- **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, where Lua mods' callbacks will run, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
 - **Console:** an optional log window follows the loader's log and the game's output.
 
-Next: move ImGui frame building to the game's main thread so Lua mods can draw, then the `rom.*` Lua API and ImGui bindings, aiming first at the Jowday mods.
+Next: decide whether to port ReturnOfModdingBase or reimplement its Lua API (issue #7), then the minimal `rom.*` API and ImGui bindings, aiming first at the Jowday mods.
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 
@@ -35,7 +35,7 @@ cd prototypes/10-overlay
 
 Then launch Hades II from Steam.
 
-- **Overlay:** an ImGui demo window appears. F10 (or Fn+F10) or Insert toggles it.
+- **Overlay:** nothing shows at the main menu. Once a save is loaded, a small always-draw label appears in the bottom-right corner. F10 (or Fn+F10) or Insert opens the overlay: a menu bar (GUI, Mods → h2macos-demo), a demo window and the ImGui demo. While it's open, clicks and typing on ImGui windows don't reach the game.
 - **Console:** a Terminal window titled "h2macos console" shows the log. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos.cfg`. That location is provisional.
 - **Log:** `~/Library/Logs/h2macos/probe.log`.
 
