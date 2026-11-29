@@ -114,9 +114,14 @@ static void open_console(const char *dir, const char *log_path) {
 		"\t<key>type</key><string>Window Settings</string>\n"
 		"\t<key>ProfileCurrentVersion</key><real>2.07</real>\n"
 		"\t<key>CommandString</key><string>");
-	for (const char *c = script; *c; c++) { // XML-escape the path
-		if (*c == '&') fputs("&amp;", f); else if (*c == '<') fputs("&lt;", f); else if (*c == '>') fputs("&gt;", f); else fputc(*c, f);
+	// Terminal types the command into an interactive shell, so "exec" replaces that shell with the script: when the
+	// script exits cleanly the shell has exited, which is what the shell-exit action closes the window on.
+	fputs("exec '", f);
+	for (const char *c = script; *c; c++) { // shell-quote (inside '...') and XML-escape the path
+		if (*c == '\'') fputs("'\\''", f);
+		else if (*c == '&') fputs("&amp;", f); else if (*c == '<') fputs("&lt;", f); else if (*c == '>') fputs("&gt;", f); else fputc(*c, f);
 	}
+	fputs("'", f);
 	fprintf(f, "</string>\n"
 		"\t<key>RunCommandAsShell</key><false/>\n"
 		"\t<key>shellExitAction</key><integer>1</integer>\n"
