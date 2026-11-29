@@ -15,6 +15,9 @@
 #include <lua/lua_manager.hpp>
 #include <paths/paths.hpp>
 
+#include <algorithm>
+#include <map>
+
 void h2_init_plugin_files(); // borrowed hades2/plugin_files.cpp
 void h2_init_lovely();       // borrowed hades2/lovely.cpp
 
@@ -36,6 +39,51 @@ namespace
 		return big::g_hooking->get_original<hook_sgg_ScriptManager_InitLua>()();
 	}
 } // namespace
+
+// ADR 0005: Windows-native mods (.asi/.dll/.exe) still load their Lua, as on Windows, with a warning that their
+// native parts can't run on macOS.
+static void warn_windows_native_mods()
+{
+	using namespace big;
+	std::map<std::string, std::vector<std::string>> native_files; // mod folder -> files
+	for (const char* root : {"plugins", "plugins_data"})
+	{
+		std::error_code ec;
+		const auto base = g_file_manager.get_project_folder(root).get_path();
+		for (std::filesystem::recursive_directory_iterator it(base, std::filesystem::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec))
+		{
+			if (!it->is_regular_file(ec))
+			{
+				continue;
+			}
+			auto ext = it->path().extension().string();
+			std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+			if (ext != ".asi" && ext != ".dll" && ext != ".exe")
+			{
+				continue;
+			}
+			const auto relative = std::filesystem::relative(it->path(), base, ec);
+			if (ec || relative.empty())
+			{
+				continue;
+			}
+			native_files[relative.begin()->string()].push_back(relative.filename().string());
+		}
+	}
+	for (const auto& [mod, files] : native_files)
+	{
+		std::string list;
+		for (size_t i = 0; i < files.size() && i < 3; i++)
+		{
+			list += (i ? ", " : "") + files[i];
+		}
+		if (files.size() > 3)
+		{
+			list += std::format(" and {} more", files.size() - 3);
+		}
+		LOG(WARNING) << mod << " ships Windows-native code (" << list << "), which can't run on macOS; parts of it won't work.";
+	}
+}
 
 std::recursive_mutex& h2_lua_mutex()
 {
@@ -84,6 +132,7 @@ static void rom_boot()
 	big::hades::lua::init_hooks();
 	h2_init_plugin_files(); // scan plugins_data for packages and queue the redirect (Hell2Modding main.cpp:3207, 3330)
 	h2_init_lovely();       // lovely patch table and the luaL_loadbufferx hook (Hell2Modding main.cpp:2927, 3485)
+	warn_windows_native_mods();
 	logf_("rom: installing hooks");
 	g_hooking->enable();
 	LOG(INFO) << "Lua hooks installed";

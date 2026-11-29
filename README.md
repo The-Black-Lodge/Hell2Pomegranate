@@ -9,18 +9,34 @@ h2macos is an independent project, not a fork. Hell2Modding is used only as refe
 
 ## Status
 
-**Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, BoonBuddy, Perfectoinist and BanManager, plus PonyWarrior's PonyMenu, with the template core libraries and their ImGui menus.
+**Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, BoonBuddy, Perfectoinist and BanManager, PonyWarrior's PonyMenu and zerp's WeaponFusion, with the template core libraries and their ImGui menus.
 
 Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
 - **Loading:** h2macos loads into the game as a proxy of a bundled library and the game runs normally ([ADR 0001](docs/adr/0001-load-via-proxy-dylib.md)).
 - **Hooking:** game functions and SDL can be hooked with [frida-gum](https://github.com/frida/frida-gum) without the game being killed for code signing.
-- **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, where Lua mods' callbacks will run, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
+- **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
 - **Lua:** h2macos runs Lua inside the game's own Lua state through sol2, without loading a second copy of Lua. It also supplies the `io`, `os` and `package` libraries and the Lua API functions the game binary left out.
-- **Mods (2026-11-29):** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files used behind macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). JowdayDamageMeter 2.9.16 runs with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon: its window, its Mods menu entry, its Ctrl+Y keybind and its SJSON edits to game data (the meter's bar graphics) all work. JowdayBoonBuddy 1.1.0, JowdayPerfectoinist 0.2.3 (including its own texture package from `plugins_data`), JowdayBanManager 0.2.1 and PonyWarrior-PonyMenu 0.12.3 work too. Lovely patches to the game's Lua scripts apply as on Windows (verified with zerp-WeaponFusion 1.8.1's five patch files). `rom.data.draw_set_mesh_visible` hides and shows model meshes (tested with `tests/mods/h2macos-DrawTest`). `rom.memory` is partly supported: `scan_pattern` maps known Windows byte patterns to the same function in the Mac binary (a table, currently zerp-WeaponFusion's two), `dynamic_hook` works for integer and pointer signatures, `dynamic_hook_mid` only where the table has a hand-written Mac equivalent, and `pointer` reads and writes work. Unknown patterns return a null pointer, so mods take their own fallback. New and replacement `.sjson` files in `plugins_data/<mod>/Hell2Modding-SJSON/` reach the game (verified with zerp-WeaponFusion's projectile and animation files). Not yet: the rest of `rom.data` (file redirects, granny/map/VO/bik files, the other draw functions), the rest of `rom.memory` (patching, allocation, `dynamic_call`, float signatures), `rom.audio` and `rom.tethers`, which raise "not yet supported on macOS".
+- **Mods:** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files, with macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). Tested with: JowdayDamageMeter 2.9.16 (window, Mods menu entry, Ctrl+Y keybind, SJSON edits), JowdayBoonBuddy 1.1.0, JowdayPerfectoinist 0.2.3 (including its texture package), JowdayBanManager 0.2.1, PonyWarrior-PonyMenu 0.12.3 and zerp-WeaponFusion 1.8.1 (lovely patches, SJSON overlay files, its `rom.memory` patches), with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon.
 - **Console:** an optional log window follows the loader's log and the game's output.
 
-Next: back to the v1 API contract (#13).
+### What mods get (the v1 contract, [ADR 0005](docs/adr/0005-v1-rom-api-contract.md))
+
+- **Works as on Windows:**
+  - `rom.mods`, `rom.on_import`, `rom.game`, `rom.path`, `rom.paths`, `rom.log`, `rom.gui`, `ImGui`, `rom.toml`, `rom.config`, `rom.inputs` and the SJSON hooks;
+  - `_PLUGIN` and the `plugins/`, `plugins_data/` and `config/` layout (the paths h2macos gives mods are macOS paths; `\` in paths mods pass in is accepted);
+  - lovely patches, mod `.pkg` packages and `Hell2Modding-SJSON/` overlay files;
+  - the standard Lua libraries and `lpeg`.
+- **Partly:**
+  - `rom.data` has `draw_set_mesh_visible`, but not yet the other draw functions or the file and package functions.
+  - `rom.memory` recognises a table of known Windows byte patterns, currently zerp-WeaponFusion's, and finds nothing for the rest. `dynamic_hook` works for integer and pointer signatures, `dynamic_hook_mid` only where the table has a Mac equivalent, and `pointer` reads and writes work.
+- **Not yet** (these raise "not yet supported on macOS"): `rom.socket`, `rom.tolk`, `rom.discord`, `rom.audio`, `rom.tethers`. `rom.mod_settings` isn't in Hell2Modding's releases yet, so it isn't here either.
+
+### Can't run on macOS
+
+Mods that ship Windows programs or libraries (`.asi`, `.dll`, `.exe`) can't run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and the mods built on it (Coop, AGON). It also includes mods that run a bundled `.exe` tool, such as CG3HBuilder. h2macos still loads their Lua, as Windows would, and warns in the log and at install time that parts of them won't work. They need Mac versions from their authors.
+
+Next: AspectYoungMel (#24), or a v1.x library.
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 

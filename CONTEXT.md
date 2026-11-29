@@ -35,8 +35,15 @@ The name and version the loader presents to mods through the rom API. It's Hell2
 _Avoid_: project name
 
 **Unsupported API**:
-A part of the rom API that can't work on macOS (for example `rom.memory`). It stays present, and each function raises an error naming the function and saying it isn't supported on macOS.
+A part of the rom API that can't work on macOS, or doesn't yet. It stays present, and each function raises an error naming the function and saying it isn't supported on macOS (or "not yet supported"). A name Upstream doesn't define at all is `nil`, as on Windows.
 _Avoid_: stub, missing API
+
+**v1 contract**:
+The parts of the rom API h2macos v1 guarantees to behave as the Target upstream's, the parts it supports only partly, and the Unsupported APIs it keeps present (ADR 0005).
+
+**Known pattern**:
+A Windows byte pattern that a specific mod scans for with `rom.memory.scan_pattern`, listed in h2macos's table with the same function in the Mac binary, found by symbol name. Some come with a hand-written Mac equivalent of the mod's mid-function hook. Any other pattern finds nothing.
+_Avoid_: signature, sig
 
 **Platform accident**:
 A mod-visible behaviour that Windows produces only because of the operating system, such as directory listings coming back sorted by name. h2macos reproduces these where it's practical, each as a recorded Divergence.
@@ -46,3 +53,13 @@ A file path a mod hands to the loader (through `rom.*`, `io`, `os`, `loadfile` a
 
 **Key code**:
 The number a mod receives from or passes to `ImGui.Hotkey`. It is always a Windows virtual-key code, on Mac too.
+
+### Mods and installing them
+
+**Windows-native mod**:
+A mod that ships Windows executable code (`.asi`, `.dll`, `.exe`), such as Hades2ModExtension, Coop or AGON. That code can't run on macOS. h2macos still loads the mod's Lua, as Windows would, and warns that parts of it won't work.
+_Avoid_: native mod, DLL mod
+
+**Mod installer**:
+The command-line tool, planned in its own repository, that installs h2macos and installs Thunderstore packages with their dependencies. It skips the Hell2Modding dependency, because h2macos takes its place, and it warns about Windows-native mods. `scripts/install-mod.sh` stands in for it until it exists.
+_Avoid_: mod manager, package manager

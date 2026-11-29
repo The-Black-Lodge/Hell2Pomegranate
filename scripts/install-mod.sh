@@ -50,6 +50,11 @@ install_one() {
     cp -R "$pkg/unzipped/plugins_data/." "$ROOT/plugins_data/$ns-$name/"
   fi
   echo "ok     $ns-$name $version"
+  # ADR 0005: Windows-native mods install and load, with a warning.
+  native="$(cd "$pkg/unzipped" && find . -type f \( -iname '*.asi' -o -iname '*.dll' -o -iname '*.exe' \) | sed 's|^\./||' | head -3 | paste -sd, - | sed 's/,/, /g')"
+  if [ -n "$native" ]; then
+    echo "warn   $ns-$name ships Windows-native code ($native), which can't run on macOS; parts of it won't work"
+  fi
 }
 
 [ $# -gt 0 ] || { echo "usage: $0 Namespace-Name [...]" >&2; exit 2; }
