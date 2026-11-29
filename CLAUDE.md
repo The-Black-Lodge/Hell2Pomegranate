@@ -10,6 +10,10 @@ Use Hell2Modding (SGG-Modding/Hell2Modding) only to learn how a working loader i
 - Don't assume its code, build system or dependencies carry over. It's a Windows DLL loader, so decide each piece fresh for macOS and record the reason in an ADR.
 - When a design is modeled on Hell2Modding, cite the file you read (path and line), so the reasoning can be checked later.
 
+## README
+
+Keep `README.md` current. When something lands that changes what works, how to build or install it, or what's next, update its Status and "Trying the prototype" sections in the same change. Keep the AI-generated callout at the top.
+
 ## Agent skills
 
 ### Issue tracker
