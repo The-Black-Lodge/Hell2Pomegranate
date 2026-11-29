@@ -24,13 +24,12 @@ Development is tracked in GitHub issues. The plan lives in the wayfinder map (is
 
 ## Trying the prototype
 
-Requirements: an Apple Silicon Mac, Hades II from Steam, Xcode command line tools, `git` and `curl`.
+This section is for building from source. Requirements: an Apple Silicon Mac, Hades II from Steam, Xcode command line tools, CMake 3.24+ and `git`.
 
 ```sh
-cd prototypes/10-overlay
-./fetch-deps.sh    # frida-gum devkit, ImGui 1.90.5, SDL 2.32.10 headers (into deps/, not committed)
-./build.sh
-./install.sh       # quit the game first
+cmake -S . -B build     # fetches frida-gum, ImGui 1.90.5 and SDL 2.32.10 headers at pinned versions
+cmake --build build
+scripts/install.sh      # quit the game first
 ```
 
 Then launch Hades II from Steam.
@@ -39,13 +38,16 @@ Then launch Hades II from Steam.
 - **Console:** a Terminal window titled "h2macos console" shows the log. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos.cfg`. That location is provisional.
 - **Log:** `~/Library/Logs/h2macos/probe.log`.
 
-To remove it, run `./uninstall.sh` or use Steam's *Verify integrity of game files*, which restores the original library. Your installation is changed in one place only: `install.sh` renames `Contents/Frameworks/libsdkencryptedappticket.dylib` to `libsdkencryptedappticket.orig.dylib` and puts the proxy in its place. It also keeps a backup copy in `~/Library/Application Support/h2macos/backup`.
+To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of game files*, which restores the original library. Your installation is changed in one place only: `install.sh` renames `Contents/Frameworks/libsdkencryptedappticket.dylib` to `libsdkencryptedappticket.orig.dylib` and puts the proxy in its place. It also keeps a backup copy in `~/Library/Application Support/h2macos/backup`.
 
 ## Repository layout
 
 | Path | What |
 |---|---|
-| `prototypes/` | Working prototypes, one folder per map ticket |
+| `src/core/` | The loader: proxy entry, hooks, ImGui overlay |
+| `scripts/` | Install and uninstall scripts |
+| `cmake/` | Third-party dependencies at pinned versions |
+| `prototypes/` | Earlier throwaway prototypes |
 | `docs/adr/` | Architecture decision records |
 | `CONTEXT.md` | Glossary of the project's terms |
 | `.scratch/v1-loader-spec/research/` | Research notes linked from the issues |

@@ -2,7 +2,7 @@
 # Installs the proxy into the game bundle. Keeps the original as *.orig.dylib (and a backup copy).
 # Replaces via a new file + rename, so a running game's mapped copy is never modified in place.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 FW="${GAME:-$HOME/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app}/Contents/Frameworks"
 BACKUP="$HOME/Library/Application Support/h2macos/backup"
 mkdir -p "$BACKUP"
