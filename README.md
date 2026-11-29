@@ -20,7 +20,7 @@ Verified in-game on 2026-11-28 (Steam build 1.143476, Apple Silicon):
 
 Next: move ImGui frame building to the game's main thread so Lua mods can draw, then the `rom.*` Lua API and ImGui bindings, aiming first at the Jowday mods.
 
-The plan and the decisions so far live in the [wayfinder map](.scratch/v1-loader-spec/map.md), with decisions recorded under [docs/adr](docs/adr/).
+Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 
 ## Trying the prototype
 
@@ -47,7 +47,7 @@ To remove it, run `./uninstall.sh` or use Steam's *Verify integrity of game file
 |---|---|
 | `prototypes/` | Working prototypes, one folder per map ticket |
 | `docs/adr/` | Architecture decision records |
-| `.scratch/v1-loader-spec/` | Wayfinder map, tickets and research notes |
+| `.scratch/v1-loader-spec/research/` | Research notes linked from the issues |
 | `docs/agents/` | Configuration for the AI agent skills used on this repo |
 
 ## Credits

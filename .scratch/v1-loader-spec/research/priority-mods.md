@@ -1,4 +1,4 @@
-> **Correction (2026-11-28, from [mac-symbol-map.md](mac-symbol-map.md)):** `PlatformOpenFile` is present on Mac as `FileStreamOpen` (0x10005a1d8, extra leading `IFileSystem*`). `CreateStream`/`CreateStreamWithRetry` are inlined, but one hook on `FileStreamOpen` covers them.
+> **Correction (2026-11-28, from [mac-symbol-https://github.com/The-Black-Lodge/h2macos/issues/1](mac-symbol-https://github.com/The-Black-Lodge/h2macos/issues/1)):** `PlatformOpenFile` is present on Mac as `FileStreamOpen` (0x10005a1d8, extra leading `IFileSystem*`). `CreateStream`/`CreateStreamWithRetry` are inlined, but one hook on `FileStreamOpen` covers them.
 
 # Priority mods: Zagreus Journey and Jowday mods
 

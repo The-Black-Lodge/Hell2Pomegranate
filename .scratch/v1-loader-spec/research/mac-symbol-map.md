@@ -1,6 +1,6 @@
 # Mac symbol map: every game symbol Hell2Modding looks up
 
-Gathered 2026-11-28 for [ticket 03](../issues/03-mac-symbol-map.md). Static analysis only. Nothing was launched, built or modified.
+Gathered 2026-11-28 for [ticket 03](https://github.com/The-Black-Lodge/h2macos/issues/4). Static analysis only. Nothing was launched, built or modified.
 
 ## Sources
 

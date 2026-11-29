@@ -1,6 +1,6 @@
 # Injection facts: loading a dylib into Steam Hades II on macOS
 
-Ticket: [01-injection-facts](../issues/01-injection-facts.md). Researched 2026-11-28 on macOS 27.0.1 (26A434), Steam client 1793056502, Hades II build 1.143476 (Steam buildid 25481925).
+Ticket: [01-injection-facts](https://github.com/The-Black-Lodge/h2macos/issues/2). Researched 2026-11-28 on macOS 27.0.1 (26A434), Steam client 1793056502, Hades II build 1.143476 (Steam buildid 25481925).
 
 Everything here comes from read-only inspection (`codesign`, `otool`, `nm`, `lipo`, `strings`, disassembly of `steamclient.dylib`) plus primary docs and source. Nothing was launched or modified. Where something can only be settled by running the game, it is listed under **Open questions for the prototype**.
 

@@ -1,6 +1,6 @@
 # lovely-lib on aarch64-apple-darwin
 
-Ticket: [07 — Does lovely-lib build and work on aarch64-apple-darwin?](../issues/07-lovely-lib-macos.md)
+Ticket: [07 — Does lovely-lib build and work on aarch64-apple-darwin?](https://github.com/The-Black-Lodge/h2macos/issues/8)
 
 Sources: lovely-lib at `19f5a98430bd09a6a0e337cd9e62d189b9c43f6a` (https://github.com/xiaoxiao921/lovely-lib, cloned 2026-11-28; this commit is also upstream `master` HEAD, so the pin is current). Hell2Modding at `a800697`. Steam Mac game binary build 143476. "lib.rs" below means `crates/lovely-lib/src/lib.rs` in lovely-lib.
 

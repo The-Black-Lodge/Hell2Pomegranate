@@ -1,6 +1,6 @@
 # Mod asset compatibility: do Windows-built mod assets load in the Mac build?
 
-Gathered 2026-11-28 for [ticket 13](../issues/13-mod-asset-compat.md). Static analysis only: no game was launched and nothing downloaded was executed. Mod packages are the Thunderstore downloads from [priority mods](priority-mods.md), treated as data. The parsing scripts live in the session scratchpad (`pkgscan/pkgscan.py`, `agg.py`, `bik.py`, `fsb.py`) and were run with `python3 -I`.
+Gathered 2026-11-28 for [ticket 13](https://github.com/The-Black-Lodge/h2macos/issues/14). Static analysis only: no game was launched and nothing downloaded was executed. Mod packages are the Thunderstore downloads from [priority mods](priority-mods.md), treated as data. The parsing scripts live in the session scratchpad (`pkgscan/pkgscan.py`, `agg.py`, `bik.py`, `fsb.py`) and were run with `python3 -I`.
 
 ## Answer in one paragraph
 

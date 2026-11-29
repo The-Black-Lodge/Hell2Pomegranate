@@ -1,6 +1,6 @@
 # ReturnOfModdingBase: portability to macOS (arm64, clang)
 
-Researched 2026-11-28 for [ticket 05](../issues/05-rom-base-portability.md). Facts only. The port-or-rewrite decision belongs to ticket 06.
+Researched 2026-11-28 for [ticket 05](https://github.com/The-Black-Lodge/h2macos/issues/6). Facts only. The port-or-rewrite decision belongs to ticket 06.
 
 ## Sources and version
 

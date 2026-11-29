@@ -1,8 +1,8 @@
-> **Correction (2026-11-28, from [mac-symbol-map.md](mac-symbol-map.md)):** `sgg::LuaTableExtensions::Float` (0x1002b6240) and `::Bool` do exist on Mac.
+> **Correction (2026-11-28, from [mac-symbol-https://github.com/The-Black-Lodge/h2macos/issues/1](mac-symbol-https://github.com/The-Black-Lodge/h2macos/issues/1)):** `sgg::LuaTableExtensions::Float` (0x1002b6240) and `::Bool` do exist on Mac.
 
 # Lua ABI: the Mac game's Lua vs what Hell2Modding builds against
 
-Gathered 2026-11-28 for [ticket 04](../issues/04-lua-abi.md). Facts only, no decisions.
+Gathered 2026-11-28 for [ticket 04](https://github.com/The-Black-Lodge/h2macos/issues/5). Facts only, no decisions.
 
 ## Sources
 

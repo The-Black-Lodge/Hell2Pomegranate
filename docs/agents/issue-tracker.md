@@ -1,32 +1,41 @@
-# Issue tracker: Local Markdown
+# Issue tracker: GitHub
 
-Issues and specs (you may know a spec as a PRD) for h2macos live as markdown files in `h2macos/.scratch/`.
+Issues and specs for h2macos live as GitHub issues on the **private** repo `The-Black-Lodge/h2macos`. Use the `gh` CLI; it infers the repo from `git remote -v`. Never file anything in the SGG-Modding/Hell2Modding tracker, and don't reference this private repo from public places.
 
-h2macos is its own repo (not a fork of Hell2Modding). Every `.scratch/` path below is relative to the `h2macos/` root, never to the Hell2Modding repo root. Do not file anything in the SGG-Modding/Hell2Modding GitHub issue tracker.
+History before 2026-11-28 was migrated from `.scratch/v1-loader-spec/` markdown files into issues #1–#15. Research notes stay in `.scratch/v1-loader-spec/research/` and are linked from the issues.
 
 ## Conventions
 
-- One feature per directory: `.scratch/<feature-slug>/`
-- The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` — never a single combined tickets file
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
-- Comments and conversation history append to the bottom of the file under a `## Comments` heading
+- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc or `--body-file` for multi-line bodies.
+- **Read an issue**: `gh issue view <number> --comments`, or `gh issue view <number> --json body,labels,comments,subIssues,blockedBy`.
+- **List issues**: `gh issue list --state open --json number,title,labels,assignees` with `--label` / `--state` filters.
+- **Comment**: `gh issue comment <number> --body "..."`
+- **Labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
+- **Close**: `gh issue close <number> --reason completed --comment "..."`
+
+Triage roles are labels; see `triage-labels.md`. `deferred` marks back-burnered work that stays in scope.
+
+## Pull requests as a triage surface
+
+**PRs as a request surface: no.**
+
+GitHub shares one number space across issues and PRs, so a bare `#42` may be either.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).
+Create a GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Read the file at the referenced path. The user will normally pass the path or the issue number directly.
+`gh issue view <number> --comments`.
 
 ## Wayfinding operations
 
-Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
+Used by `/wayfinder`.
 
-- **Map**: `.scratch/<effort>/map.md` — the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
-- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
-- **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
-- **Claim**: set `Status: claimed` and save before any work.
-- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+- **Map**: an issue labelled `wayfinder:map` (currently #1). Its body holds Destination, Notes, Decisions so far, Not yet specified and Out of scope.
+- **Child ticket**: an issue labelled `wayfinder:<type>` (`research`, `prototype`, `grilling`, `task`), attached as a **sub-issue** of the map: `gh api -X POST repos/The-Black-Lodge/h2macos/issues/<map>/sub_issues -F sub_issue_id=<child issue id>` (the numeric `id` from `gh api repos/The-Black-Lodge/h2macos/issues/<n>`, not the number).
+- **Blocking**: GitHub's native dependencies: `gh api -X POST repos/The-Black-Lodge/h2macos/issues/<n>/dependencies/blocked_by -F issue_id=<blocker issue id>`. Also note "Blocked by #a, #b" at the end of the body for readability.
+- **Frontier**: open sub-issues of the map that have no open blockers and no assignee: `gh issue list --state open --json number,title,assignees,labels` plus `gh issue view <n> --json blockedBy`. Lowest number wins.
+- **Claim**: assign the issue to the dev driving the map (`gh issue edit <n> --add-assignee @me`) before any work.
+- **Resolve**: post the answer as a comment (`## Answer` with gist and links, plus the resolving commit), close the issue as completed, then add a one-line pointer `- [<title>] (#n) — <gist>` to the map's Decisions so far (`gh issue edit <map> --body-file ...`).

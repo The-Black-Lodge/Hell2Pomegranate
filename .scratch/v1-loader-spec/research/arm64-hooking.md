@@ -1,6 +1,6 @@
 # arm64 inline hooking for h2macos
 
-Gathered 2026-11-28 for [ticket 02](../issues/02-arm64-hooking.md). Facts first, recommendation at the end.
+Gathered 2026-11-28 for [ticket 02](https://github.com/The-Black-Lodge/h2macos/issues/3). Facts first, recommendation at the end.
 
 ## Sources
 

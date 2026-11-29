@@ -1,6 +1,6 @@
 # ImGui on the Mac build: frame, hook points, input
 
-Research for [issue 08](../issues/08-imgui-metal-sdl.md). Static analysis of the Steam Mac build (1.143476) with `otool -ov`, `otool -tV`, `nm` and `otool -L`. Nothing was launched or modified. Addresses are from this build and will move between builds.
+Research for [issue 08](https://github.com/The-Black-Lodge/h2macos/issues/9). Static analysis of the Steam Mac build (1.143476) with `otool -ov`, `otool -tV`, `nm` and `otool -L`. Nothing was launched or modified. Addresses are from this build and will move between builds.
 
 ## TL;DR
 

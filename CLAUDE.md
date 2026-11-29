@@ -18,11 +18,11 @@ Keep `README.md` current. When something lands that changes what works, how to b
 
 ### Issue tracker
 
-Issues live as local markdown under `h2macos/.scratch/<feature>/`, never in the Hell2Modding GitHub tracker. See `docs/agents/issue-tracker.md`.
+GitHub issues on the private repo `The-Black-Lodge/h2macos` (`gh` CLI), never the Hell2Modding tracker. The wayfinder map is issue #1. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five default triage roles, recorded as a `Status:` line in each ticket: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+The five default triage roles as GitHub labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
