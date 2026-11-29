@@ -2,9 +2,9 @@ cmake_minimum_required(VERSION 3.24)
 project(h2macos LANGUAGES C CXX OBJC OBJCXX)
 
 # h2macos builds one dylib that replaces the game's libsdkencryptedappticket.dylib and re-exports the
-# renamed original (ADR 0001). Apple Silicon only; the game's own minimum is macOS 11 (ADR 0003).
+# renamed original (ADR 0001). Apple Silicon only; macOS 13.3+ for libc++ floating-point std::format (ADR 0003).
 set(CMAKE_OSX_ARCHITECTURES arm64)
-set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0)
+set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OBJCXX_STANDARD 23)
@@ -50,6 +50,17 @@ add_library(h2lua OBJECT
 target_include_directories(h2lua PUBLIC ${lua522_SOURCE_DIR})
 target_compile_definitions(h2lua PUBLIC LUA_USE_MACOSX)
 target_compile_options(h2lua PRIVATE -w)
+
+# Borrowed ReturnOfModdingBase files (src/borrowed/rom, at upstream's relative paths) and the macOS platform
+# seams they call (src/seams, same paths and shapes as upstream's Windows versions). ADR 0003.
+file(GLOB_RECURSE H2_ROM_SOURCES CONFIGURE_DEPENDS src/borrowed/rom/*.cpp src/seams/*.cpp)
+add_library(h2rom STATIC ${H2_ROM_SOURCES})
+target_include_directories(h2rom PUBLIC src/seams src/borrowed/rom)
+target_compile_definitions(h2rom PUBLIC SOL_ALL_SAFETIES_ON=1 SOL_NO_CHECK_NUMBER_PRECISION=1)
+target_link_libraries(h2rom PUBLIC rom_deps sol2 imgui h2lua)
+# Borrowed code expects Hell2Modding's precompiled common.hpp; ours is the macOS seam version.
+target_precompile_headers(h2rom PRIVATE src/seams/common.hpp)
+target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header)
 
 add_library(h2macos SHARED
 	src/core/loader.c

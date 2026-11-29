@@ -20,7 +20,7 @@ Mods must run unchanged, so the rom API's exact behaviour is the contract: confi
 - **Library versions are the Target upstream's pins:** sol2 v3.3.0, toml++ v3.4.0, Dear ImGui 1.90.5, cpp-semver v0.3.2, magic_enum v0.9.5, nlohmann/json, unordered_dense, with minimal patches:
   - the known one-line sol2 fix for Apple clang 21 (`optional_implementation.hpp:2194`);
   - the floating-point `std::from_chars` calls (`toml_type_converter.hpp:223,230`) replaced by `strtof_l`/`strtod_l` with an explicit C locale, because the game imports `setlocale`.
-  The minimum macOS stays 11, like the game.
+  The minimum macOS is **13.3**: borrowed code uses `std::format` throughout, and Apple's libc++ only formats floating-point values from 13.3 (amended 2026-11-29 by the maintainer; the game itself runs on macOS 11+).
 - **Every departure from a Borrowed file's upstream original is a recorded Divergence.**
 
 ## Considered options
@@ -29,6 +29,7 @@ Mods must run unchanged, so the rom API's exact behaviour is the contract: confi
 - **Reimplement the rom API:** we'd own all of it, but would have to re-derive behaviour mods depend on, for little size saving.
 - **h2macos-native seams:** a cleaner core, but every Borrowed file would diverge and every upstream change would need translating.
 - **Newest library versions:** fewer patches, but silent behaviour drift (sol2 conversions, ImGui API).
+- **Keep macOS 11 as the minimum:** would mean bundling a `std::format` replacement or rewriting float formatting across borrowed files, for a shrinking group of players.
 
 ## Consequences
 
