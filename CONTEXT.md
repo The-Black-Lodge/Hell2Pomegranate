@@ -45,6 +45,10 @@ The parts of the rom API h2macos v1 guarantees to behave as the Target upstream'
 A Windows byte pattern that a specific mod scans for with `rom.memory.scan_pattern`, listed in h2macos's table with the same function in the Mac binary, found by symbol name. Some come with a hand-written Mac equivalent of the mod's mid-function hook. Any other pattern finds nothing.
 _Avoid_: signature, sig
 
+**Known mod patch**:
+A small text patch h2macos applies to one file of one mod as it loads, for a Windows-only check in the mod's own Lua (such as looking for an `.exe`). It applies only where its anchor text matches exactly once; otherwise the file loads unchanged (ADR 0006).
+_Avoid_: mod fix, hotfix
+
 **Platform accident**:
 A mod-visible behaviour that Windows produces only because of the operating system, such as directory listings coming back sorted by name. h2macos reproduces these where it's practical, each as a recorded Divergence.
 

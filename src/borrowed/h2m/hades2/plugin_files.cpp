@@ -1,14 +1,17 @@
 // h2macos: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE).
 // Divergences are marked "h2macos:".
 //
-// h2macos: ported so far: the package (.pkg / .pkg_manifest), granny (.gpk) and SJSON-overlay parts of upstream's
-// plugin-file redirection: the plugins_data scan at startup, those branches of the fsAppendPathComponent redirect, and
-// those branches of the fsGetFilesWithExtension listing hook. The map, VO and bik branches are not.
+// h2macos: upstream's plugin-file redirection: the plugins_data scan at startup, the fsAppendPathComponent redirect,
+// the fsGetFilesWithExtension listing hook and the BinkOpen hook, for packages (.pkg / .pkg_manifest), granny (.gpk),
+// maps (.map_text / .thing_bin), voice-over (.fsb / .txt), movies (.bik / .bik_atlas) and the SJSON overlay.
 #include "hades2/plugin_file_registry.hpp"
 #include "sjson_overlay.hpp"
 
 #include <climits>
 #include <cstring>
+#include <dlfcn.h>
+#include <mutex>
+#include <unistd.h>
 #include <string/string.hpp>
 #include <unordered_set>
 #include <file_manager/file_manager.hpp>
@@ -65,9 +68,98 @@ static bool extension_matches(const char *first, const char *second)
 	return !strcmp(first_ext.data(), second_ext.data());
 }
 
-std::unordered_map<std::string, std::string> additional_granny_files;
+// Lua: Enforce AuthorName-ModName to be part of the std::filesystem::path.filename() of the file.
+// See the binding data.cpp file for the implementation.
 std::unordered_map<std::string, resolution_file_paths> additional_package_files;
+
+std::unordered_map<std::string, std::string> additional_granny_files;
+
+std::unordered_map<std::string, std::string> additional_map_files;
+
+vo_file_registry additional_vo_files;
+
+std::unordered_map<std::string, resolution_file_paths> additional_bik_files;
+
+// Guards runtime writes (register_plugin_file from Lua) against concurrent reads in hooks.
 std::shared_mutex g_plugin_files_mutex;
+
+// Simple glob match supporting a single '*' wildcard (e.g. "F_*.map_text")
+static bool glob_match(const std::string& pattern, const std::string& str)
+{
+	auto star = pattern.find('*');
+	if (star == std::string::npos)
+	{
+		return pattern == str;
+	}
+
+	auto prefix = pattern.substr(0, star);
+	auto suffix = pattern.substr(star + 1);
+	return str.size() >= prefix.size() + suffix.size()
+	    && str.compare(0, prefix.size(), prefix) == 0
+	    && str.compare(str.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+// Hook directly on bink2w64.dll's BinkOpen to intercept ALL bik file open calls.
+// The engine calls BinkOpen from multiple code paths (OpenBinkUtf8, Movie::Load, etc.).
+// BinkOpen may receive truncated or mixed-separator paths.
+// We extract the filename, look it up in additional_bik_files, and use
+// SetCurrentDirectoryW + BinkOpen(filename_only) which works reliably on all platforms.
+// h2macos: BinkOpen is exported by the game's libBink2MacArm64.dylib (found with dlsym), and chdir/getcwd stand in
+// for SetCurrentDirectoryW/GetCurrentDirectoryW.
+static std::mutex g_bik_cwd_mutex;
+
+static void* hook_BinkOpen(const char* filename, unsigned int flags)
+{
+	if (filename)
+	{
+		std::string bik_filename = std::filesystem::path(filename).filename().string();
+
+		std::string absolute_bik_path;
+		{
+			std::shared_lock lock(g_plugin_files_mutex);
+			auto it = additional_bik_files.find(bik_filename);
+			if (it != additional_bik_files.end() && ends_with(bik_filename.c_str(), ".bik"))
+			{
+				absolute_bik_path = it->second.resolve(filename);
+			}
+		}
+
+		if (!absolute_bik_path.empty())
+		{
+			std::filesystem::path bik_path(absolute_bik_path);
+			std::string parent_dir    = bik_path.parent_path().string();
+			std::string bik_name_only = bik_path.filename().string();
+
+			if (!parent_dir.empty() && !bik_name_only.empty())
+			{
+				std::lock_guard<std::mutex> cwd_lock(g_bik_cwd_mutex);
+
+				char prev_cwd[PATH_MAX];
+				const bool have_cwd = getcwd(prev_cwd, sizeof(prev_cwd)) != nullptr;
+
+				if (chdir(parent_dir.c_str()) == 0)
+				{
+					void* result = big::g_hooking->get_original<hook_BinkOpen>()(bik_name_only.c_str(), flags);
+					if (have_cwd)
+					{
+						chdir(prev_cwd);
+					}
+					if (result)
+					{
+						return result;
+					}
+					LOG(WARNING) << "BinkOpen failed for mod file: " << absolute_bik_path;
+				}
+				else
+				{
+					LOG(WARNING) << "chdir failed for bik parent dir: " << parent_dir;
+				}
+			}
+		}
+	}
+
+	return big::g_hooking->get_original<hook_BinkOpen>()(filename, flags);
+}
 
 static void hook_fsAppendPathComponent(const char *basePath, const char *pathComponent, char *output /*size: 512*/)
 {
@@ -111,7 +203,59 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 			}
 		}
 
-		// h2macos: the map, VO and bik redirects that come here upstream are not ported yet.
+		{
+			std::shared_lock lock(g_plugin_files_mutex);
+			auto it = additional_map_files.find(pathComponent);
+			if (it != additional_map_files.end())
+			{
+				LOG(DEBUG) << pathComponent << " | " << it->first << " | " << it->second;
+
+				strcpy(output, it->second.c_str());
+			}
+		}
+
+		// VO files: pathComponent includes subdir prefix (e.g. "VO\Zagreus.fsb"), match by filename
+		{
+			std::shared_lock lock(g_plugin_files_mutex);
+			std::string vo_filename = std::filesystem::path(pathComponent).filename().string();
+
+			if (ends_with(vo_filename.c_str(), ".fsb"))
+			{
+				auto it = additional_vo_files.fsb_files.find(vo_filename);
+				if (it != additional_vo_files.fsb_files.end())
+				{
+					LOG(DEBUG) << pathComponent << " | " << it->first << " | " << it->second;
+					strcpy(output, it->second.c_str());
+				}
+			}
+			else if (ends_with(vo_filename.c_str(), ".txt"))
+			{
+				auto it = additional_vo_files.txt_files.find(vo_filename);
+				if (it != additional_vo_files.txt_files.end())
+				{
+					LOG(DEBUG) << pathComponent << " | " << it->first << " | " << it->second;
+					strcpy(output, it->second.c_str());
+				}
+			}
+		}
+
+		// Bik files: match by filename for both .bik_atlas (engine I/O) and .bik (path stored in BinkFile::mFile via ReadBink)
+		{
+			std::shared_lock lock(g_plugin_files_mutex);
+			std::string bik_lookup = std::filesystem::path(pathComponent).filename().string();
+
+			auto it = additional_bik_files.find(bik_lookup);
+			if (it != additional_bik_files.end())
+			{
+				// Use the already-resolved output to determine which resolution the engine requested
+				const std::string& resolved = it->second.resolve(output);
+				if (!resolved.empty())
+				{
+					strcpy(output, resolved.c_str());
+					return;
+				}
+			}
+		}
 
 		// SJSON overlay: Redirect file paths to the mod's SJSON data directory.
 		std::string normalized_output = sjson_overlay::normalize_path(output);
@@ -263,7 +407,77 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 		}
 	}
 
-	// h2macos: the map, VO and bik injections that come here upstream are not ported yet.
+	// Map file injection: inject additional map files when engine enumerates .map_text files
+	// The engine uses glob patterns (e.g. "X_*.map_text", "RoomOpening.map_text") to find maps per MapGroup
+	if (extension && ends_with(extension, ".map_text"))
+	{
+		std::string pattern(extension);
+		std::unordered_set<std::string> existing;
+		for (const auto& f : *out)
+		{
+			existing.insert(f.c_str());
+		}
+
+		std::shared_lock lock(g_plugin_files_mutex);
+		for (const auto& [filename, filepath] : additional_map_files)
+		{
+			if (ends_with(filename.c_str(), ".map_text")
+			    && glob_match(pattern, filename)
+			    && existing.find(filename) == existing.end())
+			{
+				out->push_back(filename.c_str());
+				existing.insert(filename);
+			}
+		}
+	}
+
+	// VO file injection: inject additional .fsb files when engine enumerates voiceover files
+	// The engine scans Audio/Desktop/ with subDirectory="VO" and extension="*.fsb"
+	if (extension && ends_with(extension, ".fsb"))
+	{
+		std::string subdir_str = subDirectory ? subDirectory : "";
+		std::unordered_set<std::string> existing;
+		for (const auto& f : *out)
+		{
+			existing.insert(f.c_str());
+		}
+
+		std::shared_lock lock(g_plugin_files_mutex);
+		for (const auto& [filename, filepath] : additional_vo_files.fsb_files)
+		{
+
+			// Build entry with subdir prefix if present (engine expects "VO\\filename.fsb")
+			// h2macos: joined with '/', as the Mac engine joins its own entries (fsAppendPathComponent).
+			std::string entry = subdir_str.empty() ? filename : subdir_str + "/" + filename;
+
+			if (existing.find(entry) == existing.end())
+			{
+				out->push_back(entry.c_str());
+				existing.insert(entry);
+			}
+		}
+	}
+
+	// Bik atlas injection: inject additional .bik_atlas files when engine enumerates movie manifests
+	// The engine scans Content/Movies/{resolution}/ with extension "*.bik_atlas"
+	if (extension && ends_with(extension, ".bik_atlas"))
+	{
+		std::unordered_set<std::string> existing;
+		for (const auto& f : *out)
+		{
+			existing.insert(f.c_str());
+		}
+
+		std::shared_lock lock(g_plugin_files_mutex);
+		for (const auto& [filename, _] : additional_bik_files)
+		{
+			if (ends_with(filename.c_str(), ".bik_atlas") && existing.find(filename) == existing.end())
+			{
+				out->push_back(filename.c_str());
+				existing.insert(filename);
+			}
+		}
+	}
 
 	// SJSON overlay: inject additional .sjson files into the engine's enumeration
 	if (subDirectory && extension)
@@ -436,6 +650,42 @@ void h2_init_plugin_files()
 
 				LOG(INFO) << "Adding to granny files: " << (char *)entry.path().u8string().c_str();
 			}
+			else if (entry.path().extension() == ".map_text" || entry.path().extension() == ".thing_bin")
+			{
+				additional_map_files.emplace((char *)entry.path().filename().u8string().c_str(),
+				                             (char *)entry.path().u8string().c_str());
+
+				LOG(INFO) << "Adding to map files: " << (char *)entry.path().u8string().c_str();
+			}
+			else if (entry.path().extension() == ".fsb")
+			{
+				const auto stem = std::string((char*)entry.path().stem().u8string().c_str());
+				if (!validate_vo_bank_name(stem))
+				{
+					LOG(WARNING) << "Custom voice banks may only have the first letter capitalized, "
+					                "except when containing \"Field\" or \"Keepsake\" which must always be capitalized. "
+					                "Otherwise the engine will not be able to resolve your cues. "
+					                "The voice bank that failed validation and will not be added: \"" << stem << "\"";
+				}
+				else
+				{
+					additional_vo_files.fsb_files.emplace((char *)entry.path().filename().u8string().c_str(),
+					                                      (char *)entry.path().u8string().c_str());
+
+					LOG(INFO) << "Adding to VO files: " << (char *)entry.path().u8string().c_str();
+				}
+			}
+			else if (entry.path().extension() == ".bik" || entry.path().extension() == ".bik_atlas")
+			{
+				auto bik_filename = std::string((char *)entry.path().filename().u8string().c_str());
+				auto parent_dir   = std::string((char *)entry.path().parent_path().filename().u8string().c_str());
+				auto full_path    = std::string((char *)entry.path().u8string().c_str());
+
+				auto& bik = additional_bik_files[bik_filename];
+				bik.add(parent_dir, full_path);
+
+				LOG(INFO) << "Adding to bik files: " << full_path;
+			}
 		}
 	}
 		catch (const std::filesystem::filesystem_error& exception)
@@ -456,6 +706,73 @@ void h2_init_plugin_files()
 
 		// h2macos: no MessageBoxW/TerminateProcess; the message is logged and flushed above, then abort.
 		std::abort();
+	}
+
+	// Register .txt companions for each discovered .fsb.
+	// The .txt must be co-located with its .fsb (same directory, same stem).
+	// We don't register all .txt files as they may be unrelated to a voiceover.
+	{
+		for (const auto& [filename, abspath] : additional_vo_files.fsb_files)
+		{
+			auto txt_path = std::filesystem::path(abspath);
+			txt_path.replace_extension(".txt");
+			if (std::filesystem::exists(txt_path))
+			{
+				additional_vo_files.txt_files.emplace((char *)txt_path.filename().u8string().c_str(),
+				                                      (char *)txt_path.u8string().c_str());
+			}
+		}
+	}
+
+	// Validate file pairs: warn if either half of a required pair is missing
+	auto validate_file_pairs = [](const auto& files_a,
+	                              const char* ext_a,
+	                              const auto& files_b,
+	                              const char* ext_b)
+	{
+		std::unordered_set<std::string> stems_a, stems_b;
+		for (const auto& [filename, _] : files_a)
+		{
+			if (ends_with(filename.c_str(), ext_a))
+			{
+				stems_a.insert(std::filesystem::path(filename).stem().string());
+			}
+		}
+		for (const auto& [filename, _] : files_b)
+		{
+			if (ends_with(filename.c_str(), ext_b))
+			{
+				stems_b.insert(std::filesystem::path(filename).stem().string());
+			}
+		}
+		for (const auto& stem : stems_a)
+		{
+			if (!stems_b.count(stem))
+			{
+				LOG(WARNING) << "File '" << stem << ext_a << "' has no matching " << ext_b << " pair";
+			}
+		}
+		for (const auto& stem : stems_b)
+		{
+			if (!stems_a.count(stem))
+			{
+				LOG(WARNING) << "File '" << stem << ext_b << "' has no matching " << ext_a << " pair";
+			}
+		}
+	};
+
+	validate_file_pairs(additional_map_files, ".map_text", additional_map_files, ".thing_bin");
+	validate_file_pairs(additional_vo_files.fsb_files, ".fsb", additional_vo_files.txt_files, ".txt");
+	validate_file_pairs(additional_bik_files, ".bik", additional_bik_files, ".bik_atlas");
+
+	// h2macos: the BinkOpen hook (upstream main.cpp:3166-3181 finds it in bink2w64.dll with GetProcAddress).
+	if (void* bink_open = dlsym(RTLD_DEFAULT, "BinkOpen"))
+	{
+		static auto hook_ = big::hooking::detour_hook_helper::add_queue<hook_BinkOpen>("BinkOpen", bink_open);
+	}
+	else
+	{
+		LOG(ERROR) << "BinkOpen not found; mod movies (.bik) will not play";
 	}
 
 	// Hell2Modding main.cpp:3483: scan plugins_data/*/Hell2Modding-SJSON/ for overlay files.

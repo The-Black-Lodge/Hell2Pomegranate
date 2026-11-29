@@ -15,12 +15,16 @@ namespace big
 {
 	namespace
 	{
-		struct chain_top
+		// Several detours can replace one game function (fsAppendPathComponent has three: plugin files, rom.data and
+		// rom.audio). frida-gum takes one replacement per address, so they form a chain: the newest detour is installed,
+		// each detour's original is the detour installed before it, and the oldest one's original is frida's trampoline
+		// to the game function.
+		struct chain
 		{
-			void* detour;
-			void** original; // where the current top detour finds the function after it
+			void* top_detour;           // the detour frida calls
+			void** trampoline_holder;   // the oldest detour's original: the only one that holds the trampoline
 		};
-		std::unordered_map<void*, chain_top> g_chains;
+		std::unordered_map<void*, chain> g_chains;
 		std::mutex g_chains_mutex;
 	} // namespace
 
@@ -39,7 +43,7 @@ namespace big
 		const auto existing = g_chains.find(target);
 		if (existing != g_chains.end())
 		{
-			// Re-point the target at the new detour; the old top now calls the fresh trampoline to the game function.
+			// Re-point the target at the new detour; the oldest detour now calls the fresh trampoline to the game function.
 			gum_interceptor_revert(interceptor, target);
 		}
 
@@ -54,16 +58,17 @@ namespace big
 
 		if (existing != g_chains.end())
 		{
-			*existing->second.original = trampoline;
-			*original                  = existing->second.detour;
+			*existing->second.trampoline_holder = trampoline;
+			*original                           = existing->second.top_detour;
+			existing->second.top_detour         = detour;
 			LOG(DEBUG) << "Hooked " << name << " at " << target << " (chained in front of an existing detour)";
 		}
 		else
 		{
-			*original = trampoline;
+			*original        = trampoline;
+			g_chains[target] = {detour, original};
 			LOG(DEBUG) << "Hooked " << name << " at " << target;
 		}
-		g_chains[target] = {detour, original};
 	}
 
 	hooking::hooking()

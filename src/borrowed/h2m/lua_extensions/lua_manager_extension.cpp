@@ -5,7 +5,10 @@
 #include "bindings/gui_ext.hpp"
 #include "bindings/hades/data.hpp"
 #include <lua/bindings/memory.hpp>
+#include <h2macos/mod_patches.hpp>
 #include "bindings/hades/draw.hpp"
+#include "bindings/hades/tethers.hpp"
+#include "bindings/hades/audio.hpp"
 #include "bindings/hades/inputs.hpp"
 #include "bindings/lpeg.hpp"
 #include "bindings/paths_ext.hpp"
@@ -187,6 +190,47 @@ namespace big::lua_manager_extension
 		return lua_gettop(L);
 	}
 
+	// h2macos: loadfile with Mod path normalisation, plus Known mod patches (h2macos/mod_patches.hpp): a listed mod
+	// file is read, patched and compiled here with luaL_loadbufferx, keeping loadfile's chunk name, mode and env.
+	// Upvalue 1: the original loadfile.
+	static int h2_loadfile_wrapper(lua_State* L)
+	{
+		if (lua_type(L, 1) == LUA_TSTRING)
+		{
+			const auto path = h2_mod_path(lua_tostring(L, 1));
+			lua_pushlstring(L, path.data(), path.size());
+			lua_replace(L, 1);
+
+			std::string patched;
+			if (h2macos::mod_patches::apply(path, patched))
+			{
+				const char* mode       = luaL_optstring(L, 2, "bt");
+				const bool has_env     = !lua_isnone(L, 3);
+				const std::string name = "@" + path;
+				if (luaL_loadbufferx(L, patched.data(), patched.size(), name.c_str(), mode) != LUA_OK)
+				{
+					lua_pushnil(L);
+					lua_insert(L, -2);
+					return 2; // nil, message (as loadfile)
+				}
+				if (has_env)
+				{
+					lua_pushvalue(L, 3);
+					if (!lua_setupvalue(L, -2, 1)) // the chunk's first upvalue is _ENV
+					{
+						lua_pop(L, 1);
+					}
+				}
+				return 1;
+			}
+		}
+		const int nargs = lua_gettop(L);
+		lua_pushvalue(L, lua_upvalueindex(1));
+		lua_insert(L, 1);
+		lua_call(L, nargs, LUA_MULTRET);
+		return lua_gettop(L);
+	}
+
 	static void wrap_mod_path_function(lua_State* L, const char* table, const char* field, int path_args)
 	{
 		if (table)
@@ -250,7 +294,16 @@ namespace big::lua_manager_extension
 		wrap_mod_path_function(L, "io", "output", 1);
 		wrap_mod_path_function(L, "os", "remove", 1);
 		wrap_mod_path_function(L, "os", "rename", 2);
-		wrap_mod_path_function(L, nullptr, "loadfile", 1);
+		lua_getglobal(L, "loadfile");
+		if (lua_isfunction(L, -1))
+		{
+			lua_pushcclosure(L, h2_loadfile_wrapper, 1);
+			lua_setglobal(L, "loadfile");
+		}
+		else
+		{
+			lua_pop(L, 1);
+		}
 		wrap_mod_path_function(L, nullptr, "dofile", 1);
 	}
 
@@ -259,11 +312,9 @@ namespace big::lua_manager_extension
 	static void h2_bind_not_yet_supported(sol::table& lua_ext)
 	{
 		static const std::vector<std::pair<const char*, std::vector<const char*>>> tables = {
-		    {"audio", {"load_bank"}},
 		    {"discord", {"start", "set_activity"}},
 		    {"extent", {"toggle", "are_drawn"}},
 		    {"gpk", {"decompress_folder", "decompress_file"}},
-		    {"tethers", {"add", "remove", "remove_all", "clear_all"}},
 		    {"tolk", {"screen_read", "silence", "output", "on_button_hover", "get_lines_from_thing"}},
 		};
 		for (const auto& [table, functions] : tables)
@@ -319,9 +370,11 @@ namespace big::lua_manager_extension
 		// Let's keep that list sorted the same as the solution file explorer
 		// h2macos: only the first slice's bindings; the rest raise "not yet supported on macOS" (ADR 0003 pattern).
 		h2_bind_not_yet_supported(lua_ext);
+		lua::hades::audio::bind(lua_ext);
 		lua::hades::data::bind(state, lua_ext);
 		lua::hades::draw::bind(state, lua_ext);
 		lua::hades::inputs::bind(state, lua_ext);
+		lua::hades::tethers::bind(state, lua_ext);
 		lua::gui_ext::bind(lua_ext);
 		lua::lpeg::bind(lua_ext);
 		lua::paths_ext::bind(lua_ext);

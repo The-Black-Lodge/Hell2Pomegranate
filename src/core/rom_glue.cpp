@@ -6,6 +6,7 @@
 // loads "Main.lua" (hades_lua.hpp hook_in).
 #include "hades2/hades_lua.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
+#include "lua_extensions/bindings/hades/audio.hpp"
 #include "overlay.h"
 
 #include <config/config.hpp>
@@ -20,6 +21,11 @@
 
 void h2_init_plugin_files(); // borrowed hades2/plugin_files.cpp
 void h2_init_lovely();       // borrowed hades2/lovely.cpp
+void h2_init_string_intern(); // borrowed hades2/string_intern.cpp
+void h2_init_lua_error_hook(); // borrowed hades2/lua_errors.cpp
+void h2_patch_pool_sizes();   // borrowed hades2/pool_sizes.cpp
+void h2_init_fmod_event_hook(); // borrowed hades2/fmod_events.cpp
+void h2_init_audio_memory();    // seams h2macos/audio_memory.cpp
 
 namespace
 {
@@ -133,6 +139,12 @@ static void rom_boot()
 	h2_init_plugin_files(); // scan plugins_data for packages and queue the redirect (Hell2Modding main.cpp:3207, 3330)
 	h2_init_lovely();       // lovely patch table and the luaL_loadbufferx hook (Hell2Modding main.cpp:2927, 3485)
 	warn_windows_native_mods();
+	h2_init_string_intern(); // larger HashGuid string tables (Hell2Modding main.cpp:2845-2876)
+	h2_init_lua_error_hook(); // traceback on game script errors (Hell2Modding main.cpp)
+	lua::hades::audio::init(); // custom voice banks (Hell2Modding main.cpp:3124)
+	h2_patch_pool_sizes();     // bigger static vertex/index pools (Hell2Modding main.cpp:3226-3316)
+	h2_init_fmod_event_hook(); // "event:{guid}" names FMOD accepts (Hell2Modding main.cpp:1747-1794)
+	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (h2macos)
 	logf_("rom: installing hooks");
 	g_hooking->enable();
 	LOG(INFO) << "Lua hooks installed";

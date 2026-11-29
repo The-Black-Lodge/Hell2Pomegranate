@@ -15,14 +15,15 @@ Status: accepted (2026-11-29). Resolves issue #13. Terms are defined in [CONTEXT
   - Lovely patches, mod `.pkg` packages and SJSON overlay files.
   - Lua libraries: the standard set, as upstream opens it, plus `lpeg`.
 - **Partly supported, with stated limits:**
-  - `rom.data`: `draw_set_mesh_visible`, plus (added 2026-11-29 for AspectYoungMel, #24) `add_granny_file`, `load_package_overrides_get`/`_set` and `get_hash_guid_from_string`/`get_string_from_hash_guid`. The other draw functions and the remaining file/package functions raise "not yet supported".
+  - `rom.data`: `draw_set_mesh_visible`, plus (added 2026-11-29 for AspectYoungMel, #24) `add_granny_file`, `load_package_overrides_get`/`_set` and `get_hash_guid_from_string`/`get_string_from_hash_guid`, plus (added 2026-11-29 for Zagreus Journey, #15) the `register_*` file functions. The other draw functions, `reload_game_data` and `add_package_file` raise "not yet supported".
   - `rom.memory`, through the table of Known patterns (ADR 0003 as amended):
     - `scan_pattern` returns the Mac function for a known pattern, and null otherwise;
     - `dynamic_hook` works for integer and pointer signatures;
     - `dynamic_hook_mid` works only with a hand-written Mac equivalent;
     - `pointer` reads and writes work;
     - the rest raises.
-- **Present but raising "not yet supported on macOS"** (Unsupported APIs, each a v1.x ticket): `rom.socket` (LuaSocket), `rom.tolk`, `rom.discord`, `rom.audio`, `rom.tethers`.
+- **Present but raising "not yet supported on macOS"** (Unsupported APIs, each a v1.x ticket): `rom.socket` (LuaSocket), `rom.tolk`, `rom.discord`.
+- **Amended 2026-11-29 (Zagreus Journey, #15):** `rom.audio` (#28) and `rom.tethers` (#29) are now guaranteed. They came in with what Zagreus Journey needs, along with mod map, voice and movie files, the larger game tables Hell2Modding provides, and Hades 1 detection through a Known mod patch (ADR 0006).
 - **Undefined names are `nil`.** A name Hell2Modding doesn't define stays `nil`, as on Windows, and doesn't raise. zerp-WeaponFusion passes the misspelt `rom.paths.Context` to `rom.path.combine`, which skips the `nil`, and the mod works on Windows only because of that.
 - **`rom.mod_settings` isn't in v1.** It comes from Hell2Modding PR #49 (open at the time of writing). When it merges, adopting it is a bump ticket in two parts: the config API first, the native mod menu second. Until then the name is `nil`, as on every released Hell2Modding.
 - **Windows-native mods load, with warnings.** Mods that ship `.asi`/`.dll`/`.exe` files (Hades2ModExtension and the mods that depend on it, Coop and AGON, plus mods that run bundled `.exe` tools) still have their Lua loaded, as on Windows. h2macos states that their native parts can't run, in three places: a "Can't run on macOS" section in the README, a warning per mod in the boot log, and a warning at install time (`scripts/install-mod.sh` now, the Mod installer later).

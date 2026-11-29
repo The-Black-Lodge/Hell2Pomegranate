@@ -9,7 +9,7 @@ h2macos is an independent project, not a fork. Hell2Modding is used only as refe
 
 ## Status
 
-**Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, BoonBuddy, Perfectoinist and BanManager, PonyWarrior's PonyMenu, zerp's WeaponFusion and JarlUlsfark's AspectYoungMel, with the template core libraries and their ImGui menus.
+**Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, BoonBuddy, Perfectoinist and BanManager, PonyWarrior's PonyMenu, zerp's WeaponFusion, JarlUlsfark's AspectYoungMel and NikkelM's Zagreus Journey, with the template core libraries and their ImGui menus.
 
 Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
@@ -17,7 +17,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **Hooking:** game functions and SDL can be hooked with [frida-gum](https://github.com/frida/frida-gum) without the game being killed for code signing.
 - **ImGui:** an ImGui overlay draws over the game's Metal frame, with mouse, keyboard and text input, toggled with F10 or Insert. Frames are built on the game's main thread, and only once a save is loaded, as on Windows ([ADR 0002](docs/adr/0002-imgui-overlay.md)). It has a main menu bar with a Mods menu, and always-draw windows stay visible while the overlay is closed.
 - **Lua:** h2macos runs Lua inside the game's own Lua state through sol2, without loading a second copy of Lua. It also supplies the `io`, `os` and `package` libraries and the Lua API functions the game binary left out.
-- **Mods:** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files, with macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). Tested with: JowdayDamageMeter 2.9.16 (window, Mods menu entry, Ctrl+Y keybind, SJSON edits), JowdayBoonBuddy 1.1.0, JowdayPerfectoinist 0.2.3 (including its texture package), JowdayBanManager 0.2.1, PonyWarrior-PonyMenu 0.12.3, zerp-WeaponFusion 1.8.1 (lovely patches, SJSON overlay files, its `rom.memory` patches) and JarlUlsfark-AspectYoungMel 1.0.12 (replacement weapon models, package overrides, mesh swaps), with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon.
+- **Mods:** Hell2Modding's Lua API comes from ReturnOfModdingBase and Hell2Modding source files, with macOS replacements for their Windows parts ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)). Tested with: JowdayDamageMeter 2.9.16 (window, Mods menu entry, Ctrl+Y keybind, SJSON edits), JowdayBoonBuddy 1.1.0, JowdayPerfectoinist 0.2.3 (including its texture package), JowdayBanManager 0.2.1, PonyWarrior-PonyMenu 0.12.3, zerp-WeaponFusion 1.8.1 (lovely patches, SJSON overlay files, its `rom.memory` patches) JarlUlsfark-AspectYoungMel 1.0.12 (replacement weapon models, package overrides, mesh swaps) and NikkelM-Zagreus_Journey 1.3.0 with Steam's Mac Hades 1 (install, Hades 1 rooms, models, music and voices), with ENVY, ModUtil, Chalk, ReLoad, SJSON and DemonDaemon.
 - **Console:** an optional log window follows the loader's log and the game's output.
 
 ### What mods get (the v1 contract, [ADR 0005](docs/adr/0005-v1-rom-api-contract.md))
@@ -25,18 +25,24 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **Works as on Windows:**
   - `rom.mods`, `rom.on_import`, `rom.game`, `rom.path`, `rom.paths`, `rom.log`, `rom.gui`, `ImGui`, `rom.toml`, `rom.config`, `rom.inputs` and the SJSON hooks;
   - `_PLUGIN` and the `plugins/`, `plugins_data/` and `config/` layout (the paths h2macos gives mods are macOS paths; `\` in paths mods pass in is accepted);
-  - lovely patches, mod `.pkg` packages, replacement `.gpk` models and `Hell2Modding-SJSON/` overlay files;
+  - lovely patches, mod `.pkg` packages, replacement `.gpk` models, map, voice and movie files, and `Hell2Modding-SJSON/` overlay files;
+  - `rom.audio` (sound banks, custom voice banks) and `rom.tethers`;
+  - the larger game limits Hell2Modding provides: the name table, the 3D model buffers (`[Pool Sizes]` in `h2macos-General.cfg`) and Lua memory. h2macos also lifts the Mac game's fixed audio memory pool, which big audio mods run out of.
   - the standard Lua libraries and `lpeg`.
 - **Partly:**
-  - `rom.data` has `draw_set_mesh_visible`, `add_granny_file`, `load_package_overrides_get`/`_set` and `get_hash_guid_from_string`/`get_string_from_hash_guid`. Not yet: the other draw functions, `reload_game_data`, `add_package_file` and the `register_*` file functions.
+  - `rom.data` has `draw_set_mesh_visible`, `add_granny_file`, `load_package_overrides_get`/`_set` and `get_hash_guid_from_string`/`get_string_from_hash_guid`. It also has the `register_*` file functions. Not yet: the other draw functions, `reload_game_data` and `add_package_file`.
   - `rom.memory` recognises a table of known Windows byte patterns, currently zerp-WeaponFusion's, and finds nothing for the rest. `dynamic_hook` works for integer and pointer signatures, `dynamic_hook_mid` only where the table has a Mac equivalent, and `pointer` reads and writes work.
-- **Not yet** (these raise "not yet supported on macOS"): `rom.socket`, `rom.tolk`, `rom.discord`, `rom.audio`, `rom.tethers`. `rom.mod_settings` isn't in Hell2Modding's releases yet, so it isn't here either.
+- **Not yet** (these raise "not yet supported on macOS"): `rom.socket`, `rom.tolk`, `rom.discord`. `rom.mod_settings` isn't in Hell2Modding's releases yet, so it isn't here either.
+
+### Mod-specific patches
+
+A few mods check for Windows-only things in their own Lua. For those, h2macos patches the one file involved as it loads ([ADR 0006](docs/adr/0006-known-mod-patches.md)). Currently there's one: Zagreus Journey 1.3.0's Hades 1 detection, which only accepts `Hades.exe`. With the patch it finds Steam's Mac Hades 1 (`steamapps/common/Hades`). If a mod update changes the file, the patch is skipped and the log says so.
 
 ### Can't run on macOS
 
 Mods that ship Windows programs or libraries (`.asi`, `.dll`, `.exe`) can't run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and the mods built on it (Coop, AGON). It also includes mods that run a bundled `.exe` tool, such as CG3HBuilder. h2macos still loads their Lua, as Windows would, and warns in the log and at install time that parts of them won't work. They need Mac versions from their authors.
 
-Next: a v1.x library (#25–#29), or the next mod to try.
+Next: a v1.x library (#25–#27), or the next mod to try.
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 

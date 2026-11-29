@@ -3,7 +3,8 @@
 //
 // h2macos: ported so far: on_sjson_read_as_string with the game file-stream hooks that fire it,
 // SJSON_DATA_DIR_NAME, get_string_from_hash_guid / get_hash_guid_from_string, load_package_overrides_get / _set (with
-// the LoadPackage hook) and add_granny_file (#24). On Mac, Windows' CreateStream / CreateStreamWithRetry / PlatformOpenFile hooks become one
+// the LoadPackage hook), add_granny_file (#24) and register_sjson_file / register_content_directory /
+// register_file_redirect / register_plugin_file (#15). On Mac, Windows' CreateStream / CreateStreamWithRetry / PlatformOpenFile hooks become one
 // hook on FileStreamOpen, The Forge's PlatformOpenFile with an extra leading IFileSystem* (research:
 // mac-symbol-map.md, file redirection). Every other rom.data function raises a "not yet supported on macOS" error.
 #include "data.hpp"
@@ -20,8 +21,13 @@
 #include <ankerl/unordered_dense.h>
 #include <sstream>
 
-// Defined in hades2/plugin_files.cpp (upstream main.cpp): file redirect map for custom GPK assets
+// Defined in hades2/plugin_files.cpp (upstream main.cpp): file redirect maps for custom assets
 extern std::unordered_map<std::string, std::string> additional_granny_files;
+extern std::unordered_map<std::string, std::string> additional_map_files;
+
+#include "hades2/plugin_file_registry.hpp"
+
+extern int ends_with(const char* str, const char* suffix);
 
 namespace sgg
 {
@@ -424,8 +430,148 @@ namespace lua::hades::data
 
 		ns["SJSON_DATA_DIR_NAME"] = sjson_overlay::SJSON_DATA_DIR_NAME;
 
+		// Lua API: Function
+		// Table: data
+		// Name: register_sjson_file
+		// Param: absolute_path: string: The absolute filesystem path to a .sjson file inside a <SJSON_DATA_DIR_NAME> directory.
+		// Returns: boolean: true if registered successfully, false if the file is a duplicate, would replace a vanilla file, is not a .sjson, or the path does not contain <SJSON_DATA_DIR_NAME>.
+		// Registers a .sjson file so the engine discovers and loads it as if it were in the game's `Content/Game/` directory.
+		ns.set_function("register_sjson_file", [](const std::string& absolute_path) -> bool {
+			std::string normalized = sjson_overlay::normalize_path(absolute_path);
+			const std::string marker = std::string(sjson_overlay::SJSON_DATA_DIR_NAME) + "/";
+			auto pos = normalized.find(marker);
+			if (pos == std::string::npos)
+			{
+				LOG(WARNING) << "[SJSON] register_sjson_file: aborting, path does not contain '" << sjson_overlay::SJSON_DATA_DIR_NAME << "/' directory: " << absolute_path;
+				return false;
+			}
+			// Convention: <SJSON_DATA_DIR_NAME> implicitly maps to Game/ in Content
+			std::string logical_relpath = "Game/" + normalized.substr(pos + marker.size());
+			// h2macos: the file system path is the normalised one (a Mod path may use '\\').
+			return sjson_overlay::register_content_file(logical_relpath, normalized);
+		});
+
+		// Lua API: Function
+		// Table: data
+		// Name: register_content_directory
+		// Param: absolute_base_path: string: Absolute path to a directory whose structure mirrors `Content/Game/` (e.g. containing `Animations/`, `Text/en/`, etc.)
+		// Scans the directory recursively and registers all .sjson files found. Each file's engine path is derived from its position in the directory tree.
+		ns.set_function("register_content_directory", [](const std::string& absolute_base_path) {
+			sjson_overlay::scan_content_directory(std::filesystem::path(sjson_overlay::normalize_path(absolute_base_path))); // h2macos: Mod path
+		});
+
+		// Lua API: Function
+		// Table: data
+		// Name: register_file_redirect
+		// Param: content_relative_path: string: The path relative to Content/, e.g. "Maps/D_Hub.map_text" or "Maps/bin/D_Hub.thing_bin"
+		// Param: absolute_path: string: The absolute filesystem path to the actual file
+		// Returns: boolean: true if registered, false if duplicate
+		// Registers a file redirect so the engine loads it from an external location instead of Content/.
+		ns.set_function("register_file_redirect", [](const std::string& content_relative_path, const std::string& absolute_path_in) -> bool {
+			const std::string absolute_path = sjson_overlay::normalize_path(absolute_path_in); // h2macos: Mod path
+			std::string normalized = sjson_overlay::normalize_path(content_relative_path);
+
+			if (std::filesystem::path vanilla_path; sjson_overlay::vanilla_file_exists(normalized, vanilla_path))
+			{
+				LOG(ERROR) << "Redirecting the vanilla file '" << (char*)vanilla_path.u8string().c_str() << "' to '"
+				           << absolute_path
+				           << "' would replace it when loaded. Skipping it to keep the vanilla content "
+				           << "intact. Use a unique path that does not exist yet, ideally including your AuthorName-ModName.";
+				return false;
+			}
+
+			std::unique_lock lock(sjson_overlay::g_overlay_mutex);
+			if (sjson_overlay::g_path_index.count(normalized))
+			{
+				return false;
+			}
+			sjson_overlay::g_path_index[normalized] = absolute_path;
+			LOG(INFO) << "Adding file redirect: " << normalized << " -> " << absolute_path;
+			return true;
+		});
+
+		// Lua API: Function
+		// Table: data
+		// Name: register_plugin_file
+		// Param: filename: string: The filename (e.g. "D_Boss01.map_text", "HadesBattleIdle.bik", "Zagreus.fsb")
+		// Param: absolute_path: string: The absolute filesystem path to the file
+		// Returns: boolean: true if registered, false if already registered or unsupported extension
+		// Registers a file for engine injection and redirect. Routes to the appropriate internal registry.
+		// Supported extensions: .map_text, .thing_bin, .bik, .bik_atlas, .fsb, .txt.
+		ns.set_function("register_plugin_file", [](const std::string& filename, const std::string& absolute_path_in) -> bool {
+			const std::string absolute_path = sjson_overlay::normalize_path(absolute_path_in); // h2macos: Mod path
+			std::unordered_map<std::string, std::string>* target = nullptr;
+			const char* label = nullptr;
+			bool is_bik = false;
+
+			if (ends_with(filename.c_str(), ".map_text") || ends_with(filename.c_str(), ".thing_bin"))
+			{
+				target = &additional_map_files;
+				label = "map";
+			}
+			else if (ends_with(filename.c_str(), ".bik") || ends_with(filename.c_str(), ".bik_atlas"))
+			{
+				is_bik = true;
+				label = "bik";
+			}
+			else if (ends_with(filename.c_str(), ".fsb"))
+			{
+				target = &additional_vo_files.fsb_files;
+				label = "VO (fsb)";
+			}
+			else if (ends_with(filename.c_str(), ".txt"))
+			{
+				target = &additional_vo_files.txt_files;
+				label = "VO (txt)";
+			}
+
+			if (!target && !is_bik)
+			{
+				LOG(WARNING) << "register_plugin_file: unsupported extension for '" << filename << "'";
+				return false;
+			}
+
+			const std::string located_as =
+			    (char*)(std::filesystem::path(absolute_path).parent_path() / filename).u8string().c_str();
+
+			if (std::filesystem::path vanilla_path; sjson_overlay::replaces_vanilla_file(located_as, vanilla_path))
+			{
+				LOG(ERROR) << "File '" << absolute_path << "' has the same name as the vanilla file '"
+				           << (char*)vanilla_path.u8string().c_str()
+				           << "' and would replace it when loaded. Skipping it to keep the vanilla content intact. "
+				           << "Give the file a unique name, ideally including your AuthorName-ModName.";
+				return false;
+			}
+
+			std::unique_lock lock(g_plugin_files_mutex);
+
+			if (is_bik)
+			{
+				auto& bik = additional_bik_files[filename];
+				if (strstr(absolute_path.c_str(), "720p"))
+				{
+					bik.path_720p = absolute_path;
+				}
+				else
+				{
+					bik.path_1080p = absolute_path;
+				}
+			}
+			else
+			{
+				if (target->count(filename))
+				{
+					return false;
+				}
+				(*target)[filename] = absolute_path;
+			}
+
+			LOG(INFO) << "Adding to " << label << " files: " << absolute_path;
+			return true;
+		});
+
 		// h2macos: the rest of rom.data is not ported yet, nor are the draw_* functions draw.cpp leaves out (see there).
-		for (const char* fn : {"reload_game_data", "add_package_file", "register_sjson_file", "register_content_directory", "register_file_redirect", "register_plugin_file", "draw_set_visible", "draw_dump_pool_stats", "draw_populate_entry_textures", "draw_swap_to_variant", "draw_restore_stock"})
+		for (const char* fn : {"reload_game_data", "add_package_file", "draw_set_visible", "draw_dump_pool_stats", "draw_populate_entry_textures", "draw_swap_to_variant", "draw_restore_stock"})
 		{
 			const std::string full = std::format("rom.data.{}", fn);
 			ns.set_function(fn,
