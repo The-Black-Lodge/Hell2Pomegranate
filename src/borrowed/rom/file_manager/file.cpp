@@ -2,6 +2,9 @@
 #include "file.hpp"
 
 #include "file_manager/file_manager.hpp"
+#include "h2macos/saved_logs.hpp" // h2macos
+
+#include <stdexcept>
 
 namespace big
 {
@@ -46,6 +49,13 @@ namespace big
 
 		if (std::filesystem::exists(m_file_path))
 		{
+			// h2macos: upstream replaces a file that's already there.
+			const auto unused = h2_unused_path(new_path);
+			if (unused.empty())
+			{
+				throw std::runtime_error("h2macos cannot find an unused file name");
+			}
+			new_path = unused;
 			std::filesystem::rename(m_file_path, new_path);
 		}
 

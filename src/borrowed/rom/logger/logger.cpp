@@ -8,6 +8,7 @@
 #include <mach-o/dyld.h>
 #include <unistd.h>
 #include "rom/rom.hpp"
+#include "h2macos/saved_logs.hpp" // h2macos
 
 #include <sstream>
 #undef ERROR
@@ -122,14 +123,13 @@ namespace big
 			std::vector<backup_file> files;
 			uintmax_t total_size = 0;
 
-			for (const auto& entry : std::filesystem::recursive_directory_iterator(backup_folder_path, std::filesystem::directory_options::skip_permission_denied | std::filesystem::directory_options::follow_directory_symlink))
+			// h2macos: upstream looks in every folder, follows links, and includes every .log file. This could delete
+			// other people's files, so only use the logs that this function saved, directly in this folder.
+			for (const auto& path : h2_saved_logs(backup_folder_path))
 			{
-				if (entry.is_regular_file() && entry.path().extension() == ".log")
-				{
-					uintmax_t file_size  = entry.file_size();
-					total_size          += file_size;
-					files.emplace_back(entry.path().string(), file_size, entry.last_write_time());
-				}
+				uintmax_t file_size  = std::filesystem::file_size(path);
+				total_size          += file_size;
+				files.emplace_back(path.string(), file_size, std::filesystem::last_write_time(path));
 			}
 
 			// Sort files by last write time, oldest first
@@ -156,7 +156,8 @@ namespace big
 					break;
 				}
 
-				if (std::filesystem::remove(it->path))
+				// h2macos: check again, in case it changed
+				if (std::filesystem::is_regular_file(std::filesystem::symlink_status(it->path)) && std::filesystem::remove(it->path))
 				{
 					LOG(WARNING) << "Deleting backup file " << it->path;
 					total_size -= it->size;
@@ -208,6 +209,15 @@ namespace big
 			m_console_out.open("/dev/stdout", std::ios_base::out | std::ios_base::app); // h2macos: stdout, not CONOUT$
 		}
 
+		// h2macos: if the backup move failed, the old log is still here. Do not truncate it. If the path is a link,
+		// do not follow it. Write this run to an unused name, or skip the file sink.
+		const auto path = h2_new_log_path(m_file.get_path());
+		if (path.empty())
+		{
+			LOG(ERROR) << "h2macos will not open the log file, so the old log is not lost: " << m_file.get_path();
+			return;
+		}
+		m_file = file{path};
 		m_file_out.open(m_file.get_path(), std::ios_base::out | std::ios_base::trunc);
 	}
 

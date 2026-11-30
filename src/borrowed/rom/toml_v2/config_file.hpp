@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gui/imgui_include.hpp>
+#include <h2macos/saved_logs.hpp> // h2macos
 #include <map>
 #include <string/string.hpp>
 #include <string>
@@ -352,6 +353,13 @@ namespace toml_v2
 			catch (const std::exception& e)
 			{
 				LOG(ERROR) << "Failed writing config file while trying to save: " << e.what();
+				return;
+			}
+
+			// h2macos: ofstream follows links, so refuse a path that is a link or not a regular file.
+			if (!h2_can_replace_file(m_config_file_path))
+			{
+				LOG(ERROR) << "h2macos will not replace a settings file that is a link or not a regular file: " << m_config_file_path;
 				return;
 			}
 

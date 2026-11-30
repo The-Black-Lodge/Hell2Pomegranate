@@ -43,7 +43,8 @@ extern char **environ;
 
 // Mirror the game's stdout/stderr into the log so the console shows game output too.
 static void redirect_std_streams(const char *log_path) {
-	int fd = open(log_path, O_WRONLY | O_APPEND | O_CREAT, 0644);
+	// O_NOFOLLOW: if this is a link, don't write to the file that it points to.
+	int fd = open(log_path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW, 0644);
 	if (fd < 0) return;
 	fflush(stdout); fflush(stderr);
 	dup2(fd, STDOUT_FILENO);
@@ -83,7 +84,9 @@ static int console_enabled(void) {
 
 // Saves a whole file, or logs why it can't.
 static int save_text(const char *path, const char *text) {
-	FILE *f = fopen(path, "w");
+	// O_NOFOLLOW: if this is a link, don't replace the file that it points to.
+	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
+	FILE *f = fd < 0 ? NULL : fdopen(fd, "w");
 	if (!f) { logf_("console: cannot write %s: %s", path, strerror(errno)); return 0; }
 	int ok = fputs(text, f) >= 0;
 	if (fclose(f) != 0) ok = 0;

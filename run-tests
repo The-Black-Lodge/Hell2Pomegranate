@@ -4,6 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="$(pwd -P)"
+# This makes the test folder, and deletes it afterward. This script never deletes anything.
+if [ -z "${H2_TEMP:-}" ]; then
+	exec /usr/bin/perl "$REPO/scripts/with-temp-folder.pl" h2macos-tests "$REPO/run-tests" "$@"
+fi
 REAL_HOME="$(/usr/bin/perl -e 'print +(getpwuid $<)[7]')"
 
 CMAKE="$(command -v cmake)"
@@ -14,14 +18,12 @@ TOOLS="$(dirname "$(xcrun -f git)")"
 cmake -S . -B build -DFETCHCONTENT_UPDATES_DISCONNECTED=ON > /dev/null
 cmake --build build --target h2_tests
 
-RUN="$(mktemp -d "${TMPDIR:-/tmp}/h2macos-tests-XXXXXXXX")"
-RUN="$(cd "$RUN" && pwd -P)"
+RUN="$H2_TEMP"
 case "$RUN" in
 	"$REAL_HOME/Library/"*) echo "The test folder is not safe." >&2; exit 1 ;;
 	*/h2macos-tests-*) ;;
 	*) echo "The test folder is not safe." >&2; exit 1 ;;
 esac
-trap 'rm -rf "$RUN"' EXIT
 
 failed=0
 run() { # run NAME COMMAND...: each test has its own folder

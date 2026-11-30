@@ -3,12 +3,15 @@
 #include "test.hpp"
 
 #include "console.h"
+#include "file_manager/file_manager.hpp"
 #include "h2macos/game_path.hpp"
+#include "h2macos/saved_logs.hpp"
 
 #include <array>
 #include <cstdlib>
 #include <fcntl.h>
 #include <spawn.h>
+#include <stdexcept>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -189,5 +192,93 @@ TEST("a path is only copied to a game buffer if all of it fits")
 	for (const auto& name : special_names())
 	{
 		CHECK_FOR(h2_copy_game_path(memory.data(), "/Users/" + name + "/file") && std::string(memory.data()) == "/Users/" + name + "/file", name);
+	}
+}
+
+// ---- Deleting and replacing files ----
+
+TEST("log cleanup only finds its own logs, and never follows links")
+{
+	const std::string log = "11-30-2026-10-20-30_LogOutput";
+	for (const std::string& name : std::vector<std::string>{log + ".log", log + "-1.log", log + "-999.log"})
+	{
+		CHECK_FOR(h2_is_saved_log_name(name), name);
+	}
+	for (const std::string& name : std::vector<std::string>{std::string(), std::string(".log"), std::string("notes.log"), std::string("LogOutput.log"), log, log + ".txt", log + "-.log",
+	         log + "-x.log", log + "-12345.log", log + "2.log", "x" + log + ".log", "11-30-2026-10-20-3x_LogOutput.log", log + ".log.txt"})
+	{
+		CHECK_FOR(!h2_is_saved_log_name(name), name);
+	}
+	for (const auto& name : special_names())
+	{
+		const auto root = new_folder(name);
+		const auto outside = root / "outside";
+		write(outside / (log + ".log"), "theirs");
+		write(root / "backup" / (log + ".log"), "ours");
+		write(root / "backup" / "notes.log", "theirs");
+		write(root / "backup" / "folder" / (log + ".log"), "theirs");
+		fs::create_directories(root / "backup" / (log + "-5.log"));
+		fs::create_directory_symlink(outside, root / "backup" / "link");
+		fs::create_symlink(outside / (log + ".log"), root / "backup" / (log + "-2.log"));
+		fs::create_directory_symlink(outside, root / "backup-link");
+		CHECK_FOR(h2_saved_logs(root / "backup") == std::vector<fs::path>{root / "backup" / (log + ".log")}, name);
+		CHECK_FOR(h2_saved_logs(root / "backup-link").empty(), name);
+		CHECK_FOR(h2_saved_logs(root / "missing").empty() && !fs::exists(root / "missing"), name);
+	}
+}
+
+TEST("files are never replaced by a move, or deleted to make a folder")
+{
+	for (const auto& name : special_names())
+	{
+		const auto root = new_folder(name);
+		big::g_file_manager.init(root);
+		write(root / "backup" / "old.log", "first");
+		write(root / "target", "theirs");
+		fs::create_symlink(root / "target", root / "backup" / "old-1.log");
+		write(root / "LogOutput.log", "second");
+		big::g_file_manager.get_project_file("./LogOutput.log").move("./backup/old.log");
+		CHECK_FOR(read(root / "backup" / "old.log") == "first" && read(root / "target") == "theirs", name);
+		CHECK_FOR(read(root / "backup" / "old-2.log") == "second", name);
+
+		write(root / "plugins_data", "a user's file");
+		bool refused = false;
+		try
+		{
+			big::g_file_manager.get_project_folder("plugins_data");
+		}
+		catch (const std::runtime_error&)
+		{
+			refused = true;
+		}
+		CHECK_FOR(refused && read(root / "plugins_data") == "a user's file", name);
+
+		const auto outside = root / "outside";
+		write(outside / "settings", "theirs");
+		fs::create_symlink(outside / "settings", root / "config.cfg");
+		CHECK_FOR(!h2_can_replace_file(root / "config.cfg"), name);
+		CHECK_FOR(h2_can_replace_file(root / "missing.cfg") && h2_can_replace_file(root / "plugins_data"), name);
+		CHECK_FOR(read(outside / "settings") == "theirs", name);
+	}
+}
+
+TEST("a failed log move does not empty the old log")
+{
+	for (const auto& name : special_names())
+	{
+		const auto root = new_folder(name);
+		const auto log = root / "LogOutput.log";
+		write(log, "keep this run");
+		write(root / "backup", "not a folder");
+		// The backup folder is a file, so a move into it cannot work. The new log path must leave the old file alone.
+		CHECK_FOR(h2_new_log_path(log) == root / "LogOutput-1.log", name);
+		CHECK_FOR(read(log) == "keep this run", name);
+
+		const auto outside = root / "outside.log";
+		write(outside, "theirs");
+		fs::remove(log);
+		fs::create_symlink(outside, log);
+		CHECK_FOR(h2_new_log_path(log).empty(), name);
+		CHECK_FOR(read(outside) == "theirs", name);
 	}
 }

@@ -2,6 +2,7 @@
 #include "file_manager.hpp"
 
 #include <AsyncLogger/Logger.hpp>
+#include <stdexcept>
 using namespace al;
 
 namespace big
@@ -58,17 +59,24 @@ namespace big
 
 	std::filesystem::path file_manager::ensure_folder_exists(const std::filesystem::path folder_path)
 	{
-		bool create_path = !std::filesystem::exists(folder_path);
-
-		if (!create_path && !std::filesystem::is_directory(folder_path))
-		{
-			LOG(WARNING) << "Deleting: " << folder_path;
-			std::filesystem::remove(folder_path);
-			create_path = true;
-		}
-		if (create_path)
+		// h2macos: do not follow links. If a file or link is where a folder must be, keep it and stop. Callers must
+		// not continue with that path. On Apple's libc++, symlink_status sets ec to ENOENT for a missing path, so
+		// check not_found before ec.
+		std::error_code ec;
+		const auto status = std::filesystem::symlink_status(folder_path, ec);
+		if (status.type() == std::filesystem::file_type::not_found)
 		{
 			std::filesystem::create_directory(folder_path);
+			return folder_path;
+		}
+		if (ec || status.type() == std::filesystem::file_type::none)
+		{
+			throw std::runtime_error("h2macos cannot check this folder: " + folder_path.string());
+		}
+		if (status.type() != std::filesystem::file_type::directory)
+		{
+			LOG(ERROR) << "A file is in the location of a folder that h2macos needs. h2macos did not change it: " << folder_path;
+			throw std::runtime_error("A file is in the location of a folder that h2macos needs: " + folder_path.string());
 		}
 
 		return folder_path;

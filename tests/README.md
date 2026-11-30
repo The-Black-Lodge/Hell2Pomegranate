@@ -24,6 +24,8 @@ Each group of tests uses new temporary folders, which include its home folder. m
 - Access to the usual folders for Steam, saves, mods, and h2macos logs
 - Use of `open`
 
+Do not use recursive deletion in a script. Use `scripts/with-temp-folder.pl` for temporary folders. It deletes only the folder that it made. If that folder changed, it does not delete it. Do not delete or replace a file unless the code can identify it. Do not follow links. `build.sh` examines the scripts and the loader code for unsafe deletion.
+
 Add tests for each code change. If the code needs the game or Steam, test it manually. Do not add that test to `run-tests`. The release script must not run manual tests. The maintainer must record the results of manual tests.
 
 ## Manual tests

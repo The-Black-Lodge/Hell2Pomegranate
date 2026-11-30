@@ -1,5 +1,6 @@
 #!/bin/bash
-# Tests scripts/install.sh and scripts/uninstall.sh with made-up files. Only ./run-tests should run this.
+# Tests scripts/install.sh and scripts/uninstall.sh with made-up files. Only ./run-tests should run this. Each case
+# has its own new folder, so this file never deletes anything. ./run-tests deletes the whole test folder at the end.
 set -euo pipefail
 case "${H2_TEST_RUN:-}" in
 	*/h2macos-tests-*/scripts) ;;
@@ -9,55 +10,241 @@ esac
 
 failed=0
 check() { # check NAME EXPECTED ACTUAL
-	[ "$2" = "$3" ] || { echo "  not ok: $1 (expected '$2', got '$3')"; failed=1; }
+	[ "$2" = "$3" ] || { echo "  not ok: $LABEL: $1 (expected '$2', got '$3')"; failed=1; }
 }
 content() { cat "$1" 2>/dev/null || echo missing; }
+sha() { /usr/bin/shasum -a 256 < "$1" | cut -d' ' -f1; }
 
-# A test version of pgrep: the game is open if this file exists.
-mkdir "$H2_TEST_RUN/bin"
-printf '#!/bin/bash\n[ -e "%s/game-open" ]\n' "$H2_TEST_RUN" > "$H2_TEST_RUN/bin/pgrep"
-chmod +x "$H2_TEST_RUN/bin/pgrep"
-export PATH="$H2_TEST_RUN/bin:$PATH"
+# Test versions of some programs, which use the files in the case's own CASE_STATE folder:
+#   game  => closed, open or error, for pgrep
+#   count => how many times cp and mv have run
+#   fail  => NUMBER before|after fail|stop: the call to fail at, or to stop the script at
+#   event => a script that cp runs after each copy
+BIN="$H2_TEST_RUN/bin"
+mkdir "$BIN"
+cat > "$BIN/pgrep" <<'PROGRAM'
+#!/bin/bash
+case "$(cat "$CASE_STATE/game")" in
+	open) exit 0 ;;
+	closed) exit 1 ;;
+	*) exit 3 ;;
+esac
+PROGRAM
+for program in cp mv; do
+	cat > "$BIN/$program" <<PROGRAM
+#!/bin/bash
+n=\$((\$(cat "\$CASE_STATE/count") + 1))
+echo "\$n" > "\$CASE_STATE/count"
+read -r number when how < "\$CASE_STATE/fail"
+act() { [ "\$how" != stop ] || kill -KILL "\$PPID"; exit 1; }
+[ "\$n \$when" != "\$number before" ] || act
+/bin/$program "\$@" || exit
+[ "\$n \$when" != "\$number after" ] || act
+[ $program != cp ] || [ ! -f "\$CASE_STATE/event" ] || /bin/bash "\$CASE_STATE/event"
+PROGRAM
+done
+chmod +x "$BIN"/*
+export PATH="$BIN:$PATH"
 
-test_scripts() {
-	local dir="$1"
-	export HOME="$dir/home" GAME="$dir/steam/Hades II.app"
-	local fw="$GAME/Contents/Frameworks" name=libsdkencryptedappticket
-	mkdir -p "$HOME" "$fw" "$dir/repo/build"
-	cp -R "$REPO/scripts" "$dir/repo/scripts"
-	echo original > "$fw/$name.dylib"
-	echo proxy1 > "$dir/repo/build/$name.dylib"
+steam() { # steam MANIFEST [FLAGS] [TARGET]
+	echo "\"AppState\" { \"appid\" \"1145350\" \"StateFlags\" \"${2:-4}\" \"buildid\" \"10\" ${3-\"TargetBuildID\" \"10\"} \"LastOwner\" \"PRIVATE\"
+	\"InstalledDepots\" { \"5\" { \"manifest\" \"9\" } \"1145355\" { \"manifest\" \"$1\" \"size\" \"3\" } } }" > "$RECORD"
+}
+known() { echo "$(sha "$1") $(stat -f %z "$1") 1145355 $2" >> "$DIR/repo/cmake/game-libraries.txt"; }
 
-	"$dir/repo/scripts/install.sh" > /dev/null
-	check "install adds h2macos" proxy1 "$(content "$fw/$name.dylib")"
-	check "install keeps the original" original "$(content "$fw/$name.orig.dylib")"
-	check "install makes a backup" original "$(content "$HOME/Library/Application Support/h2macos/backup/$name.dylib")"
+# Starts a case in a new folder, with the old original (manifest 1) and the new one (manifest 2). The game has the
+# old one.
+CASE=0
+fresh() {
+	CASE=$((CASE + 1))
+	DIR="$BASE/$CASE"
+	export CASE_STATE="$DIR/state" HOME="$DIR/home" GAME="$DIR/steam/steamapps/common/Hades II/Hades II.app"
+	RECORD="$DIR/steam/steamapps/appmanifest_1145350.acf"
+	FW="$GAME/Contents/Frameworks"
+	ACTIVE="$FW/libsdkencryptedappticket.dylib"
+	ORIG="$FW/libsdkencryptedappticket.orig.dylib"
+	BACKUP="$HOME/Library/Application Support/h2macos/backup"
+	mkdir -p "$CASE_STATE" "$HOME" "$FW" "$DIR/repo/build" "$DIR/repo/cmake" "$DIR/away"
+	echo closed > "$CASE_STATE/game"
+	echo 0 > "$CASE_STATE/count"
+	echo "0 none none" > "$CASE_STATE/fail"
+	/bin/cp -R "$REPO/scripts" "$DIR/repo/scripts"
+	echo original-1 > "$DIR/original-1"
+	echo original-2 > "$DIR/original-2"
+	echo "# a comment" > "$DIR/repo/cmake/game-libraries.txt"
+	known "$DIR/original-1" 1
+	known "$DIR/original-2" 2
+	/bin/cp "$DIR/original-1" "$ACTIVE"
+	build 1
+	steam 1
+}
+away() { /bin/mv "$1" "$DIR/away/$(basename "$1")"; } # makes a file or folder missing, without deleting it
+build() { echo "h2macos-$1" > "$DIR/repo/build/libsdkencryptedappticket.dylib"; }
+update() { /bin/cp "$DIR/original-2" "$ACTIVE"; steam 2; } # Steam installs a new version
+run() { # run SCRIPT: sets STATUS
+	STATUS=0
+	"$DIR/repo/scripts/$1.sh" > "$CASE_STATE/out" 2>&1 || STATUS=$?
+	[ "$STATUS" -eq 0 ] || STATUS=1
+	! grep -q PRIVATE "$CASE_STATE/out" || check "no private data is shown" yes no
+	check "no temporary files are left" "" "$(ls -A "$FW" | grep '^\.h2macos-' || true)"
+}
+files() { echo "$(content "$ACTIVE") $(content "$ORIG")"; }
+saved() { content "$BACKUP/originals/$(sha "$DIR/$1").dylib"; }
+refuses() { # refuses NAME SCRIPT TEXT: it stops, says why, and changes nothing in the game
+	local before
+	before="$(files)"
+	run "$2"
+	check "$1: $2 stops" 1 "$STATUS"
+	check "$1: $2 changes nothing" "$before" "$(files)"
+	grep -qF "$3" "$CASE_STATE/out" || check "$1: $2 says why" "$3" "$(cat "$CASE_STATE/out")"
+	grep -qF "Verify integrity of game files" "$CASE_STATE/out" || check "$1: $2 explains the Steam file check" yes no
+}
 
-	echo proxy2 > "$dir/repo/build/$name.dylib"
-	"$dir/repo/scripts/install.sh" > /dev/null
-	check "a second install updates h2macos" proxy2 "$(content "$fw/$name.dylib")"
-	check "a second install keeps the original" original "$(content "$fw/$name.orig.dylib")"
+normal() {
+	fresh
+	run install
+	check "install" "0 h2macos-1 original-1" "$STATUS $(files)"
+	check "install saves the original" original-1 "$(saved original-1)"
+	build 2
+	run install
+	check "a second install only replaces h2macos" "0 h2macos-2 original-1" "$STATUS $(files)"
+	run uninstall
+	check "uninstall" "0 original-1 original-1" "$STATUS $(files)"
+	check "uninstall keeps the saved original" original-1 "$(saved original-1)"
+	run uninstall
+	check "a second uninstall changes nothing" "0 original-1 original-1" "$STATUS $(files)"
 
-	touch "$H2_TEST_RUN/game-open"
-	echo proxy3 > "$dir/repo/build/$name.dylib"
-	local status=0
-	"$dir/repo/scripts/install.sh" > /dev/null 2>&1 || status=$?
-	check "install stops if the game is open" 1 "$status"
-	check "...without any changes" proxy2 "$(content "$fw/$name.dylib")"
-	rm "$H2_TEST_RUN/game-open"
-
-	"$dir/repo/scripts/uninstall.sh" > /dev/null
-	check "uninstall puts back the original" original "$(content "$fw/$name.dylib")"
-	check "uninstall leaves no extra file" missing "$(content "$fw/$name.orig.dylib")"
-	"$dir/repo/scripts/uninstall.sh" > /dev/null
-	check "a second uninstall changes nothing" original "$(content "$fw/$name.dylib")"
+	# Steam restores or updates the library after h2macos is installed.
+	run install
+	update
+	check "before: an old renamed file" "original-2 original-1" "$(files)"
+	run uninstall
+	check "uninstall never replaces a newer original" "0 original-2 original-1" "$STATUS $(files)"
+	run install
+	check "install uses the newer original" "0 h2macos-2 original-2" "$STATUS $(files)"
+	check "install saves the newer original" original-2 "$(saved original-2)"
+	check "install keeps the older saved original" original-1 "$(saved original-1)"
+	run uninstall
+	check "uninstall restores the newer original" "0 original-2 original-2" "$STATUS $(files)"
 }
 
 # Names that often cause problems. The two accented names use the two ways of storing an accented letter.
 number=0
-for name in plain 'two words' "it's \"quoted\"" 'dollar $HOME `tick`' $'caf\xc3\xa9' $'cre\xcc\x80me' '日本語' 'Имя' 'game 🎮' \
+for name in plain 'two words' "it's \"quoted\"" 'dollar $HOME `tick`' $'caf\xc3\xa9' $'cre\xcc\x80me' '日本語' 'Имя' 'game 🎮' '[a]*' \
 	"long-$(printf 'x%.0s' {1..150})"; do
 	number=$((number + 1))
-	test_scripts "$H2_TEST_RUN/$number/$name"
+	BASE="$H2_TEST_RUN/$number/$name" LABEL="${name:0:20}"
+	normal
+done
+
+# ---- Files that aren't clear ----
+BASE="$H2_TEST_RUN/cases" LABEL=cases
+for script in install uninstall; do
+	fresh; echo unknown > "$ACTIVE"
+	refuses "an unknown active library" $script "does not recognize"
+	fresh; run install; echo changed > "$ACTIVE"
+	refuses "a changed h2macos" $script "does not recognize"
+	fresh; steam 2
+	refuses "an original for a different version" $script "does not recognize"
+	fresh; steam 3
+	refuses "a version that is not listed" $script "does not recognize"
+	fresh; run install; away "$BACKUP/originals"; steam 2
+	refuses "h2macos with only an old original" $script "did not find the right original"
+	fresh; run install; away "$ORIG"; away "$BACKUP/originals"
+	refuses "h2macos with no original" $script "did not find the right original"
+	fresh; away "$ACTIVE"
+	refuses "a missing library" $script "missing"
+	fresh; away "$ACTIVE"; ln -s "$DIR/original-1" "$ACTIVE"
+	refuses "a link" $script "not a file"
+	fresh; ln -s "$DIR/original-1" "$ORIG"
+	refuses "a renamed library that is a link" $script "not a file"
+	for flags in 2 6 1030; do
+		fresh; steam 1 $flags
+		refuses "Steam state $flags" $script "Steam is not ready"
+	done
+	fresh; steam 1 4 '"TargetBuildID" "11"'
+	refuses "a Steam update" $script "Steam is not ready"
+	fresh; steam 1 4 '"TargetBuildID" ""'
+	refuses "a target that is not clear" $script "Steam is not ready"
+	fresh; echo x > "$RECORD"
+	refuses "a damaged Steam record" $script "Steam is not ready"
+	fresh; away "$RECORD"
+	refuses "no Steam record" $script "Steam is not ready"
+	fresh; echo open > "$CASE_STATE/game"
+	refuses "the game is open" $script "is open"
+	fresh; echo error > "$CASE_STATE/game"
+	refuses "pgrep fails" $script "cannot find if"
+done
+fresh; steam 1 4 ''; run install
+check "Steam can leave out the target" "0 h2macos-1 original-1" "$STATUS $(files)"
+fresh; away "$DIR/repo/build/libsdkencryptedappticket.dylib"
+refuses "no build" install "There is no build"
+fresh; /bin/cp "$DIR/original-1" "$DIR/repo/build/libsdkencryptedappticket.dylib"
+refuses "a build that is the game's library" install "not h2macos"
+fresh; run install; echo unknown > "$ORIG"; /bin/cp "$ORIG" "$DIR/unknown"; run install
+check "a wrong renamed file is replaced from the saved original" "0 h2macos-1 original-1" "$STATUS $(files)"
+check "...and kept" unknown "$(saved unknown)"
+echo unknown > "$ORIG"; run uninstall
+check "uninstall uses the saved original, and leaves the other file" "0 original-1 unknown" "$STATUS $(files)"
+fresh; run install; echo damaged > "$BACKUP/originals/$(sha "$DIR/original-1").dylib"
+refuses "a damaged saved copy" uninstall "saved copy of the original is not correct"
+check "a damaged saved copy isn't replaced" damaged "$(saved original-1)"
+
+# ---- A failure or stop at every copy and move ----
+BASE="$H2_TEST_RUN/steps"
+for script in install update-install uninstall; do
+	for how in fail stop; do
+		for when in before after; do
+			reached=0
+			for step in $(seq 1 20); do
+				fresh
+				[ $script = install ] || run install
+				[ $script != update-install ] || { update; build 2; }
+				echo 0 > "$CASE_STATE/count"
+				echo "$step $when $how" > "$CASE_STATE/fail"
+				name="${script#update-}"
+				LABEL="$script, $how $when step $step"
+				status=0
+				{ "$DIR/repo/scripts/$name.sh" > /dev/null 2>&1; } 2> /dev/null || status=$?
+				echo "0 none none" > "$CASE_STATE/fail"
+				version=1
+				[ $script != update-install ] || version=2
+				now="$(content "$ACTIVE")"
+				case "$now" in
+					"original-$version") ;;
+					h2macos-*) check "h2macos has the right original" "original-$version" "$(content "$ORIG")" ;;
+					*) check "the game has a library it can use" "original or h2macos" "$now" ;;
+				esac
+				[ $script != update-install ] || check "the old original isn't lost" original-1 "$(saved original-1)"
+				# It can always be put right by running a script again.
+				"$DIR/repo/scripts/$name.sh" > /dev/null 2>&1 || check "it works the next time" yes no
+				"$DIR/repo/scripts/uninstall.sh" > /dev/null 2>&1 || check "it can be uninstalled" yes no
+				check "the right original is back" "original-$version" "$(content "$ACTIVE")"
+				[ "$status" -ne 0 ] || break
+				reached=$step
+			done
+			[ "$reached" -ge 1 ] || check "some steps were tested" yes no
+		done
+	done
+done
+
+# ---- Changes partway through ----
+BASE="$H2_TEST_RUN/partway" LABEL=partway
+for event in game steam library; do
+	for script in install uninstall; do
+		fresh
+		[ $script = install ] || run install
+		before="$(content "$ACTIVE")"
+		# The paths are in variables, so special characters in them don't matter.
+		export RECORD ACTIVE
+		case $event in
+			game) echo 'echo open > "$CASE_STATE/game"' > "$CASE_STATE/event" ;;
+			steam) echo 'echo changed > "$RECORD"' > "$CASE_STATE/event" ;;
+			library) echo 'echo from-steam > "$ACTIVE"' > "$CASE_STATE/event"; before=from-steam ;;
+		esac
+		run $script
+		check "$event: $script stops" 1 "$STATUS"
+		check "$event: $script doesn't replace the library" "$before" "$(content "$ACTIVE")"
+	done
 done
 exit "$failed"

@@ -5,17 +5,35 @@
 # (ReturnOfModdingBase lua_manager.cpp:99-107). Hell2Modding itself is skipped: h2macos takes its place.
 #
 # Usage: scripts/install-mod.sh Jowday-DamageMeter [Namespace-Name ...]
-# Installs the latest version of each package. Set H2_MOD_ROOT to use another mod root.
+# Installs the latest version of each package. It never replaces or deletes a mod that is already there. Set H2_MOD_ROOT to use another mod root.
 set -euo pipefail
 ROOT="${H2_MOD_ROOT:-$HOME/Library/Application Support/h2macos}"
 mkdir -p "$ROOT/plugins" "$ROOT/plugins_data"
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+# This makes the temporary folder, and deletes it afterward. This script never deletes anything.
+if [ -z "${H2_TEMP:-}" ]; then
+	HERE="$(cd "$(dirname "$0")" && pwd -P)"
+	exec /usr/bin/perl "$HERE/with-temp-folder.pl" h2macos-mods "$HERE/install-mod.sh" "$@"
+fi
+WORK="$H2_TEMP"
+case "$WORK" in
+	*/h2macos-mods-*) ;;
+	*) echo "The temporary folder is not safe." >&2; exit 1 ;;
+esac
 DONE=" "
 
 install_one() {
   local full="$1" ns name meta version url deps dir pkg
+  # Names can come from Thunderstore, and become part of a path, so check them first.
+  if ! [[ "$full" =~ ^[A-Za-z0-9_]+-[A-Za-z0-9_]+$ ]]; then
+    echo "error: this mod name is not safe" >&2; exit 1
+  fi
   ns="${full%%-*}"; name="${full#*-}"
+  local place
+  for place in plugins plugins_data disabled/plugins disabled/plugins_data; do
+    if [ -e "$ROOT/$place/$full" ] || [ -L "$ROOT/$place/$full" ]; then
+      echo "skip   $full (it is already there, and this script does not replace mods)"; return
+    fi
+  done
   case "$DONE" in *" $ns-$name "*) return ;; esac
   DONE="$DONE$ns-$name "
   if [ "$ns-$name" = "Hell2Modding-Hell2Modding" ]; then
@@ -37,7 +55,6 @@ install_one() {
   unzip -q "$pkg/package.zip" -d "$pkg/unzipped"
 
   dir="$ROOT/plugins/$ns-$name"
-  rm -rf "$dir"
   mkdir -p "$dir"
   for entry in "$pkg/unzipped"/* "$pkg/unzipped"/.[!.]*; do
     [ -e "$entry" ] || continue
@@ -45,7 +62,6 @@ install_one() {
   done
   [ -d "$pkg/unzipped/plugins" ] && cp -R "$pkg/unzipped/plugins/." "$dir/"
   if [ -d "$pkg/unzipped/plugins_data" ]; then
-    rm -rf "$ROOT/plugins_data/$ns-$name"
     mkdir -p "$ROOT/plugins_data/$ns-$name"
     cp -R "$pkg/unzipped/plugins_data/." "$ROOT/plugins_data/$ns-$name/"
   fi

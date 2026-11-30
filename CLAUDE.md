@@ -14,6 +14,10 @@ Use Hell2Modding (SGG-Modding/Hell2Modding) only to learn how a working loader i
 
 Run `./run-tests` before each commit that changes code. All tests must pass. Add tests for each change. Read [tests/README.md](tests/README.md) first. Automatic tests must not use the game, Steam, or the internet.
 
+## File safety
+
+This software operates on the computers of other people. Do not use recursive deletion in a script. Delete or replace a file only if the code made it and can still identify it. Do not follow links. Add tests for empty, incorrect, and linked paths. If a safety check stops a command, stop and tell the maintainer.
+
 ## README
 
 Keep `README.md` current. When something lands that changes what works, how to build or install it, or what's next, update its Status and "Trying the prototype" sections in the same change. Keep the AI-generated callout at the top.

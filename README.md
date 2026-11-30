@@ -88,7 +88,9 @@ Then launch Hades II from Steam.
 - **Special characters:** If the path of the log folder has a control character, such as a new line, the console does not open. The game still starts.
 - **Logs:** `~/Library/Logs/h2macos/probe.log` (everything, including the game's own output) and `~/Library/Application Support/h2macos/LogOutput.log` (the mod loader's log, as on Windows: it starts with the build line, and earlier runs' logs move to `backup/`). Lovely patches log to `lovely.log` in the same folder, and `lovely_dump/` there holds the patched game scripts.
 
-To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of game files*, which restores the original library. Your installation is changed in one place only: `install.sh` renames `Contents/Frameworks/libsdkencryptedappticket.dylib` to `libsdkencryptedappticket.orig.dylib` and puts the proxy in its place. It also keeps a backup copy in `~/Library/Application Support/h2macos/backup`.
+`install.sh` and `uninstall.sh` are only for development. Before they replace the active library, they find the right original for the installed game version. If Steam is not ready or a file is not clear, they stop. Each replacement library is copied and checked before the script renames it into place.
+
+To remove h2macos, close the game and run `scripts/uninstall.sh`. This restores the right original library. It does not delete a game file, so `libsdkencryptedappticket.orig.dylib` stays. If the script stops, use *Verify integrity of game files* in Steam. The original libraries are also in `~/Library/Application Support/h2macos/backup/originals`. If an older script installed h2macos, the new scripts do not recognize it. Use the Steam file check first.
 
 ## Repository layout
 

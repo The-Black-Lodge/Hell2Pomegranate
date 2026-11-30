@@ -2,6 +2,7 @@
 #include "hotkey.hpp"
 
 #include <file_manager/file_manager.hpp>
+#include <h2macos/saved_logs.hpp> // h2macos
 #include <rom/rom.hpp>
 #include "input/win32_keys.hpp" // h2macos: VK_* codes from a seam instead of <windows.h>
 
@@ -490,6 +491,13 @@ namespace big
 
 	void hotkey::save_hotkeys()
 	{
+		// h2macos: ofstream follows links, so refuse a path that is a link or not a regular file.
+		if (!h2_can_replace_file(m_file_path))
+		{
+			LOG(WARNING) << "h2macos will not replace a hotkey file that is a link or not a regular file.";
+			return;
+		}
+
 		std::ofstream file_stream(m_file_path, std::ios::out | std::ios::trunc);
 		if (file_stream.is_open())
 		{

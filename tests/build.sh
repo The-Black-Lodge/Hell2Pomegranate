@@ -42,7 +42,7 @@ if(NOT code EQUAL 0)
 endif()' > download.cmake
 check "the right hash" 0 "" "$CMAKE" "-DDIR=$PWD" "-DHASH=$hash" -P download.cmake
 echo "a different file" > input
-rm copy    # or it would be used again
+mv copy first-copy    # or it would be used again
 check "a wrong hash stops the build" 1 "hash" "$CMAKE" "-DDIR=$PWD" "-DHASH=$hash" -P download.cmake
 
 repo() { git -C "$PWD/upstream" -c user.name=Test -c user.email=test@example.com -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
@@ -80,7 +80,7 @@ check "different tools are allowed for development" 0 "only for development" too
 
 # ---- The game's library ----
 stub() { # stub CANDIDATES
-	"$CMAKE" "-DLIST=$PWD/list" "-DCANDIDATES=$1" "-DOUTPUT=$PWD/stub" -DNAME=x -DCHECK_ONLY=ON -P "$REPO/cmake/make-link-stub.cmake"
+	"$CMAKE" "-DLIST=$PWD/list" "-DCANDIDATES=$1" "-DOUTPUT=${OUTPUT-$PWD/link-stub.dylib}" -DNAME=x -DCHECK_ONLY=ON -P "$REPO/cmake/make-link-stub.cmake"
 }
 for name in game "two words" "it's \"quoted\"" 'dollar $HOME `tick`' $'caf\xc3\xa9' $'cre\xcc\x80me' 日本語 "game 🎮"; do
 	mkdir -p "$name"
@@ -96,13 +96,13 @@ $(/usr/bin/shasum -a 256 "$name/original" | cut -d' ' -f1) 8 1145355 1" > list
 		check "a wrong library: $wrong ($name)" 1 "did not find a known original" stub "$PWD/$name/$wrong"
 	done
 	check "the game's files don't change ($name)" 0 "originalproxyoriginal!" cat "$name/original" "$name/proxy" "$name/newer"
-	check "no stub is left ($name)" 1 "" test -e stub.tmp
+	check "no stub is left ($name)" 1 "" test -e link-stub.dylib.tmp
 done
 echo "$(/usr/bin/shasum -a 256 game/original | cut -d' ' -f1) 9 1145355 1" > list
 check "a wrong size" 1 "did not find a known original" stub "$PWD/game/original"
-echo "old stub" > stub
+echo "old stub" > link-stub.dylib
 check "an old stub is never used" 1 "did not find" stub "$PWD/game/proxy"
-check "...because it's deleted first" 1 "" test -e stub
+check "...because it's deleted first" 1 "" test -e link-stub.dylib
 check "every known library has its size and Steam IDs" 1 "" grep -vE '^(#.*|[0-9a-f]{64} [0-9]+ [0-9]+ [0-9]+)$' "$REPO/cmake/game-libraries.txt"
 
 # ---- Private paths ----
@@ -126,5 +126,61 @@ check "an existing output folder" 1 "must not exist" "$REPO/scripts/build-clean.
 check "an unknown commit" 1 "" "$REPO/scripts/build-clean.sh" no-such-commit "$PWD/new"
 check "an option instead of a commit" 1 "" "$REPO/scripts/build-clean.sh" --all "$PWD/new"
 check "...with no output" 1 "" test -e new
+
+# ---- Deleting files ----
+for path in "" relative/link-stub.dylib "$PWD/other-file" "$PWD"; do
+	OUTPUT="$path" check "an unsafe stub path: ${path##*/}" 1 "path of the link stub is not safe" env OUTPUT="$path" "$CMAKE" "-DLIST=$PWD/list" \
+		"-DCANDIDATES=$PWD/game/original" "-DOUTPUT=$path" -DNAME=x -DCHECK_ONLY=ON -P "$REPO/cmake/make-link-stub.cmake"
+done
+
+TEMP_TOOL="$REPO/scripts/with-temp-folder.pl"
+mkdir outside
+echo keep > outside/file
+check "a temporary folder is new, and has its path" 0 "/h2macos-tests-" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /bin/bash -c \
+	'ls -A "$H2_TEMP"; echo "$H2_TEMP"; mkdir "$H2_TEMP/a"; echo x > "$H2_TEMP/a/b"; ln -s "$1" "$H2_TEMP/a/link"; ln -s "$1/file" "$H2_TEMP/file-link"; echo "$H2_TEMP" > temp-path' - "$PWD/outside"
+check "...and is deleted afterward" 1 "" test -e "$(cat temp-path)"
+check "...without following links" 0 "keep" cat outside/file
+check "the command's status is kept" 1 "" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /usr/bin/false
+check "a replaced folder isn't deleted" 1 "did not delete it" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /bin/bash -c \
+	'echo x > "$H2_TEMP/mine"; mv "$H2_TEMP" moved; ln -s "$1" "$H2_TEMP"' - "$PWD/outside"
+check "...or the folder it was replaced with" 0 "keep" cat outside/file
+check "...or where it was moved to" 0 "x" cat moved/mine
+check "a different folder in its place isn't deleted" 1 "did not delete it" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /bin/bash -c \
+	'mv "$H2_TEMP" moved2; mkdir "$H2_TEMP"; echo theirs > "$H2_TEMP/theirs"; echo "$H2_TEMP" > temp-path'
+check "...with its files" 0 "theirs" cat "$(cat temp-path)/theirs"
+# A mount inside the folder needs root, so this only checks that the script compares device IDs before it deletes.
+# The replaced-folder checks above cover a folder that is no longer the one that was made.
+check "the temp script checks each file's disk" 0 "" /usr/bin/grep -q '\$st\[0\]' "$TEMP_TOOL"
+for prefix in "" / ../x "h2macos-x/y" other; do
+	check "an unsafe prefix: $prefix" 1 "usage" /usr/bin/perl "$TEMP_TOOL" "$prefix" /usr/bin/true
+done
+for script in run-tests scripts/build-clean.sh scripts/install-mod.sh; do
+	check "$script needs its own kind of folder" 1 "" env H2_TEMP="$PWD/outside" "$REPO/$script" HEAD "$PWD/unused-output"
+	check "...and never deletes a folder it was given" 0 "keep" cat outside/file
+done
+
+# install-mod.sh checks names before it downloads or changes anything.
+mkdir -p mod-root/plugins/Author-Mod
+echo mine > mod-root/plugins/Author-Mod/file
+for bad in "../x" "A-../../x" "A-B/../../x" "A-B C" "/A-B" "A" "-rf" "" "A-B-C" 'A-$(touch bad)'; do
+	check "an unsafe mod name: $bad" 1 "not safe" env H2_MOD_ROOT="$PWD/mod-root" "$REPO/scripts/install-mod.sh" "$bad"
+done
+check "an installed mod is never replaced" 0 "does not replace mods" env H2_MOD_ROOT="$PWD/mod-root" "$REPO/scripts/install-mod.sh" Author-Mod
+check "...so its files stay" 0 "mine" cat mod-root/plugins/Author-Mod/file
+for script in install uninstall; do
+	check "the old $script prototype doesn't run" 1 "did not change any files" "$REPO/prototypes/09-injection/$script.sh"
+done
+
+# No script can delete folders, and the loader can't delete everything in one. Only these files can delete at all.
+# This is a text search. It can miss a delete that is built at run time, or that uses a different spelling.
+shell="$(find "$REPO/scripts" "$REPO/tests" "$REPO/prototypes" "$REPO/cmake" "$REPO/run-tests" -type f)"
+check "scripts never delete folders" 1 "" /usr/bin/xargs /usr/bin/grep -nE '(^|[^A-Za-z_])rm +(-[A-Za-z-]+ +)*-[A-Za-z]*[rR]|[-]delete|REMOVE[_]RECURSE|git +clean|rsyn[c]' <<< "$shell"
+check "scripts never use recursive delete helpers" 1 "" /usr/bin/grep -rnE 'remove[_]tree|rmtree|File::Path' "$REPO/scripts"
+check "the loader never deletes folders" 1 "" /usr/bin/grep -rnE 'filesystem::remove[_]all|system\([^)]*rm' "$REPO/src"
+found="$(/usr/bin/grep -rlE 'filesystem::remove\(|[^a-z_>.]unlink\(|[^a-z_>.]rmdir\(' "$REPO/src" | sed "s#^$REPO/##" | sort | tr '\n' ' ')"
+check "only these loader files can delete a file" 0 "" test "$found" = "src/borrowed/rom/logger/logger.cpp src/seams/paths/paths.cpp "
+# with-temp-folder.pl may unlink and rmdir under the folder that it made. No other script may.
+perl_delete="$(/usr/bin/grep -lE '(^|[^[:alnum:]_])unlink[[:space:](]|([^[:alnum:]_])rmdir[[:space:](]' "$REPO"/scripts/* | sed "s#^$REPO/##" | sort | tr '\n' ' ')"
+check "only the temp-folder script may unlink or rmdir" 0 "" test "$perl_delete" = "scripts/with-temp-folder.pl "
 
 exit "$failed"

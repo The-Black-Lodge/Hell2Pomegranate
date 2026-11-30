@@ -1,10 +1,5 @@
 #!/bin/bash
-# Restores the original libsdkencryptedappticket.dylib.
-set -euo pipefail
-FW="${GAME:-$HOME/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app}/Contents/Frameworks"
-if [ -f "$FW/libsdkencryptedappticket.orig.dylib" ]; then
-  mv -f "$FW/libsdkencryptedappticket.orig.dylib" "$FW/libsdkencryptedappticket.dylib"
-  echo "restored original"
-else
-  echo "nothing to restore (no .orig.dylib found)"
-fi
+# This early prototype could replace or restore the wrong game file, so it doesn't run now. Use the scripts in
+# scripts/, which check the files first.
+echo "This script is not safe, so it does not run. Use the scripts in scripts/. It did not change any files." >&2
+exit 1
