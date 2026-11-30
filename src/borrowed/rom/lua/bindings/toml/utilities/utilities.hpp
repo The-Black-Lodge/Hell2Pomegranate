@@ -5,19 +5,10 @@
 #include <cstddef>
 #include <lua/bindings/toml/Options.hpp>
 #include <lua/sol_include.hpp>
-#include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <string>
 #include <toml.hpp>
 #include <variant>
-
-/// Converts a string into [Camel Case](https://en.wikipedia.org/wiki/Camel_case).
-///
-/// The code in this function is based on https://en.wikipedia.org/wiki/Camel_case
-std::string camelCase(std::string s) noexcept;
-
-/// Version of `camelCase` that accepts a `string_view`.
-std::string camelCase(std::string_view s) noexcept;
 
 /// Converts `toml::source_position` into a formatted `std::string`.
 ///

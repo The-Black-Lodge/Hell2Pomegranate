@@ -107,8 +107,11 @@ TEST("the console script only shows its log")
 
 		// Test versions of the programs. The game isn't running, so the script ends right away.
 		const auto bin = folder / "bin";
-		make_program(bin / "tail", "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + (folder / "tail-args").string() + "'\n");
-		make_program(bin / "sleep", "#!/bin/bash\nexec /bin/sleep 0.05\n");
+		make_program(bin / "tail", "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + (folder / "saving").string() + "'\n/bin/mv '"
+		                            + (folder / "saving").string() + "' '" + (folder / "tail-args").string() + "'\n");
+		make_program(bin / "sleep", "#!/bin/bash\n"
+		                            // The script stops tail after this, so wait until tail has saved what it was given.
+		                            "for i in {1..500}; do [ -e '" + (folder / "tail-args").string() + "' ] && exit 0; /bin/sleep 0.01; done\n");
 		make_program(bin / "touch", "#!/bin/bash\nexec /usr/bin/touch \"$@\"\n");
 		const auto script = folder / "console.command";
 		make_program(script, take(h2_console_script(log.c_str(), 99999999)));

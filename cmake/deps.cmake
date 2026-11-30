@@ -78,11 +78,10 @@ FetchContent_Declare(asynclogger GIT_REPOSITORY https://github.com/xiaoxiao921/A
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git
 	GIT_TAG 9f40a7b454befb6e836b493b41df9e64c7a6fd63)
 FetchContent_Declare(cpp_semver GIT_REPOSITORY https://github.com/z4kn4fein/cpp-semver.git GIT_TAG v0.3.2)
-FetchContent_Declare(magic_enum GIT_REPOSITORY https://github.com/Neargye/magic_enum.git GIT_TAG v0.9.5 GIT_SHALLOW ON)
 FetchContent_Declare(tomlplusplus GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git GIT_TAG v3.4.0 GIT_SHALLOW ON)
 FetchContent_Declare(unordered_dense GIT_REPOSITORY https://github.com/martinus/unordered_dense.git
 	GIT_TAG 73f3cbb237e84d483afafc743f1f14ec53e12314)
-foreach(dep nlohmann_json cpp_semver magic_enum tomlplusplus unordered_dense asynclogger)
+foreach(dep nlohmann_json cpp_semver tomlplusplus unordered_dense asynclogger)
 	FetchContent_GetProperties(${dep})
 	if(NOT ${dep}_POPULATED)
 		FetchContent_Populate(${dep})
@@ -93,7 +92,6 @@ add_library(rom_deps INTERFACE)
 target_include_directories(rom_deps INTERFACE
 	${nlohmann_json_SOURCE_DIR}/single_include
 	${cpp_semver_SOURCE_DIR}/include
-	${magic_enum_SOURCE_DIR}/include
 	${tomlplusplus_SOURCE_DIR}
 	${unordered_dense_SOURCE_DIR}/include)
 add_subdirectory(${asynclogger_SOURCE_DIR} ${CMAKE_BINARY_DIR}/_deps/asynclogger-build EXCLUDE_FROM_ALL)

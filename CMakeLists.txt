@@ -114,18 +114,27 @@ add_custom_command(TARGET h2macos POST_BUILD
 	COMMAND codesign -f -s - $<TARGET_FILE:h2macos>
 	COMMENT "Ad-hoc signing")
 
+# The tests have no game, so they use their own copy of Lua. It's never part of the dylib.
+file(GLOB H2_TEST_LUA_SOURCES ${lua522_SOURCE_DIR}/l*.c)
+list(FILTER H2_TEST_LUA_SOURCES EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
+add_library(h2_test_lua STATIC EXCLUDE_FROM_ALL ${H2_TEST_LUA_SOURCES})
+target_compile_definitions(h2_test_lua PRIVATE LUA_USE_MACOSX)
+target_compile_options(h2_test_lua PRIVATE -w)
+
 # The automatic tests (./run-tests). They only include code that doesn't need the game, and aren't part of the
 # normal build. They don't need the game's library either.
 add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
 	tests/unit/loader_tests.cpp
 	tests/unit/path_tests.cpp
+	tests/unit/toml_tests.cpp
 	src/core/console.c
 	src/borrowed/rom/config/config.cpp
 	src/borrowed/rom/file_manager/file.cpp
 	src/borrowed/rom/file_manager/file_manager.cpp
 	src/borrowed/rom/file_manager/folder.cpp
 	src/borrowed/rom/logger/logger.cpp
+	src/borrowed/rom/lua/bindings/toml/utilities/utilities.cpp
 	src/seams/h2macos/mod_patches.cpp
 	src/seams/lua/bindings/memory_known_patterns.cpp
 	src/seams/paths/paths.cpp
@@ -133,7 +142,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 target_include_directories(h2_tests PRIVATE tests/unit src/seams src/borrowed/rom src/borrowed/h2m src/core)
 target_compile_definitions(h2_tests PRIVATE SOL_ALL_SAFETIES_ON=1 SOL_NO_CHECK_NUMBER_PRECISION=1)
 target_compile_options(h2_tests PRIVATE -Wno-pragma-once-outside-header)
-target_link_libraries(h2_tests PRIVATE rom_deps sol2 imgui frida_gum sdl2_headers
+target_link_libraries(h2_tests PRIVATE h2_test_lua rom_deps sol2 imgui frida_gum sdl2_headers
 	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit")
 target_include_directories(h2_tests PRIVATE ${lua522_SOURCE_DIR})
 target_precompile_headers(h2_tests PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/seams/common.hpp>)

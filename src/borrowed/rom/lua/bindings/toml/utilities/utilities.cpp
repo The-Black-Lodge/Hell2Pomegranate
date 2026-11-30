@@ -6,52 +6,32 @@
 #include "toml.hpp"
 
 #include <iostream>
-#include <magic_enum/magic_enum.hpp>
 #include <map>
 
 using toml::format_flags;
 
 static std::map<format_flags, bool> defaultFlags = std::map<toml::format_flags, bool>{{format_flags::quote_dates_and_times, false}, {format_flags::quote_infinities_and_nans, false}, {format_flags::allow_literal_strings, false}, {format_flags::allow_multi_line_strings, false}, {format_flags::allow_real_tabs_in_strings, false}, {format_flags::allow_unicode_strings, true}, {format_flags::allow_binary_integers, true}, {format_flags::allow_hexadecimal_integers, true}, {format_flags::allow_octal_integers, true}, {format_flags::indent_sub_tables, false}, {format_flags::indentation, true}, {format_flags::relaxed_float_precision, false}, {format_flags::terse_key_value_pairs, false}};
 
-// Based on https://codereview.stackexchange.com/a/263761
-std::string camelCase(std::string s) noexcept
+// h2macos: upstream makes the Lua names from the C++ names. This is a list of the options that mods can use, with
+// their Lua names. Other options aren't here because upstream can't find their names, so they've never had any
+// effect. Adding one would change the files that mods save. The name for indentation is empty for the same reason.
+struct format_flag_name
 {
-	bool tail     = false;
-	std::size_t n = 0;
+	format_flags flag;
+	const char* lua_name;
+};
 
-	for (unsigned char c : s)
-	{
-		if (c == '-' || c == '_')
-		{
-			tail = false;
-		}
-		else if (tail)
-		{
-			s[n++] = c;
-		}
-		else
-		{
-			tail = true;
-
-			if (/* Don't uppercase first letter */ n != 0)
-			{
-				s[n++] = std::toupper(c);
-			}
-			else
-			{
-				s[n++] = c;
-			}
-		}
-	}
-
-	s.resize(n);
-	return s;
-}
-
-std::string camelCase(std::string_view s) noexcept
-{
-	return camelCase(std::string(s));
-}
+static constexpr format_flag_name k_format_flag_names[] = {
+    {format_flags::none, "none"}, // no effect
+    {format_flags::quote_dates_and_times, "quoteDatesAndTimes"},
+    {format_flags::quote_infinities_and_nans, "quoteInfinitiesAndNans"},
+    {format_flags::allow_literal_strings, "allowLiteralStrings"},
+    {format_flags::allow_multi_line_strings, "allowMultiLineStrings"},
+    {format_flags::allow_real_tabs_in_strings, "allowRealTabsInStrings"},
+    {format_flags::allow_unicode_strings, "allowUnicodeStrings"},
+    {format_flags::allow_binary_integers, "allowBinaryIntegers"},
+    {format_flags::indentation, ""},
+};
 
 std::string sourcePositionToString(toml::source_position s)
 {
@@ -101,9 +81,9 @@ inline toml::format_flags defaultFormatFlags()
 	return flags;
 }
 
-void addFlag(toml::format_flags &flags, sol::table &flagsTable, toml::format_flags flagToAdd)
+void addFlag(toml::format_flags &flags, sol::table &flagsTable, toml::format_flags flagToAdd, const char* luaName) // h2macos: luaName
 {
-	auto tableFlag = flagsTable[camelCase(magic_enum::enum_name(flagToAdd))];
+	auto tableFlag = flagsTable[luaName] /* h2macos */;
 
 	if (tableFlag.valid())
 	{
@@ -135,14 +115,12 @@ toml::format_flags tableToFormatFlags(sol::optional<sol::table> t)
 		return flags;
 	}
 
-	constexpr auto f = magic_enum::enum_values<format_flags>();
-	for (auto flag : f)
+	// h2macos: the table above
+	for (const auto &[flag, luaName] : k_format_flag_names)
 	{
-		addFlag(flags, table, flag);
+		addFlag(flags, table, flag, luaName);
 	}
 
-	// `format_flags::indentation` is not returned from `enum_values`.
-	addFlag(flags, table, format_flags::indentation);
 	return flags;
 }
 

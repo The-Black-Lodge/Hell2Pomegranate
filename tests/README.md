@@ -13,7 +13,7 @@ The command builds and runs all automatic tests. It fails if a test fails. It do
 | File | Tests |
 |---|---|
 | `safety.pl` | The safety rules |
-| `unit/` | Start options, paths, settings, known patterns, mod patches, and the text of the console files |
+| `unit/` | Start options, paths, settings, known patterns, mod patches, TOML options, and the text of the console files |
 | `scripts.sh` | `install.sh` and `uninstall.sh`, with invented files |
 
 Each group of tests uses new temporary folders, which include its home folder. macOS uses the rules in `sandbox.sb` to stop these actions:
