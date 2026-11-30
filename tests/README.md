@@ -1,5 +1,32 @@
 # Tests
 
+## Automatic tests
+
+Before you commit a code change, run this command from the main folder:
+
+```sh
+./run-tests
+```
+
+The command builds and runs all automatic tests. It fails if a test fails. It does not build or change the h2macos library. The first build can download the dependencies. The tests do not use the internet.
+
+| File | Tests |
+|---|---|
+| `safety.pl` | The safety rules |
+| `unit/` | Start options, paths, settings, known patterns, and mod patches |
+| `scripts.sh` | `install.sh` and `uninstall.sh`, with invented files |
+
+Each group of tests uses new temporary folders, which include its home folder. macOS uses the rules in `sandbox.sb` to stop these actions:
+
+- Use of the network
+- Changes to files out of the test folder
+- Access to the usual folders for Steam, saves, mods, and h2macos logs
+- Use of `open`
+
+Add tests for each code change. If the code needs the game or Steam, test it manually. Do not add that test to `run-tests`. The release script must not run manual tests. The maintainer must record the results of manual tests.
+
+## Manual tests
+
 - `mods/`: test mods. Copy one into `~/Library/Application Support/h2macos/plugins/` and check the log.
   - `h2macos-LuaErrorTest`: Lua errors from the `rom.toml` binding (#19). Every call fails with a normal Lua error, and once a save is loaded the log must not contain the warning "a C++ exception ... is still registered as caught".
   - `h2macos-DrawTest`: the `rom.data` draw functions and `rom.gpk` (#21, #30, #32). Its "DrawTest" overlay window works on Melinoe's staff by default. With the staff equipped: Hide/Show mesh (`draw_set_mesh_visible`) and Hide/Show entry (`draw_set_visible`) must remove and restore it; Pool stats (`draw_dump_pool_stats`) and Populate textures (`draw_populate_entry_textures`) log their results; Decompress gpk (`rom.gpk.decompress_file`) writes the game's DiscoBall model as `.gr2` files under `plugins_data/h2macos-DrawTest/gpk`.

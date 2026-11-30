@@ -1,0 +1,45 @@
+#!/bin/bash
+# Builds and runs all the automatic tests. They use only new temporary folders, and macOS blocks everything else
+# (see tests/sandbox.sb). They don't build the dylib, and they don't use the game.
+set -euo pipefail
+cd "$(dirname "$0")"
+REPO="$(pwd -P)"
+REAL_HOME="$(/usr/bin/perl -e 'print +(getpwuid $<)[7]')"
+
+# Building can use the internet the first time, to get the dependencies. The tests can't.
+cmake -S . -B build -DFETCHCONTENT_UPDATES_DISCONNECTED=ON > /dev/null
+cmake --build build --target h2_tests
+
+RUN="$(mktemp -d "${TMPDIR:-/tmp}/h2macos-tests-XXXXXXXX")"
+RUN="$(cd "$RUN" && pwd -P)"
+case "$RUN" in
+	"$REAL_HOME/Library/"*) echo "The test folder is not safe." >&2; exit 1 ;;
+	*/h2macos-tests-*) ;;
+	*) echo "The test folder is not safe." >&2; exit 1 ;;
+esac
+trap 'rm -rf "$RUN"' EXIT
+
+failed=0
+run() { # run NAME COMMAND...: each test has its own folder
+	local name="$1" dir="$RUN/$1"
+	shift
+	mkdir -p "$dir/home" "$dir/tmp"
+	if (cd "$dir" && /usr/bin/env -i HOME="$dir/home" TMPDIR="$dir/tmp" H2_TEST_RUN="$dir" REAL_HOME="$REAL_HOME" \
+		REPO="$REPO" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+		/usr/bin/sandbox-exec -D RUN="$dir" -D REAL_HOME="$REAL_HOME" -f "$REPO/tests/sandbox.sb" "$@"); then
+		echo "ok      $name"
+	else
+		echo "FAILED  $name"
+		failed=1
+	fi
+}
+
+run safety /usr/bin/perl "$REPO/tests/safety.pl"
+run unit "$REPO/build/h2_tests"
+run scripts /bin/bash "$REPO/tests/scripts.sh"
+
+if [ "$failed" -ne 0 ]; then
+	echo "Some tests failed."
+	exit 1
+fi
+echo "All tests passed."

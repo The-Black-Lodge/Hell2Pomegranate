@@ -1,0 +1,14 @@
+(version 1)
+; The rules for automatic tests. macOS enforces them, so they also cover the programs that the tests start.
+(allow default)
+(deny network*)
+(deny file-write*)
+(allow file-write* (subpath (param "RUN")) (literal "/dev/null") (literal "/dev/tty"))
+; Real games, saves, mods and logs can't be read either.
+(deny file-read* file-write*
+	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/Steam"))
+	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/Supergiant Games"))
+	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/h2macos"))
+	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/h2macmods"))
+	(subpath (string-append (param "REAL_HOME") "/Library/Logs/h2macos")))
+(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))

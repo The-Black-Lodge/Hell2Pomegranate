@@ -60,6 +60,8 @@ cmake --build build
 scripts/install.sh      # quit the game first
 ```
 
+Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](tests/README.md).
+
 Install mods from Thunderstore (dependencies included) with:
 
 ```sh
@@ -86,7 +88,8 @@ To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of gam
 | `src/lua/` | The Lua API functions the game binary left out |
 | `scripts/` | Install/uninstall the loader, install mods from Thunderstore |
 | `cmake/` | Third-party dependencies at pinned versions |
-| `tests/` | Test mods and how to check them |
+| `tests/` | Automatic tests, test mods, and how to use them |
+| `run-tests` | Builds and runs the automatic tests |
 | `prototypes/` | Earlier throwaway prototypes |
 | `docs/adr/` | Architecture decision records |
 | `CONTEXT.md` | Glossary of the project's terms |

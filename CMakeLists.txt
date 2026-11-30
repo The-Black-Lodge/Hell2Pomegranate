@@ -112,3 +112,25 @@ target_link_libraries(h2macos PRIVATE h2rom h2lua sol2 frida_gum imgui sdl2_head
 add_custom_command(TARGET h2macos POST_BUILD
 	COMMAND codesign -f -s - $<TARGET_FILE:h2macos>
 	COMMENT "Ad-hoc signing")
+
+# The automatic tests (./run-tests). They only include code that doesn't need the game, and aren't part of the
+# normal build. They don't need the game's library either.
+add_executable(h2_tests EXCLUDE_FROM_ALL
+	tests/unit/main.cpp
+	tests/unit/loader_tests.cpp
+	src/borrowed/rom/config/config.cpp
+	src/borrowed/rom/file_manager/file.cpp
+	src/borrowed/rom/file_manager/file_manager.cpp
+	src/borrowed/rom/file_manager/folder.cpp
+	src/borrowed/rom/logger/logger.cpp
+	src/seams/h2macos/mod_patches.cpp
+	src/seams/lua/bindings/memory_known_patterns.cpp
+	src/seams/paths/paths.cpp
+	src/seams/rom/rom.cpp)
+target_include_directories(h2_tests PRIVATE tests/unit src/seams src/borrowed/rom src/borrowed/h2m src/core)
+target_compile_definitions(h2_tests PRIVATE SOL_ALL_SAFETIES_ON=1 SOL_NO_CHECK_NUMBER_PRECISION=1)
+target_compile_options(h2_tests PRIVATE -Wno-pragma-once-outside-header)
+target_link_libraries(h2_tests PRIVATE rom_deps sol2 imgui frida_gum sdl2_headers
+	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit")
+target_include_directories(h2_tests PRIVATE ${lua522_SOURCE_DIR})
+target_precompile_headers(h2_tests PRIVATE src/seams/common.hpp)
