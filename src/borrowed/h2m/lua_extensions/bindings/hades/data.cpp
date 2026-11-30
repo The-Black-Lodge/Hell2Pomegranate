@@ -4,12 +4,14 @@
 // h2macos: ported so far: on_sjson_read_as_string with the game file-stream hooks that fire it,
 // SJSON_DATA_DIR_NAME, get_string_from_hash_guid / get_hash_guid_from_string, load_package_overrides_get / _set (with
 // the LoadPackage hook), add_granny_file (#24) and register_sjson_file / register_content_directory /
-// register_file_redirect / register_plugin_file (#15). On Mac, Windows' CreateStream / CreateStreamWithRetry / PlatformOpenFile hooks become one
+// register_file_redirect / register_plugin_file (#15), add_package_file (#30). On Mac, Windows' CreateStream / CreateStreamWithRetry / PlatformOpenFile hooks become one
 // hook on FileStreamOpen, The Forge's PlatformOpenFile with an extra leading IFileSystem* (research:
-// mac-symbol-map.md, file redirection). Every other rom.data function raises a "not yet supported on macOS" error.
+// mac-symbol-map.md, file redirection). reload_game_data, draw_swap_to_variant and draw_restore_stock raise "not yet supported on macOS" (see bind).
 #include "data.hpp"
 
 #include "sjson_overlay.hpp"
+
+#include <h2macos/mod_path.hpp>
 
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
@@ -173,8 +175,40 @@ namespace lua::hades::data
 	{
 		// Explicitly not checking for duplicates/overrides as the only way mods currently work are by
 		// replacing vanilla .gpk files.
+		// h2macos: under the plugin-files lock (the fsAppendPathComponent redirect reads this map on loader threads)
+		std::unique_lock l(g_plugin_files_mutex);
 		additional_granny_files[filename] = full_path;
 		LOG(INFO) << "Adding to granny files (runtime): " << full_path;
+	}
+
+	// Lua API: Function
+	// Table: data
+	// Name: add_package_file
+	// Param: filename: string: The PKG or PKG_MANIFEST filename.
+	// Param: full_path: string: The full filesystem path to the file.
+	// Registers a custom PKG/PKG_MANIFEST file for file-redirection at runtime.
+	// To register both a 720p and 1080p version of the same package, create a `720p` and `1080p` parent directory
+	// and place the corresponding `.pkg` and `.pkg_manifest` files inside each.
+	// If the parent folder is not named `1080p` or `720p`, the file is treated as the 1080p version by default.
+	static void add_package_file(const std::string& filename, const std::string& full_path_in)
+	{
+		const std::string full_path = h2_mod_path(full_path_in); // h2macos: Mod paths may use '\\' (ADR 0005)
+		if (std::filesystem::path vanilla_path;
+		    sjson_overlay::replaces_vanilla_file((char*)(std::filesystem::path(full_path).parent_path() / filename).u8string().c_str(), vanilla_path))
+		{
+			LOG(ERROR) << "File '" << full_path << "' has the same name as the vanilla file '"
+			           << (char*)vanilla_path.u8string().c_str()
+			           << "' and would replace it when loaded. Skipping it to keep the vanilla content intact. "
+			           << "Give the file a unique name, ideally including your AuthorName-ModName.";
+			return;
+		}
+
+		const std::string parent_dir = (char*)std::filesystem::path(full_path).parent_path().filename().u8string().c_str();
+
+		// h2macos: under the plugin-files lock (the fsAppendPathComponent redirect reads this map on loader threads)
+		std::unique_lock l(g_plugin_files_mutex);
+		additional_package_files[filename].add(parent_dir, full_path);
+		LOG(INFO) << "Adding to package files (runtime): " << full_path;
 	}
 
 	static std::unordered_map<void*, std::filesystem::path> g_sjson_FileStream_to_filepath;
@@ -570,8 +604,16 @@ namespace lua::hades::data
 			return true;
 		});
 
-		// h2macos: the rest of rom.data is not ported yet, nor are the draw_* functions draw.cpp leaves out (see there).
-		for (const char* fn : {"reload_game_data", "add_package_file", "draw_set_visible", "draw_dump_pool_stats", "draw_populate_entry_textures", "draw_swap_to_variant", "draw_restore_stock"})
+		ns.set_function("add_package_file", add_package_file);
+
+		// h2macos: still unsupported (#30):
+		// - reload_game_data: on Mac, ReadGameData has the model and animation loading inlined into it
+		//   (Granny3D::AddModelData, OptimizedBufferToGrannyFile, AnimationData::Read), and upstream only makes a reload
+		//   safe by hooking LoadAllModelAndAnimationData / ReadAllAnimationData to run once, which don't exist here.
+		// - draw_swap_to_variant / draw_restore_stock: they swap the entry DoDraw3D draws; DoDraw3D is inlined into
+		//   RenderCommands::Run on Mac, with no call to redirect (see draw.cpp).
+		// No mod in the sampled set uses any of them.
+		for (const char* fn : {"reload_game_data", "draw_swap_to_variant", "draw_restore_stock"})
 		{
 			const std::string full = std::format("rom.data.{}", fn);
 			ns.set_function(fn,

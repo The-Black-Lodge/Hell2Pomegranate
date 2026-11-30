@@ -30,12 +30,13 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - `rom.socket` / `require('socket')` (LuaSocket 3.1.0 with its bundled `socket.http`, `ltn12`, `mime` and the rest);
   - `rom.tolk`: speech goes to VoiceOver when it's on, and to the Mac's built-in speech otherwise (as Tolk falls back to SAPI on Windows);
   - `rom.discord`: Rich Presence over Discord's local socket;
+  - `rom.gpk` (decompress `.gpk` archives) and `rom.extent` (the game's collision extents; upstream's extra outlines, AI vectors and blast circles aren't drawn);
   - the larger game limits Hell2Modding provides: the name table, the 3D model buffers (`[Pool Sizes]` in `h2macos-General.cfg`) and Lua memory. h2macos also lifts the Mac game's fixed audio memory pool, which big audio mods run out of.
   - the standard Lua libraries and `lpeg`.
 - **Partly:**
-  - `rom.data` has `draw_set_mesh_visible`, `add_granny_file`, `load_package_overrides_get`/`_set` and `get_hash_guid_from_string`/`get_string_from_hash_guid`. It also has the `register_*` file functions. Not yet: the other draw functions, `reload_game_data` and `add_package_file`.
+  - `rom.data` has everything but `reload_game_data`, `draw_swap_to_variant` and `draw_restore_stock`, which need game functions the Mac build has inlined. `draw_set_visible` and `draw_set_mesh_visible` leave cast shadows, as `draw_set_mesh_visible` does on Windows.
   - `rom.memory` recognises a table of known Windows byte patterns, currently zerp-WeaponFusion's, and finds nothing for the rest. `dynamic_hook` works for integer and pointer signatures, `dynamic_hook_mid` only where the table has a Mac equivalent, and `pointer` reads and writes work.
-- **Not yet** (these raise "not yet supported on macOS"): `rom.extent` (#31) and `rom.gpk` (#32). `rom.mod_settings` isn't in Hell2Modding's releases yet, so it isn't here either.
+- **Not yet** (these raise "not yet supported on macOS"): the three `rom.data` functions above. `rom.mod_settings` isn't in Hell2Modding's releases yet, so it isn't here either.
 
 ### Mod-specific patches
 
@@ -45,7 +46,7 @@ A few mods check for Windows-only things in their own Lua. For those, h2macos pa
 
 Mods that ship Windows programs or libraries (`.asi`, `.dll`, `.exe`) can't run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and the mods built on it (Coop, AGON). It also includes mods that run a bundled `.exe` tool, such as CG3HBuilder. h2macos still loads their Lua, as Windows would, and warns in the log and at install time that parts of them won't work. They need Mac versions from their authors.
 
-Next: shipping h2macos to players, surviving game updates, or the remaining v1.x tickets (#30–#34).
+Next: shipping, together with the Mod installer in its own repository, and surviving game updates.
 
 Development is tracked in GitHub issues. The plan lives in the wayfinder map (issue #1) and its sub-issues, decisions are recorded under [docs/adr](docs/adr/), and research notes are in [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 

@@ -1,13 +1,18 @@
 // h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/hades/draw.cpp @ a800697 (MIT, see
 // src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
 //
-// h2macos: only draw_set_mesh_visible is ported (#21). On Mac, DoDraw3D, DoDrawShadow3D and DoDraw3DThumbnail are
-// inlined into sgg::RenderCommands::Run (only their function-local statics keep symbols), so upstream's three detours
-// have no target, and GameAssetManager::GetTexture is gone too. draw_set_visible, draw_swap_to_variant,
-// draw_restore_stock (which need the DoDraw3D detour), draw_populate_entry_textures (GetTexture) and
-// draw_dump_pool_stats (Forge buffer layouts unverified) stay "not yet supported" (data.cpp). The model-data layout
-// below was checked against the Mac RenderCommands::Run (bucket walk at 0x100125c60, mesh loops at 0x1001263d8,
-// 0x100127a2c, 0x100128b84): identical to Windows.
+// h2macos: on Mac, DoDraw3D, DoDrawShadow3D and DoDraw3DThumbnail are inlined into sgg::RenderCommands::Run (only
+// their function-local statics keep symbols), so upstream's three detours have no target, and
+// GameAssetManager::GetTexture is inlined too. Ported: draw_set_mesh_visible (#21), and (#30) draw_set_visible (every
+// mesh of the entry, through the same mesh_type toggle), draw_populate_entry_textures (through the inlined texture
+// map) and draw_dump_pool_stats (safe reads). draw_swap_to_variant / draw_restore_stock need the DoDraw3D detour and
+// stay "not yet supported" (data.cpp). The model-data layout below was checked against the Mac RenderCommands::Run
+// (bucket walk at 0x100125c60, mesh loops at 0x1001263d8, 0x100127a2c, 0x100128b84): identical to Windows.
+//
+// h2macos: cast shadows (#34). The shadow-cast branch of RenderCommands::Run (0x1001254a4, taken when the draw item's
+// flag at +0x2d is 1, the site of upstream's x86 code cave) draws one RenderMesh per item and doesn't read mesh_type,
+// so a mesh hidden here keeps its cast shadow. Upstream's cave skips cast shadows only for whole hidden entries
+// (draw_set_visible), so draw_set_mesh_visible leaves them on Windows too; on Mac draw_set_visible leaves them as well.
 #include "draw.hpp"
 
 #include <hades2/pdb_symbol_map.hpp>
@@ -296,11 +301,285 @@ namespace lua::hades::draw
 		LOG(INFO) << "draw: shadow-pass probe at " << (void*)site;
 	}
 
+	// h2macos: the mesh_type toggle draw_set_mesh_visible does, shared with draw_set_visible (which hides a whole
+	// entry: every mesh in it, in place of upstream's DoDraw3D detour). mesh_hash 0 means every mesh of the entry.
+	// Returns the number of meshes matched, or -1 if the entry's meshes can't be read.
+	static int set_entry_meshes_visible(uint32_t entry_hash, uint32_t mesh_hash, bool visible)
+	{
+		// Saved original mesh_type, keyed by (entry_hash, mesh_hash,
+		// idx).  The tuple key survives GMD vector reallocations:
+		// unlikely in Hades II's static-load model, but free to guard.
+		using SavedKey = std::tuple<uint32_t, uint32_t, size_t>;
+		static std::map<SavedKey, uint8_t> g_saved_mesh_type;
+		static std::mutex g_saved_mutex;
+
+		ModelDataNode* node = find_model_data_node(entry_hash);
+		if (!node)
+		{
+			return -1;
+		}
+
+		GrannyMeshData* meshes = nullptr;
+		size_t mesh_count = 0;
+		if (!get_entry_meshes(node, &meshes, &mesh_count)) return -1;
+
+		int matched = 0;
+		std::lock_guard lk(g_saved_mutex);
+		if (mesh_hash)
+		{
+			std::unique_lock l(g_mutex);
+			if (visible)
+				g_hidden_meshes.erase({entry_hash, mesh_hash});
+			else
+				g_hidden_meshes.insert({entry_hash, mesh_hash});
+		}
+
+		for (size_t i = 0; i < mesh_count; i++)
+		{
+			GrannyMeshData& gmd = meshes[i];
+			uint32_t gmd_mesh_hash = 0;
+			if (!safe_read_u32(&gmd.mesh_name_hash, &gmd_mesh_hash)) continue;
+			if (mesh_hash && gmd_mesh_hash != mesh_hash) continue;
+
+			uint8_t current_type = gmd.mesh_type;
+			// h2macos: keyed by the mesh's own hash, so hiding an entry and one of its meshes share the saved type.
+			SavedKey key{entry_hash, gmd_mesh_hash, i};
+			if (visible)
+			{
+				auto it = g_saved_mesh_type.find(key);
+				if (it != g_saved_mesh_type.end())
+				{
+					gmd.mesh_type = it->second;
+					g_saved_mesh_type.erase(it);
+					// h2macos: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
+					std::unique_lock l(g_mutex);
+					g_hidden_mesh_ptrs.erase((uintptr_t)&gmd);
+				}
+				// else: already visible: no-op
+			}
+			else
+			{
+				if (current_type != kMeshTypeHidden && !g_saved_mesh_type.count(key))
+				{
+					g_saved_mesh_type[key] = current_type;
+					gmd.mesh_type = kMeshTypeHidden;
+					// h2macos: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
+					std::unique_lock l(g_mutex);
+					g_hidden_mesh_ptrs.insert((uintptr_t)&gmd);
+				}
+			}
+			matched++;
+			// Don't break: toggle main+outline+shadow variants sharing
+			// the same mesh-name hash together.
+		}
+
+		{
+			std::shared_lock l(g_mutex);
+			g_any_hidden_mesh = !g_hidden_mesh_ptrs.empty();
+		}
+		return matched;
+	}
+
+	// h2macos: GameAssetManager::GetTexture is inlined on Mac. Its lookup (ModelAnimation::PrepDraw, 0x1000810b0) reads
+	// the eastl::hash_map<HashGuid, TextureHandle> at sgg::AssetManager::INSTANCE + 0x280: buckets at +0x288, bucket
+	// count at +0x290, nodes {u32 key, u32 handle, node* next}, the same hash mix as mModelData. On a miss the game
+	// falls back to MISSING_TEXTURE_GUID and queues the texture; this only reports the miss.
+	static bool lookup_texture_handle(uint32_t texture_hash, uint32_t* out_handle)
+	{
+		static auto instance_addr = big::hades2_symbol_to_address["sgg::AssetManager::INSTANCE"];
+		if (!instance_addr) return false;
+		uint8_t* manager = nullptr;
+		if (!safe_read_ptr(instance_addr.as<void*>(), (void**)&manager) || !manager) return false;
+
+		uint8_t** buckets = nullptr;
+		uint64_t bucket_count = 0;
+		if (!safe_read_ptr(manager + 0x288, (void**)&buckets)) return false;
+		if (!safe_read_u64(manager + 0x290, &bucket_count)) return false;
+		if (!buckets || !bucket_count || bucket_count > kMaxBucketCount) return false;
+
+		uint32_t h = texture_hash;
+		h = ((h >> 16) ^ h) * kEastlHashMix1;
+		h = ((h >> 15) ^ h) * kEastlHashMix2;
+		h = (h >> 16) ^ h;
+
+		uint8_t* node = nullptr;
+		if (!safe_read_ptr(&buckets[h % bucket_count], (void**)&node)) return false;
+		for (int guard = 0; node && guard < kBucketWalkGuard; ++guard)
+		{
+			uint32_t key = 0;
+			if (!safe_read_u32(node, &key)) return false;
+			if (key == texture_hash)
+			{
+				return safe_read_u32(node + 4, out_handle);
+			}
+			if (!safe_read_ptr(node + 8, (void**)&node)) return false;
+		}
+		return false;
+	}
+
 	// ─── Registration ─────────────────────────────────────────────────
 
 	void bind(sol::state_view& state, sol::table& lua_ext)
 	{
 		auto ns = lua_ext["data"].get_or_create<sol::table>();
+
+		// Lua API: Function
+		// Table: data
+		// Name: draw_set_visible
+		// Param: entry_name: string: Model entry name (e.g. "HecateBattle_Mesh").
+		// Param: visible: boolean: true to show, false to hide.
+		// Toggles visibility of a model entry.  Takes effect immediately.
+		//
+		// h2macos: hides every mesh of the entry (and its shadow) through the mesh_type toggle; upstream skips the
+		// entry's DoDraw3D / DoDrawShadow3D / DoDraw3DThumbnail calls, which are inlined on Mac.
+		ns.set_function("draw_set_visible", [](const std::string& entry_name, bool visible) {
+			sgg::HashGuid guid = lookup_hash_guid(entry_name);
+			if (guid.mId == 0)
+			{
+				LOG(WARNING) << "draw_set_visible: '" << entry_name
+				             << "': no HashGuid found (engine hash table not yet "
+				                "populated, or entry name isn't registered); skipping";
+				return;
+			}
+			const int matched = set_entry_meshes_visible(guid.mId, 0, visible);
+			if (matched < 0)
+			{
+				LOG(WARNING) << "draw_set_visible: entry '" << entry_name << "' not in mModelData";
+				return;
+			}
+			LOG(INFO) << "draw: " << entry_name << (visible ? " SHOW" : " HIDE") << " (hash=" << guid.mId << ", "
+			          << matched << " meshes)";
+		});
+
+		// Lua API: Function
+		// Table: data
+		// Name: draw_dump_pool_stats
+		// Returns: number: number of per-shader vertex buffers dumped.
+		// Logs vertex-pool and index-pool capacity and cursor usage.
+		// Diagnostic only: useful when tuning the pool size config
+		// against a mod load-out.
+		//
+		// h2macos: every field is read with safe_read (the 72-byte ForgeGeometryBuffers stride is checked in
+		// addStaticVertexBuffers, 0x1000cfb70; the Forge Buffer size word, see kForgeBufferSizeOffset).
+		ns.set_function("draw_dump_pool_stats", []() -> int {
+			constexpr size_t kCharacterVertexStride = 40;
+			constexpr size_t kIndexByteStride       = 2;
+			constexpr size_t kMaxGeoBuffersLogged   = 128;
+			constexpr double kBytesPerMiB           = 1024.0 * 1024.0;
+
+			auto draw_buf_vec = big::hades2_symbol_to_address["sgg::gStaticDrawBuffers"];
+			auto idx_buf_ptr  = big::hades2_symbol_to_address["sgg::gStaticIndexBuffers"];
+			auto idx_off_ptr  = big::hades2_symbol_to_address["sgg::gStaticIndexBufferOffset"];
+			if (!draw_buf_vec || !idx_buf_ptr || !idx_off_ptr)
+			{
+				LOG(ERROR) << "draw_dump_pool_stats: symbols missing";
+				return 0;
+			}
+
+			uint8_t* begin = nullptr;
+			uint8_t* end   = nullptr;
+			if (!safe_read_ptr(draw_buf_vec.as<uint8_t*>(), (void**)&begin) || !safe_read_ptr(draw_buf_vec.as<uint8_t*>() + 8, (void**)&end)
+			    || !begin || end < begin)
+			{
+				LOG(ERROR) << "draw_dump_pool_stats: gStaticDrawBuffers unreadable";
+				return 0;
+			}
+			constexpr size_t kGeoStride = 72; // sizeof(ForgeGeometryBuffers)
+			// h2macos: the Forge Buffer's {mSize:32, mDescriptors:20, mMemoryUsage:3, mNodeIndex:4} word is at +0x30 in
+			// the Metal build (addBuffer, 0x1002fb3cc-0x1002fb3fc); upstream (Windows) reads +0x38.
+			constexpr size_t kForgeBufferSizeOffset = 0x30;
+			const size_t count = (size_t)(end - begin) / kGeoStride;
+			LOG(INFO) << "=== Static vertex pool stats (" << count << " geo buffers) ===";
+
+			int logged = 0;
+			for (size_t i = 0; i < count && i < kMaxGeoBuffersLogged; ++i)
+			{
+				uint8_t* geo     = begin + i * kGeoStride;
+				uint8_t* buffer  = nullptr;
+				uint32_t cursor  = 0;
+				uint64_t size    = 0;
+				if (!safe_read_ptr(geo + 0x20, (void**)&buffer) || !buffer) continue;
+				if (!safe_read_u32(geo + 0x40, &cursor) || !safe_read_u64(buffer + kForgeBufferSizeOffset, &size)) continue;
+				const uint32_t msize = (uint32_t)size; // low dword = bytes
+				LOG(INFO) << "  geo[" << i << "]: capacity=" << msize / kBytesPerMiB << " MB  cursor=" << cursor << " verts (~"
+				          << (uint64_t)cursor * kCharacterVertexStride / kBytesPerMiB << " MB @ " << kCharacterVertexStride << "B/vert)";
+				logged++;
+			}
+
+			uint8_t* ibuf = nullptr;
+			uint32_t ioff = 0;
+			uint64_t isize = 0;
+			if (safe_read_ptr(idx_buf_ptr.as<void*>(), (void**)&ibuf) && ibuf && safe_read_u32(idx_off_ptr.as<void*>(), &ioff)
+			    && safe_read_u64(ibuf + kForgeBufferSizeOffset, &isize))
+			{
+				const uint32_t imsize = (uint32_t)isize;
+				const uint64_t iused  = (uint64_t)ioff * kIndexByteStride;
+				const double ipct     = imsize ? (100.0 * iused / imsize) : 0.0;
+				LOG(INFO) << "  index buf: " << (iused / kBytesPerMiB) << " MB / " << (imsize / kBytesPerMiB) << " MB (" << ipct << "%)";
+			}
+			return logged;
+		});
+
+		// Lua API: Function
+		// Table: data
+		// Name: draw_populate_entry_textures
+		// Param: entry_name: string
+		// Returns: integer: number of textures populated.
+		// Resolves the entry's mesh textures up-front.  Useful for
+		// entries that aren't in the active scene (loaded-but-not-drawn
+		// variants) so their first drawn frame doesn't render white.
+		//
+		// h2macos: through lookup_texture_handle (GetTexture is inlined); textures that aren't loaded yet are skipped and
+		// logged instead of being queued.
+		ns.set_function("draw_populate_entry_textures", [](const std::string& entry) -> int {
+			sgg::HashGuid guid = lookup_hash_guid(entry);
+			if (!guid.mId)
+			{
+				LOG(WARNING) << "draw_populate_entry_textures: hash=0 for '" << entry << "'";
+				return 0;
+			}
+
+			ModelDataNode* node = find_model_data_node(guid.mId);
+			if (!node)
+			{
+				LOG(WARNING) << "draw_populate_entry_textures: entry '" << entry << "' not found";
+				return 0;
+			}
+
+			GrannyMeshData* meshes = nullptr;
+			size_t mesh_count = 0;
+			if (!get_entry_meshes(node, &meshes, &mesh_count)) return 0;
+
+			int populated = 0;
+			for (size_t i = 0; i < mesh_count; i++)
+			{
+				GrannyMeshData& gmd = meshes[i];
+
+				// PrepDraw only fills the texture handle for main meshes;
+				// outlines and shadows resolve through other paths.
+				if (gmd.mesh_type != 0) continue;
+				if (gmd.texture_name_hash == 0) continue;
+
+				uint32_t old_handle = gmd.texture_handle;
+				uint32_t new_handle = 0;
+				if (!lookup_texture_handle(gmd.texture_name_hash, &new_handle))
+				{
+					LOG(INFO) << "draw_populate_entry_textures: '" << entry << "' mesh[" << i << "] texture "
+					          << gmd.texture_name_hash << " isn't loaded yet; skipped";
+					continue;
+				}
+				gmd.texture_handle = new_handle;
+
+				LOG(INFO) << "draw_populate_entry_textures: '" << entry << "' mesh[" << i << "]"
+				          << " name_hash=" << gmd.texture_name_hash
+				          << " handle 0x" << std::hex << old_handle
+				          << " -> 0x" << new_handle << std::dec;
+				populated++;
+			}
+			LOG(INFO) << "draw_populate_entry_textures: '" << entry
+			          << "' populated " << populated << " handle(s)";
+			return populated;
+		});
 
 		// Lua API: Function
 		// Table: data
@@ -314,20 +593,12 @@ namespace lua::hades::draw
 		ns.set_function("draw_set_mesh_visible", [](const std::string& entry,
 		                                             const std::string& mesh_name,
 		                                             bool visible) -> bool {
-			// Saved original mesh_type, keyed by (entry_hash, mesh_hash,
-			// idx).  The tuple key survives GMD vector reallocations:
-			// unlikely in Hades II's static-load model, but free to guard.
-			using SavedKey = std::tuple<uint32_t, uint32_t, size_t>;
-			static std::map<SavedKey, uint8_t> g_saved_mesh_type;
-			static std::mutex g_saved_mutex;
-
 			// h2macos: Lookup through lookup_hash_guid (arm64 return convention).
 			if (!big::hades2_symbol_to_address["sgg::HashGuid::Lookup"])
 			{
 				LOG(ERROR) << "draw_set_mesh_visible: Lookup missing";
 				return false;
 			}
-
 			sgg::HashGuid entry_guid = lookup_hash_guid(entry);
 			if (!entry_guid.mId)
 			{
@@ -341,67 +612,11 @@ namespace lua::hades::draw
 				return false;
 			}
 
-			ModelDataNode* node = find_model_data_node(entry_guid.mId);
-			if (!node)
+			const int matched = set_entry_meshes_visible(entry_guid.mId, mesh_guid.mId, visible);
+			if (matched < 0)
 			{
 				LOG(WARNING) << "draw_set_mesh_visible: entry '" << entry << "' not in mModelData";
 				return false;
-			}
-
-			GrannyMeshData* meshes = nullptr;
-			size_t mesh_count = 0;
-			if (!get_entry_meshes(node, &meshes, &mesh_count)) return false;
-
-			int matched = 0;
-			std::lock_guard lk(g_saved_mutex);
-			{
-				std::unique_lock l(g_mutex);
-				if (visible)
-					g_hidden_meshes.erase({entry_guid.mId, mesh_guid.mId});
-				else
-					g_hidden_meshes.insert({entry_guid.mId, mesh_guid.mId});
-			}
-			for (size_t i = 0; i < mesh_count; i++)
-			{
-				GrannyMeshData& gmd = meshes[i];
-				uint32_t gmd_mesh_hash = 0;
-				if (!safe_read_u32(&gmd.mesh_name_hash, &gmd_mesh_hash)) continue;
-				if (gmd_mesh_hash != mesh_guid.mId) continue;
-
-				uint8_t current_type = gmd.mesh_type;
-				SavedKey key{entry_guid.mId, mesh_guid.mId, i};
-
-				if (visible)
-				{
-					auto it = g_saved_mesh_type.find(key);
-					if (it != g_saved_mesh_type.end())
-					{
-						gmd.mesh_type = it->second;
-						g_saved_mesh_type.erase(it);
-						// h2macos: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
-						std::unique_lock l(g_mutex);
-						g_hidden_mesh_ptrs.erase((uintptr_t)&gmd);
-					}
-					// else: already visible: no-op
-				}
-				else
-				{
-					if (current_type != kMeshTypeHidden && !g_saved_mesh_type.count(key))
-					{
-						g_saved_mesh_type[key] = current_type;
-						gmd.mesh_type = kMeshTypeHidden;
-						// h2macos: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
-						std::unique_lock l(g_mutex);
-						g_hidden_mesh_ptrs.insert((uintptr_t)&gmd);
-					}
-				}
-				matched++;
-				// Don't break: toggle main+outline+shadow variants sharing
-				// the same mesh-name hash together.
-			}
-			{
-				std::shared_lock l(g_mutex);
-				g_any_hidden_mesh = !g_hidden_mesh_ptrs.empty();
 			}
 			if (matched == 0)
 			{
@@ -409,6 +624,7 @@ namespace lua::hades::draw
 				             << "' not in entry '" << entry << "'";
 				return false;
 			}
+
 			LOG(INFO) << "draw_set_mesh_visible: " << entry << "/" << mesh_name
 			          << " -> " << (visible ? "show" : "hide")
 			          << " (" << matched << " mesh" << (matched > 1 ? "es" : "") << ")";
@@ -419,5 +635,4 @@ namespace lua::hades::draw
 		// DoDrawShadowCast3D code cave.
 		install_shadow_mesh_probe();
 	}
-
 } // namespace lua::hades::draw

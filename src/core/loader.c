@@ -158,15 +158,22 @@ static void on_app_update_enter(GumInvocationContext *ic, gpointer user_data) {
 static void **g_lua_interface; // &sgg::ScriptManager::LuaInterface
 static volatile long g_world_updates;
 
-static void on_world_update_enter(GumInvocationContext *ic, gpointer user_data) {
-	(void)user_data;
-	const uint8_t *world = gum_invocation_context_get_nth_argument(ic, 0);
-	if (!world || !(world[0] & 1)) return;
-	if (g_lua_interface && !*g_lua_interface) return;
-	long n = __atomic_add_fetch(&g_world_updates, 1, __ATOMIC_RELAXED);
-	if (n == 1) logf_("hook: first script-running sgg::World::Update (thread %p, lua_State %p)", (void *)pthread_self(),
-		g_lua_interface ? *g_lua_interface : NULL);
-	h2_overlay_build_frame();
+// A replacement, not a call listener: frida guards a thread while it runs listener callbacks, and calls made there to
+// any function h2macos replaces go to the game's original instead. Mods' ImGui callbacks run in this frame, so as a
+// listener they'd miss every h2macos hook (rom.data.get_hash_guid_from_string answered from the game's small string
+// table, #30).
+typedef void (*World_Update_fn)(void *world, float elapsed);
+static World_Update_fn orig_World_Update;
+
+static void hook_World_Update(void *world_ptr, float elapsed) {
+	const uint8_t *world = world_ptr;
+	if (world && (world[0] & 1) && !(g_lua_interface && !*g_lua_interface)) {
+		long n = __atomic_add_fetch(&g_world_updates, 1, __ATOMIC_RELAXED);
+		if (n == 1) logf_("hook: first script-running sgg::World::Update (thread %p, lua_State %p)", (void *)pthread_self(),
+			g_lua_interface ? *g_lua_interface : NULL);
+		h2_overlay_build_frame();
+	}
+	orig_World_Update(world_ptr, elapsed);
 }
 
 // The borrowed C++ layer has global objects with dynamic initialisers, which dyld runs after this file's
@@ -245,9 +252,8 @@ static void install_hooks(void) {
 		logf_("attach main: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
 	}
 	if (world_update) {
-		GumInvocationListener *l = gum_make_call_listener(on_world_update_enter, NULL, NULL, NULL);
-		GumAttachReturn ar = gum_interceptor_attach(g_interceptor, GSIZE_TO_POINTER(world_update), l, NULL);
-		logf_("attach sgg::World::Update: %s", ar == GUM_ATTACH_OK ? "OK" : "FAILED");
+		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(world_update), hook_World_Update, (gpointer *)&orig_World_Update, NULL);
+		logf_("replace sgg::World::Update: %s", rr == GUM_REPLACE_OK ? "OK" : "FAILED");
 	}
 	if (poll) {
 		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(poll), hook_SDL_PollEvent, (gpointer *)&orig_SDL_PollEvent, NULL);

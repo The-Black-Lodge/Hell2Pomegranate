@@ -167,6 +167,20 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 
 	big::g_hooking->get_original<hook_fsAppendPathComponent>()(basePath, pathComponent, output);
 
+	// h2macos: an absolute path into the mod root is used as is (#33). The game keeps a path this redirect handed it
+	// (ReadAllGrannyFilePaths stores AspectYoungMel's .../plugins_data/.../Axe.gpk) and later joins it to a base
+	// folder again; The Forge on Mac appends it ("GR2/_Optimized//Users/..."), so the open fails with "Could not open
+	// Granny Packfile". Package and bank loads by absolute path hit the same join.
+	{
+		static const std::string mod_root = (char *)g_file_manager.get_project_folder("plugins_data").get_path().u8string().c_str();
+		if (pathComponent && pathComponent[0] == '/' && !mod_root.empty() && strncmp(pathComponent, mod_root.c_str(), mod_root.size()) == 0
+		    && strlen(pathComponent) < 512)
+		{
+			strcpy(output, pathComponent);
+			return;
+		}
+	}
+
 	if (strlen(pathComponent) > 0)
 	{
 		{

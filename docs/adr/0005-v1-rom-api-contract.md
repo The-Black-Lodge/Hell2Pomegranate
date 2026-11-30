@@ -22,7 +22,8 @@ Status: accepted (2026-11-29). Resolves issue #13. Terms are defined in [CONTEXT
     - `dynamic_hook_mid` works only with a hand-written Mac equivalent;
     - `pointer` reads and writes work;
     - the rest raises.
-- **Present but raising "not yet supported on macOS"** (Unsupported APIs, each a v1.x ticket): `rom.extent` (#31), `rom.gpk` (#32), and the rest of `rom.data` (#30).
+- **Present but raising "not yet supported on macOS"**: `rom.data.reload_game_data`, `draw_swap_to_variant` and `draw_restore_stock` (#30). On Mac the game functions upstream hooks for them are inlined; no sampled mod uses them.
+- **Amended 2026-11-29 (#30-#32):** `rom.gpk`, `rom.extent` (the game's own extents; upstream's extra outlines, AI vectors and blast circles need functions the Mac build doesn't expose) and the rest of `rom.data` (`add_package_file`, `draw_set_visible`, `draw_dump_pool_stats`, `draw_populate_entry_textures`) are supported.
 - **Amended 2026-11-29 (#25-#27):** `rom.socket` (LuaSocket), `rom.tolk` and `rom.discord` are now guaranteed. `rom.tolk` speaks through VoiceOver when it's running, and through `AVSpeechSynthesizer` otherwise, in place of Tolk's screen-reader drivers and SAPI fallback. `rom.discord` uses Discord's Unix socket in place of the Windows named pipe.
 - **Amended 2026-11-29 (Zagreus Journey, #15):** `rom.audio` (#28) and `rom.tethers` (#29) are now guaranteed. They came in with what Zagreus Journey needs, along with mod map, voice and movie files, the larger game tables Hell2Modding provides, and Hades 1 detection through a Known mod patch (ADR 0006).
 - **Undefined names are `nil`.** A name Hell2Modding doesn't define stays `nil`, as on Windows, and doesn't raise. zerp-WeaponFusion passes the misspelt `rom.paths.Context` to `rom.path.combine`, which skips the `nil`, and the mod works on Windows only because of that.

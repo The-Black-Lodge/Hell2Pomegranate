@@ -9,6 +9,8 @@
 #include "bindings/hades/draw.hpp"
 #include "bindings/hades/tethers.hpp"
 #include "bindings/hades/audio.hpp"
+#include "bindings/hades/extent.hpp"
+#include "bindings/hades/gpk.hpp"
 #include "bindings/hades/inputs.hpp"
 #include "bindings/lpeg.hpp"
 #include "bindings/discord.hpp"
@@ -18,8 +20,7 @@
 #include "lua_module_ext.hpp"
 #include <hooks/hooking.hpp>
 #include <hades2/pdb_symbol_map.hpp>
-// h2macos: bindings not ported yet raise "not yet supported on macOS" errors instead (h2_bind_not_yet_supported;
-// draw_* live in rom.data).
+// h2macos: the rom.data functions not ported raise "not yet supported on macOS" (bindings/hades/data.cpp).
 
 namespace big::lua_manager_extension
 {
@@ -310,29 +311,6 @@ namespace big::lua_manager_extension
 		wrap_mod_path_function(L, nullptr, "dofile", 1);
 	}
 
-	// h2macos: tables for Hell2Modding bindings not ported yet. Each function raises an error naming itself, so a
-	// mod that calls one fails clearly instead of indexing nil. Names are upstream's.
-	static void h2_bind_not_yet_supported(sol::table& lua_ext)
-	{
-		static const std::vector<std::pair<const char*, std::vector<const char*>>> tables = {
-		    {"extent", {"toggle", "are_drawn"}},
-		    {"gpk", {"decompress_folder", "decompress_file"}},
-		};
-		for (const auto& [table, functions] : tables)
-		{
-			auto ns = lua_ext[table].get_or_create<sol::table>();
-			for (const char* fn : functions)
-			{
-				const std::string full = std::format("rom.{}.{}", table, fn);
-				ns.set_function(fn,
-				                [full](sol::this_state L, sol::variadic_args) -> int
-				                {
-					                return luaL_error(L, "%s is not yet supported on macOS", full.c_str());
-				                });
-			}
-		}
-	}
-
 	void init_lua_api(sol::state_view& state, sol::table& lua_ext)
 	{
 		auto on_import_table = lua_ext.create_named("on_import");
@@ -369,13 +347,13 @@ namespace big::lua_manager_extension
 		                             });
 
 		// Let's keep that list sorted the same as the solution file explorer
-		// h2macos: only the first slice's bindings; the rest raise "not yet supported on macOS" (ADR 0003 pattern).
-		h2_bind_not_yet_supported(lua_ext);
 		lua::hades::audio::bind(lua_ext);
 		lua::discord::bind(lua_ext);
 		lua::hades::data::bind(state, lua_ext);
 		lua::hades::draw::bind(state, lua_ext);
+		lua::hades::extent::bind(state, lua_ext);
 		lua::hades::inputs::bind(state, lua_ext);
+		lua::hades::gpk::bind(lua_ext);
 		lua::hades::tethers::bind(state, lua_ext);
 		lua::luasocket::bind(lua_ext);
 		lua::tolk::bind(lua_ext);
