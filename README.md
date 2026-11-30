@@ -104,6 +104,10 @@ To remove it, run `scripts/uninstall.sh` or use Steam's *Verify integrity of gam
 - [frida-gum](https://github.com/frida/frida-gum) (wxWindows Library Licence), [lovely-lib](https://github.com/xiaoxiao921/lovely-lib) (MIT), [Dear ImGui](https://github.com/ocornut/imgui) (MIT), [SDL](https://github.com/libsdl-org/SDL) headers (zlib).
 - Hades II is © Supergiant Games. This project is not affiliated with or endorsed by Supergiant Games.
 
+## Security
+
+For a security problem, read the [security instructions](SECURITY.md). Do not make the details public. The private report page will be available after the repository becomes public.
+
 ## License
 
 Not yet chosen.
