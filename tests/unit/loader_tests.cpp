@@ -135,7 +135,86 @@ TEST("only exact known patterns match")
 	CHECK(patterns::find(changed) == 0);
 }
 
-TEST("a patch isn't used on game code that doesn't match")
+static int g_patches         = 0;
+static bool g_game_code_ok   = true;
+static const char* k_game_error = "The game code is different.";
+
+static lua::memory::known_patterns::mid_hook_result test_patch(uintptr_t)
+{
+	if (!g_game_code_ok)
+	{
+		return {false, k_game_error};
+	}
+	g_patches++;
+	return {true, ""};
+}
+
+TEST("a mid-function patch needs the exact tested callback")
+{
+	namespace patterns = lua::memory::known_patterns;
+	// SHA-256 of "tested callback\n".
+	const char* sha256 = "8813027a582e2108565d1f318417bcec774f0ae4f2480773edce5469a1d5a544";
+	const patterns::known_mid_hook hooks[] = {{"test::Function", 0x82, "Author-Mod", "1.0.0", "patches.lua", sha256, 13, 18, test_patch}};
+	uintptr_t function = 0x10000;
+
+	for (const auto& name : special_names())
+	{
+		// A new address each time, because a patch is only made once for each address.
+		function += 0x1000;
+		big::hades2_symbol_to_address.m_map["test::Function"] = function;
+		const auto target = function + 0x82;
+		const auto root   = new_folder(name);
+		const auto file   = root / "plugins" / "Author-Mod" / "patches.lua";
+		write(file, "tested callback\n");
+		const patterns::mid_hook_caller right{file.string(), 13, 18};
+		const auto error = [&](const patterns::mid_hook_caller& caller, uintptr_t where)
+		{
+			const auto result = patterns::apply_mid_hook(hooks, "test", where, caller);
+			CHECK_FOR(result.applied == result.error.empty(), name);
+			return result.error;
+		};
+		g_patches = 0;
+
+		// Game code that doesn't match gives its own reason, and can be tried again.
+		g_game_code_ok = false;
+		CHECK_FOR(error(right, target) == k_game_error, name);
+		g_game_code_ok = true;
+		CHECK_FOR(g_patches == 0, name);
+
+		// The same address, but not the tested callback.
+		const auto other = root / "plugins" / "Other-Mod" / "patches.lua";
+		write(other, "tested callback\n");
+		const auto check_wrong = [&]
+		{
+			CHECK_FOR(error({other.string(), 13, 18}, target).find("different mod or file") != std::string::npos, name);
+			CHECK_FOR(error({(file.parent_path() / "x" / "patches.lua").string(), 13, 18}, target).find("different mod or file") != std::string::npos, name);
+			CHECK_FOR(error({"", 13, 18}, target).find("different mod or file") != std::string::npos, name);
+			CHECK_FOR(error({"plugins/Author-Mod/patches.lua", 13, 18}, target).find("different mod or file") != std::string::npos, name);
+			CHECK_FOR(error({file.string(), 12, 18}, target).find("different from the tested callback") != std::string::npos, name);
+			CHECK_FOR(error({file.string(), 13, 19}, target).find("different from the tested callback") != std::string::npos, name);
+			write(file, "changed callback\n");
+			CHECK_FOR(error(right, target).find("different from the tested file") != std::string::npos, name);
+			std::filesystem::remove(file);
+			CHECK_FOR(error(right, target).find("cannot read") != std::string::npos, name);
+			std::filesystem::create_directories(file);
+			CHECK_FOR(error(right, target).find("cannot read") != std::string::npos, name);
+			std::filesystem::remove(file);
+			write(file, "tested callback\n");
+			CHECK_FOR(error(right, target + 1).find("no Mac equivalent") != std::string::npos, name); // a different offset
+			CHECK_FOR(error(right, 0).find("no Mac equivalent") != std::string::npos, name);
+		};
+		check_wrong();
+		CHECK_FOR(g_patches == 0, name);
+
+		CHECK_FOR(error(right, target).empty(), name);
+		CHECK_FOR(error(right, target).empty(), name);
+		CHECK_FOR(g_patches == 1, name); // only once
+		check_wrong();                   // a changed callback is still refused after that
+		CHECK_FOR(g_patches == 1, name);
+	}
+}
+
+TEST("the real table refuses other mods and never changes their game code")
 {
 	namespace patterns = lua::memory::known_patterns;
 	std::array<uint32_t, 128> code{};
@@ -143,9 +222,11 @@ TEST("a patch isn't used on game code that doesn't match")
 	const auto function = (uintptr_t)code.data();
 	big::hades2_symbol_to_address.m_map["sgg::Projectile::CheckProjectileImpact"] = function;
 
-	CHECK(!patterns::apply_mid_hook("test", function + 0x82));
-	CHECK(!patterns::apply_mid_hook("test", function + 0x83)); // a different offset
-	CHECK(!patterns::apply_mid_hook("test", 0));
+	const auto file = new_folder("real") / "plugins" / "zerp-WeaponFusion" / "memory_patches.lua";
+	write(file, "-- a different version");
+	const auto result = patterns::apply_mid_hook("test", function + 0x82, {file.string(), 13, 18});
+	CHECK(!result.applied && result.error.find("different from the tested file") != std::string::npos);
+	CHECK(!patterns::apply_mid_hook("test", function + 0x83, {file.string(), 13, 18}).applied);
 	CHECK(code == before);
 }
 

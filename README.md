@@ -35,7 +35,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - the standard Lua libraries and `lpeg`.
 - **Partly:**
   - `rom.data` has everything but `reload_game_data`, `draw_swap_to_variant` and `draw_restore_stock`, which need game functions the Mac build has inlined. `draw_set_visible` and `draw_set_mesh_visible` leave cast shadows, as `draw_set_mesh_visible` does on Windows.
-  - `rom.memory` recognises a table of known Windows byte patterns, currently zerp-WeaponFusion's, and finds nothing for the rest. `dynamic_hook` works for integer and pointer signatures, `dynamic_hook_mid` only where the table has a Mac equivalent, and `pointer` reads and writes work.
+  - `rom.memory` recognises a table of known Windows byte patterns, currently zerp-WeaponFusion's, and finds nothing for the rest. `dynamic_hook` works for integer and pointer signatures, `dynamic_hook_mid` only where the table has a Mac equivalent for the exact mod file and callback, and `pointer` reads and writes work.
 - **Not yet** (these raise "not yet supported on macOS"): the three `rom.data` functions above. `rom.mod_settings` isn't in Hell2Modding's releases yet, so it isn't here either.
 
 ### Mod-specific patches

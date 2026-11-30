@@ -4,8 +4,12 @@
 
 #include "logger/logger.hpp"
 
+#include <CommonCrypto/CommonDigest.h>
 #include <cctype>
 #include <cstring>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <hades2/pdb_symbol_map.hpp>
 #include <mutex>
 #include <set>
@@ -40,7 +44,7 @@ namespace lua::memory::known_patterns
 		// not returning. On Mac, IsReturningToOwner(other) is inlined into the loop over other projectiles
 		// (+0x9c..+0x13c and +0x22c..+0x2dc); its "returning" exits branch to +0x7c (next projectile) and its
 		// "not returning" exit is +0x140. The equivalent is one branch at +0x9c straight to +0x140.
-		bool apply_skip_returning_to_owner(uintptr_t function)
+		mid_hook_result apply_skip_returning_to_owner(uintptr_t function)
 		{
 			constexpr uint32_t kLdrbReturningFlag = 0x39593a88; // +0x9c  ldrb w8, [x20, #0x64e]
 			constexpr uint32_t kTbnzReturning     = 0x3707fee8; // +0xa0  tbnz w8, #0, +0x7c
@@ -49,8 +53,7 @@ namespace lua::memory::known_patterns
 			const auto* code = (const uint32_t*)function;
 			if (code[0x9c / 4] != kLdrbReturningFlag || code[0xa0 / 4] != kTbnzReturning || code[0x140 / 4] != kLdrAfterCheck)
 			{
-				LOG(ERROR) << "rom.memory: sgg::Projectile::CheckProjectileImpact doesn't match the code this patch was written for; not patched";
-				return false;
+				return {false, "The game code at sgg::Projectile::CheckProjectileImpact is different from the code that this patch was tested with."};
 			}
 			gum_init_embedded();
 			const bool ok = gum_memory_patch_code((gpointer)(function + 0x9c),
@@ -62,22 +65,86 @@ namespace lua::memory::known_patterns
 			                                      nullptr);
 			if (!ok)
 			{
-				LOG(ERROR) << "rom.memory: could not write the CheckProjectileImpact patch";
+				return {false, "h2macos cannot change the game code at sgg::Projectile::CheckProjectileImpact."};
 			}
-			return ok;
+			return {true, ""};
 		}
 
-		struct known_mid_hook
-		{
-			const char* mac_symbol;
-			uintptr_t windows_offset; // what the mod adds to the pattern's address
-			bool (*apply)(uintptr_t mac_function);
-			const char* source;
+		const known_mid_hook g_mid_hooks[] = {
+		    {"sgg::Projectile::CheckProjectileImpact",
+		     0x82,
+		     "zerp-WeaponFusion",
+		     "1.8.1",
+		     "memory_patches.lua",
+		     "ebffce4a98c26ee034d33538391ec7eb4855cca41d6275d728513594e44fefb1",
+		     13,
+		     18,
+		     apply_skip_returning_to_owner},
 		};
 
-		const known_mid_hook g_mid_hooks[] = {
-		    {"sgg::Projectile::CheckProjectileImpact", 0x82, apply_skip_returning_to_owner, "zerp-WeaponFusion 1.8.1 memory_patches.lua:12"},
-		};
+		// The file's SHA-256 in lower case, or an empty string if it can't be read.
+		std::string file_sha256(const std::string& path)
+		{
+			std::error_code ec;
+			// Lua files are small. This stops early if the path is something else.
+			if (!std::filesystem::is_regular_file(path, ec) || std::filesystem::file_size(path, ec) > 16 * 1024 * 1024 || ec)
+			{
+				return {};
+			}
+			std::ifstream file(path, std::ios::binary);
+			CC_SHA256_CTX context;
+			CC_SHA256_Init(&context);
+			char buffer[4096];
+			while (file.read(buffer, sizeof(buffer)) || file.gcount() > 0)
+			{
+				CC_SHA256_Update(&context, buffer, (CC_LONG)file.gcount());
+			}
+			if (!file.eof())
+			{
+				return {};
+			}
+			unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+			CC_SHA256_Final(digest, &context);
+			std::string out;
+			for (const auto byte : digest)
+			{
+				out += std::format("{:02x}", byte);
+			}
+			return out;
+		}
+
+		// The name of the mod that a file belongs to, for messages.
+		std::string mod_of(const std::string& path)
+		{
+			const std::string plugins = "/plugins/";
+			const auto start          = path.rfind(plugins);
+			const auto end            = start == std::string::npos ? start : path.find('/', start + plugins.size());
+			return end == std::string::npos ? "an unknown mod" : path.substr(start + plugins.size(), end - start - plugins.size());
+		}
+
+		// Why this callback isn't the one that the equivalent was tested with, or an empty string if it is.
+		std::string caller_problem(const known_mid_hook& hook, const mid_hook_caller& caller)
+		{
+			const auto expected = std::format("/plugins/{}/{}", hook.mod, hook.file);
+			if (!caller.file.starts_with('/') || !std::filesystem::path(caller.file).lexically_normal().string().ends_with(expected))
+			{
+				return "The callback is from a different mod or file.";
+			}
+			const auto sha256 = file_sha256(caller.file);
+			if (sha256.empty())
+			{
+				return "h2macos cannot read the mod file.";
+			}
+			if (sha256 != hook.sha256)
+			{
+				return "The mod file is different from the tested file.";
+			}
+			if (caller.first_line != hook.first_line || caller.last_line != hook.last_line)
+			{
+				return "The callback is different from the tested callback.";
+			}
+			return {};
+		}
 
 		// "48 8b c4  ?" -> "48 8B C4 ??": one space between bytes, upper case, "?" widened to "??".
 		std::string normalise(const std::string& pattern)
@@ -133,30 +200,45 @@ namespace lua::memory::known_patterns
 		return 0;
 	}
 
-	bool apply_mid_hook(const std::string& hook_name, uintptr_t target)
+	mid_hook_result apply_mid_hook(const std::string& hook_name, uintptr_t target, const mid_hook_caller& caller)
+	{
+		return apply_mid_hook(g_mid_hooks, hook_name, target, caller);
+	}
+
+	mid_hook_result apply_mid_hook(std::span<const known_mid_hook> hooks, const std::string& hook_name, uintptr_t target, const mid_hook_caller& caller)
 	{
 		static std::mutex mutex;
 		static std::set<uintptr_t> applied;
 		std::scoped_lock lock(mutex);
-		for (const auto& h : g_mid_hooks)
+		for (const auto& h : hooks)
 		{
 			const auto function = big::hades2_symbol_to_address[h.mac_symbol].as<uintptr_t>();
 			if (!function || function + h.windows_offset != target)
 			{
 				continue;
 			}
-			if (applied.contains(target))
+			// Check this every time. If the patch is already in use, a changed callback still isn't supported.
+			auto problem = caller_problem(h, caller);
+			if (problem.empty() && !applied.contains(target))
 			{
-				return true;
+				problem = h.apply(function).error;
 			}
-			if (!h.apply(function))
+			if (!problem.empty())
 			{
-				return false;
+				LOG(ERROR) << "rom.memory.dynamic_hook_mid '" << hook_name << "': not applied for " << mod_of(caller.file) << ". "
+				           << problem << " Tested with: " << h.mod << " " << h.version << " " << h.file
+				           << ". Examine this mod again.";
+				return {false, problem};
 			}
-			applied.insert(target);
-			LOG(INFO) << "rom.memory.dynamic_hook_mid '" << hook_name << "': applied the Mac equivalent (" << h.source << ")";
-			return true;
+			if (applied.insert(target).second)
+			{
+				LOG(INFO) << "rom.memory.dynamic_hook_mid '" << hook_name << "': applied the Mac equivalent (" << h.mod << " "
+				          << h.version << " " << h.file << ":" << h.first_line << ")";
+			}
+			return {true, ""};
 		}
-		return false;
+		const std::string problem = "There is no Mac equivalent for this location.";
+		LOG(ERROR) << "rom.memory.dynamic_hook_mid '" << hook_name << "': not applied for " << mod_of(caller.file) << ". " << problem;
+		return {false, problem};
 	}
 } // namespace lua::memory::known_patterns

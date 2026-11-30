@@ -19,7 +19,7 @@ Status: accepted (2026-11-29). Resolves issue #13. Terms are defined in [CONTEXT
   - `rom.memory`, through the table of Known patterns (ADR 0003 as amended):
     - `scan_pattern` returns the Mac function for a known pattern, and null otherwise;
     - `dynamic_hook` works for integer and pointer signatures;
-    - `dynamic_hook_mid` works only with a hand-written Mac equivalent;
+    - `dynamic_hook_mid` works only with a hand-written Mac equivalent. *Amended 2026-11-30 (#36):* the mod file and callback must also be exactly the same as in the test;
     - `pointer` reads and writes work;
     - the rest raises.
 - **Present but raising "not yet supported on macOS"**: `rom.data.reload_game_data`, `draw_swap_to_variant` and `draw_restore_stock` (#30). On Mac the game functions upstream hooks for them are inlined; no sampled mod uses them.

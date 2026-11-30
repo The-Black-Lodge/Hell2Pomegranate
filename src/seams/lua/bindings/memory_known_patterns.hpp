@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 
 namespace lua::memory::known_patterns
@@ -13,7 +14,41 @@ namespace lua::memory::known_patterns
 	// The Mac address of the function a known Windows pattern points at, or 0.
 	uintptr_t find(const std::string& pattern);
 
-	// Applies the Mac equivalent of a mod's dynamic_hook_mid at `target`, if the table has one: target must be
-	// a function found through find() plus the Windows offset the mod adds. Returns false if there is none.
-	bool apply_mid_hook(const std::string& hook_name, uintptr_t target);
+	// Where the callback that a mod gives dynamic_hook_mid was defined.
+	struct mid_hook_caller
+	{
+		std::string file; // full path, or empty if it isn't from a file
+		int first_line = 0;
+		int last_line  = 0;
+	};
+
+	// What an attempt to use a Mac equivalent did. error is empty only if it's in use.
+	struct mid_hook_result
+	{
+		bool applied = false;
+		std::string error;
+	};
+
+	// A Mac equivalent doesn't run the mod's callback, so it's only right for the exact callback it was written for.
+	// That's checked with the whole file's SHA-256 and the lines the callback is on.
+	struct known_mid_hook
+	{
+		const char* mac_symbol;
+		uintptr_t windows_offset; // what the mod adds to the pattern's address
+		const char* mod;          // plugins/<mod>/<file>
+		const char* version;
+		const char* file;
+		const char* sha256;
+		int first_line;
+		int last_line;
+		mid_hook_result (*apply)(uintptr_t mac_function);
+	};
+
+	// Uses the Mac equivalent of a mod's dynamic_hook_mid at `target`, if the table has one for this exact callback.
+	// `target` must be a function found through find() plus the Windows offset the mod adds. If it can't be used,
+	// the error says why, and the game's code doesn't change.
+	mid_hook_result apply_mid_hook(const std::string& hook_name, uintptr_t target, const mid_hook_caller& caller);
+
+	// The same, with a different table (for tests).
+	mid_hook_result apply_mid_hook(std::span<const known_mid_hook> hooks, const std::string& hook_name, uintptr_t target, const mid_hook_caller& caller);
 } // namespace lua::memory::known_patterns

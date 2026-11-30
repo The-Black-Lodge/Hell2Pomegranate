@@ -12,7 +12,8 @@
 //   (upstream: an asmjit-generated detour). Pre/post callbacks and value_wrapper behave as upstream
 //   (memory.cpp:212-300). float/double signatures raise.
 // - dynamic_hook_mid works only where the known-pattern table holds a hand-written Mac equivalent for that exact
-//   site; the mod's callback is not called, the equivalent stands in for it. Other sites raise.
+//   site and that exact callback (mod file and lines); the callback is not called, the equivalent stands in for it.
+//   Anything else raises the reason.
 // - Everything else (patch, allocate, free, dynamic_call, get_module_base_address, ...) raises an error naming itself.
 // get_usertype_pointer and get_table_pointer only return an address, so they keep their upstream behaviour.
 #include "lua/bindings/memory.hpp"
@@ -474,14 +475,30 @@ namespace lua::memory
 
 	// Upstream signature (memory.cpp): (hook_name, param_captures_types, param_captures, stack_restore_offset,
 	// target_func_ptr, mid_callback).
-	static uintptr_t dynamic_hook_mid(const std::string& hook_name, sol::object, sol::object, sol::object, pointer& target_func_ptr_obj, sol::object, sol::this_state L)
+	static uintptr_t dynamic_hook_mid(const std::string& hook_name, sol::object, sol::object, sol::object, pointer& target_func_ptr_obj, sol::object callback, sol::this_state L)
 	{
 		const auto target = target_func_ptr_obj.get_address();
-		if (known_patterns::apply_mid_hook(hook_name, target))
 		{
-			return target;
+			known_patterns::mid_hook_caller caller;
+			if (callback.get_type() == sol::type::function)
+			{
+				lua_Debug info{};
+				callback.push(L);
+				// A function from a file has a source like "@/path/to/file.lua". This removes it from the stack.
+				if (lua_getinfo(L, ">S", &info) && info.source && info.source[0] == '@')
+				{
+					caller = {info.source + 1, info.linedefined, info.lastlinedefined};
+				}
+			}
+			const auto result = known_patterns::apply_mid_hook(hook_name, target, caller);
+			if (result.applied)
+			{
+				return target;
+			}
+			// Lua keeps its own copy, so these strings are freed before the error leaves this function.
+			lua_pushfstring(L, "rom.memory.dynamic_hook_mid '%s': %s", hook_name.c_str(), result.error.c_str());
 		}
-		luaL_error(L, "rom.memory.dynamic_hook_mid '%s': no macOS equivalent is known for this site", hook_name.c_str());
+		lua_error(L);
 		return 0;
 	}
 
