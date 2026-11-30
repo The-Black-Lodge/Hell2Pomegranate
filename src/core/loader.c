@@ -1,6 +1,7 @@
 // Overlay prototype (ticket 11): proxy loader + frida-gum hooks on game code and SDL.
 // Grew out of prototypes/09-injection/probe.c.
 #include "frida-gum.h"
+#include "console.h"
 // Logs to ~/Library/Logs/h2macos/probe.log
 #include <dispatch/dispatch.h>
 #include <errno.h>
@@ -57,11 +58,11 @@ static void redirect_std_streams(const char *log_path) {
 // missing file or key means the default, true.
 static int console_enabled(void) {
 	const char *home = getenv("HOME");
-	char cfg[1200];
-	snprintf(cfg, sizeof cfg, "%s/Library/Application Support/h2macos/config/h2macos-General.cfg", home ? home : "/tmp");
-	FILE *f = fopen(cfg, "r");
+	char *cfg = h2_format("%s/Library/Application Support/h2macos/config/h2macos-General.cfg", home ? home : "/tmp");
+	FILE *f = cfg ? fopen(cfg, "r") : NULL;
 	if (!f) {
-		logf_("config: %s not found, Console Enabled = true", cfg);
+		logf_("config: cannot open %s (%s), Console Enabled = true", cfg ? cfg : "the settings file", strerror(errno));
+		free(cfg);
 		return 1;
 	}
 	char line[512], section[128] = "";
@@ -76,64 +77,44 @@ static int console_enabled(void) {
 	}
 	fclose(f);
 	logf_("config: Console Enabled = %s (%s)", enabled ? "true" : "false", cfg);
+	free(cfg);
 	return enabled;
 }
 
-// Open a Terminal window that follows the log for as long as the game runs.
+// Saves a whole file, or logs why it can't.
+static int save_text(const char *path, const char *text) {
+	FILE *f = fopen(path, "w");
+	if (!f) { logf_("console: cannot write %s: %s", path, strerror(errno)); return 0; }
+	int ok = fputs(text, f) >= 0;
+	if (fclose(f) != 0) ok = 0;
+	if (!ok) logf_("console: cannot write %s: %s", path, strerror(errno));
+	return ok;
+}
+
+// Open a Terminal window that follows the log for as long as the game runs. If it can't, the game still starts.
 static void open_console(const char *dir, const char *log_path) {
 	if (!console_enabled()) return;
 
-	char script[1100];
-	snprintf(script, sizeof script, "%s/console.command", dir);
-	FILE *f = fopen(script, "w");
-	if (!f) { logf_("console: could not write %s", script); return; }
-	fprintf(f,
-		"#!/bin/bash\n"
-		"printf '\\033]0;h2macos console\\007'\n"
-		"GAME_PID=%d\n"
-		"tail -n +1 -F \"%s\" &\n"
-		"TAIL=$!\n"
-		"while kill -0 \"$GAME_PID\" 2>/dev/null; do sleep 1; done\n"
-		"sleep 1; kill \"$TAIL\" 2>/dev/null\n"
-		"exit 0\n", // a clean exit closes the window (see the settings file below)
-		getpid(), log_path);
-	fclose(f);
-	chmod(script, 0755);
-
-	// Open it through a Terminal settings file whose "when the shell exits" action is "close if the shell exited
-	// cleanly" (shellExitAction 1), so the window closes with the game (#18). Opening a .terminal file applies
-	// those settings to the new window only: no Terminal profile is added, and no Automation permission is needed.
-	char settings[1100];
-	snprintf(settings, sizeof settings, "%s/h2macos-console.terminal", dir);
-	f = fopen(settings, "w");
-	if (!f) { logf_("console: could not write %s", settings); return; }
-	fprintf(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-		"<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-		"<plist version=\"1.0\">\n<dict>\n"
-		"\t<key>name</key><string>h2macos console</string>\n"
-		"\t<key>type</key><string>Window Settings</string>\n"
-		"\t<key>ProfileCurrentVersion</key><real>2.07</real>\n"
-		"\t<key>CommandString</key><string>");
-	// Terminal types the command into an interactive shell, so "exec" replaces that shell with the script: when the
-	// script exits cleanly the shell has exited, which is what the shell-exit action closes the window on.
-	fputs("exec '", f);
-	for (const char *c = script; *c; c++) { // shell-quote (inside '...') and XML-escape the path
-		if (*c == '\'') fputs("'\\''", f);
-		else if (*c == '&') fputs("&amp;", f); else if (*c == '<') fputs("&lt;", f); else if (*c == '>') fputs("&gt;", f); else fputc(*c, f);
+	char *script = h2_format("%s/console.command", dir);
+	char *settings = h2_format("%s/h2macos-console.terminal", dir);
+	char *script_text = h2_console_script(log_path, getpid());
+	char *settings_text = script ? h2_console_settings(script) : NULL;
+	if (!script || !settings || !script_text || !settings_text) {
+		logf_("console: cannot open. The path of the log folder can have characters that are not safe, or there is not sufficient memory.");
+	} else if (save_text(script, script_text) && save_text(settings, settings_text)) {
+		if (chmod(script, 0755) != 0) {
+			logf_("console: cannot run %s: %s", script, strerror(errno));
+		} else {
+			pid_t pid;
+			char *argv[] = {"/usr/bin/open", settings, NULL};
+			int rc = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
+			logf_("console: open Terminal -> %s", rc == 0 ? "spawned" : strerror(rc));
+		}
 	}
-	fputs("'", f);
-	fprintf(f, "</string>\n"
-		"\t<key>RunCommandAsShell</key><false/>\n"
-		"\t<key>shellExitAction</key><integer>1</integer>\n"
-		"\t<key>columnCount</key><integer>140</integer>\n"
-		"\t<key>rowCount</key><integer>36</integer>\n"
-		"</dict>\n</plist>\n");
-	fclose(f);
-
-	pid_t pid;
-	char *argv[] = {"/usr/bin/open", settings, NULL};
-	int rc = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
-	logf_("console: open Terminal -> %s", rc == 0 ? "spawned" : strerror(rc));
+	free(script);
+	free(settings);
+	free(script_text);
+	free(settings_text);
 }
 
 // ---- frida-gum hooks ----
@@ -270,17 +251,23 @@ static void install_hooks(void) {
 
 __attribute__((constructor)) static void h2macos_probe_init(void) {
 	const char *home = getenv("HOME");
-	char dir[1024], path[1100];
-	snprintf(dir, sizeof dir, "%s/Library/Logs/h2macos", home ? home : "/tmp");
-	mkdir(dir, 0755);
-	snprintf(path, sizeof path, "%s/probe.log", dir);
-	g_logfile = fopen(path, "a");
-	redirect_std_streams(path);
+	// If the log can't be used, the game still starts, without the log and console. The standard error stream is the
+	// only place left to say so.
+	char *dir = h2_format("%s/Library/Logs/h2macos", home ? home : "/tmp");
+	char *path = dir ? h2_format("%s/probe.log", dir) : NULL;
+	if (dir) mkdir(dir, 0755);
+	g_logfile = path ? fopen(path, "a") : NULL;
+	if (g_logfile) redirect_std_streams(path);
+	else fprintf(stderr, "h2macos: cannot open the log %s: %s\n", path ? path : "", strerror(errno));
 
-	char exe[2048]; uint32_t sz = sizeof exe;
-	if (_NSGetExecutablePath(exe, &sz) != 0) strcpy(exe, "?");
+	// The first call gives the size that the path needs.
+	uint32_t sz = 0;
+	_NSGetExecutablePath(NULL, &sz);
+	char *exe = malloc(sz + 1);
+	if (exe && _NSGetExecutablePath(exe, &sz) != 0) { free(exe); exe = NULL; }
 	logf_("==== h2macos loader ====");
-	logf_("executable: %s", exe);
+	logf_("executable: %s", exe ? exe : "cannot read the path");
+	free(exe);
 	logf_("arch: %s", 
 #if defined(__arm64__)
 		"arm64"
@@ -313,7 +300,9 @@ __attribute__((constructor)) static void h2macos_probe_init(void) {
 			logf_("heartbeat: main queue alive at +%ds, %u images loaded", s, _dyld_image_count());
 		});
 	}
-	open_console(dir, path);
+	if (g_logfile) open_console(dir, path);
+	free(dir);
+	free(path);
 	install_hooks(); // the Lua layer boots later, on entry to main() (see on_main_enter)
 	logf_("constructor done");
 }

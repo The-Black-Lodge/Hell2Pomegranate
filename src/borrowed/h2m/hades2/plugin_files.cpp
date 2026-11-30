@@ -4,6 +4,7 @@
 // h2macos: upstream's plugin-file redirection: the plugins_data scan at startup, the fsAppendPathComponent redirect,
 // the fsGetFilesWithExtension listing hook and the BinkOpen hook, for packages (.pkg / .pkg_manifest), granny (.gpk),
 // maps (.map_text / .thing_bin), voice-over (.fsb / .txt), movies (.bik / .bik_atlas) and the SJSON overlay.
+#include "h2macos/game_path.hpp" // h2macos
 #include "hades2/plugin_file_registry.hpp"
 #include "sjson_overlay.hpp"
 
@@ -161,6 +162,18 @@ static void* hook_BinkOpen(const char* filename, unsigned int flags)
 	return big::g_hooking->get_original<hook_BinkOpen>()(filename, flags);
 }
 
+// h2macos: upstream copies the path without checking its length. If it doesn't fit, this keeps the game's own path.
+static bool use_mod_path(char *output, const std::string& path)
+{
+	if (h2_copy_game_path(output, path))
+	{
+		return true;
+	}
+	LOG(ERROR) << "This mod file was not used because its path is too long (" << path.size() << " bytes, and the maximum is "
+	           << k_game_path_size - 1 << "): " << path;
+	return false;
+}
+
 static void hook_fsAppendPathComponent(const char *basePath, const char *pathComponent, char *output /*size: 512*/)
 {
 	//g_current_custom_package_stem = "";
@@ -174,9 +187,8 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 	{
 		static const std::string mod_root = (char *)g_file_manager.get_project_folder("plugins_data").get_path().u8string().c_str();
 		if (pathComponent && pathComponent[0] == '/' && !mod_root.empty() && strncmp(pathComponent, mod_root.c_str(), mod_root.size()) == 0
-		    && strlen(pathComponent) < 512)
+		    && use_mod_path(output, pathComponent))
 		{
-			strcpy(output, pathComponent);
 			return;
 		}
 	}
@@ -197,7 +209,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 					}
 
 					LOG(DEBUG) << pathComponent << " | " << filename << " | " << resolved;
-					strcpy(output, resolved.c_str());
+					use_mod_path(output, resolved);
 					break;
 				}
 			}
@@ -211,7 +223,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 				{
 					LOG(DEBUG) << pathComponent << " | " << filename << " | " << full_file_path;
 
-					strcpy(output, full_file_path.c_str());
+					use_mod_path(output, full_file_path);
 					break;
 				}
 			}
@@ -224,7 +236,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 			{
 				LOG(DEBUG) << pathComponent << " | " << it->first << " | " << it->second;
 
-				strcpy(output, it->second.c_str());
+				use_mod_path(output, it->second);
 			}
 		}
 
@@ -239,7 +251,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 				if (it != additional_vo_files.fsb_files.end())
 				{
 					LOG(DEBUG) << pathComponent << " | " << it->first << " | " << it->second;
-					strcpy(output, it->second.c_str());
+					use_mod_path(output, it->second);
 				}
 			}
 			else if (ends_with(vo_filename.c_str(), ".txt"))
@@ -248,7 +260,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 				if (it != additional_vo_files.txt_files.end())
 				{
 					LOG(DEBUG) << pathComponent << " | " << it->first << " | " << it->second;
-					strcpy(output, it->second.c_str());
+					use_mod_path(output, it->second);
 				}
 			}
 		}
@@ -263,9 +275,8 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 			{
 				// Use the already-resolved output to determine which resolution the engine requested
 				const std::string& resolved = it->second.resolve(output);
-				if (!resolved.empty())
+				if (!resolved.empty() && use_mod_path(output, resolved))
 				{
-					strcpy(output, resolved.c_str());
 					return;
 				}
 			}
@@ -283,7 +294,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 			{
 				LOG(DEBUG) << pathComponent << " | " << logical_path << " | " << redirect_abspath;
 
-				strcpy(output, redirect_abspath.c_str());
+				use_mod_path(output, redirect_abspath);
 			}
 		}
 	}

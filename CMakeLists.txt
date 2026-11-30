@@ -92,6 +92,7 @@ target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header $<$<COMPILE
 
 add_library(h2macos SHARED
 	src/core/loader.c
+	src/core/console.c
 	src/core/frame.mm
 	src/core/render.mm
 	src/core/input.mm)
@@ -118,6 +119,8 @@ add_custom_command(TARGET h2macos POST_BUILD
 add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
 	tests/unit/loader_tests.cpp
+	tests/unit/path_tests.cpp
+	src/core/console.c
 	src/borrowed/rom/config/config.cpp
 	src/borrowed/rom/file_manager/file.cpp
 	src/borrowed/rom/file_manager/file_manager.cpp
@@ -133,4 +136,4 @@ target_compile_options(h2_tests PRIVATE -Wno-pragma-once-outside-header)
 target_link_libraries(h2_tests PRIVATE rom_deps sol2 imgui frida_gum sdl2_headers
 	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit")
 target_include_directories(h2_tests PRIVATE ${lua522_SOURCE_DIR})
-target_precompile_headers(h2_tests PRIVATE src/seams/common.hpp)
+target_precompile_headers(h2_tests PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/seams/common.hpp>)

@@ -2,6 +2,8 @@
 // src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
 #include "audio.hpp"
 
+#include "h2macos/game_path.hpp" // h2macos
+
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
 #include <memory/gm_address.hpp>
@@ -73,7 +75,13 @@ namespace lua::hades::audio
 		{
 			LOG(INFO) << "setting path to " << g_fixed_path_fsAppendPathComponent.c_str() << " basePath: " << (basePath ? basePath :
 			"<None>") << " | pathComponent: " << (pathComponent ? pathComponent : "<None>");
-			strcpy(output, g_fixed_path_fsAppendPathComponent.c_str());
+			// h2macos: upstream doesn't check the length. If the path doesn't fit, use the game's own path.
+			if (!h2_copy_game_path(output, g_fixed_path_fsAppendPathComponent))
+			{
+				LOG(ERROR) << "This sound file was not used because its path is too long (the maximum is " << k_game_path_size - 1
+				           << " bytes): " << g_fixed_path_fsAppendPathComponent;
+				big::g_hooking->get_original<hook_fsAppendPathComponent>()(basePath, pathComponent, output);
+			}
 		}
 		else
 		{

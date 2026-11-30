@@ -290,15 +290,13 @@ namespace lua::hades::data
 				if (output_str.find(sjson_overlay::SJSON_DATA_DIR_NAME) != std::string::npos)
 				{
 					// Output was redirected to overlay - build the original Content/ path instead
-					char original_path[512];
-					strncpy(original_path, basePath, sizeof(original_path) - 1);
-					original_path[sizeof(original_path) - 1] = '\0';
-					size_t base_len = strlen(original_path);
-					if (base_len > 0 && original_path[base_len - 1] != '\\' && original_path[base_len - 1] != '/')
+					// h2macos: a string, because upstream's fixed buffer cuts long paths short.
+					std::string original_path = basePath;
+					if (!original_path.empty() && original_path.back() != '\\' && original_path.back() != '/')
 					{
-						strncat(original_path, "\\", sizeof(original_path) - base_len - 1);
+						original_path += '\\';
 					}
-					strncat(original_path, pathComponent, sizeof(original_path) - strlen(original_path) - 1);
+					original_path += pathComponent;
 					g_sjson_FileStream_to_filepath[g_current_file_stream] = original_path;
 				}
 				else

@@ -1,0 +1,190 @@
+// Tests for paths with special characters, and long paths. They run the console's shell commands with harmless test
+// programs. They never open the console.
+#include "test.hpp"
+
+#include "console.h"
+#include "h2macos/game_path.hpp"
+
+#include <array>
+#include <cstdlib>
+#include <fcntl.h>
+#include <spawn.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+using namespace h2test;
+namespace fs = std::filesystem;
+
+// Takes ownership of text from console.c.
+static std::string take(char* text)
+{
+	std::string out = text ? text : "(none)";
+	std::free(text);
+	return out;
+}
+
+static void make_program(const fs::path& path, const std::string& text)
+{
+	write(path, text);
+	chmod(path.c_str(), 0755);
+}
+
+// Runs a program with only a test folder in its PATH, and returns its exit status.
+static int run(std::vector<std::string> args, const fs::path& folder, const fs::path& bin)
+{
+	std::vector<char*> argv;
+	for (auto& arg : args)
+	{
+		argv.push_back(arg.data());
+	}
+	argv.push_back(nullptr);
+	std::string path = "PATH=" + bin.string();
+	char* env[]      = {path.data(), nullptr};
+	pid_t pid;
+	posix_spawn_file_actions_t actions;
+	posix_spawn_file_actions_init(&actions);
+	posix_spawn_file_actions_addopen(&actions, 1, "/dev/null", O_WRONLY, 0);
+	posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0);
+	const auto old = fs::current_path();
+	fs::current_path(folder);
+	const int error = posix_spawn(&pid, args[0].c_str(), &actions, nullptr, argv.data(), env);
+	fs::current_path(old);
+	posix_spawn_file_actions_destroy(&actions);
+	int status = 0;
+	if (error || waitpid(pid, &status, 0) != pid || !WIFEXITED(status))
+	{
+		return -1;
+	}
+	return WEXITSTATUS(status);
+}
+
+// Each of these makes a file named "bad" if a shell runs it.
+static std::vector<std::string> unsafe_names()
+{
+	std::vector<std::string> names = special_names();
+	for (const char* name : {"$(touch bad)", "`touch bad`", "\"; touch bad; \"", "'; touch bad; '", "x' $(touch bad) 'x", "& touch bad &",
+	         "| touch bad", "\\", "\\'; touch bad; \\'", "${HOME}", "!!", "-rf", "*", "</string><string>touch bad", "&lt;&amp;", "%s%n%d"})
+	{
+		names.push_back(name);
+	}
+	return names;
+}
+
+TEST("a shell treats a quoted path as plain text")
+{
+	for (const auto& name : unsafe_names())
+	{
+		const auto folder = new_folder("quote");
+		const auto quoted = take(h2_shell_quote(name.c_str()));
+		for (const char* shell : {"/bin/bash", "/bin/zsh", "/bin/sh"})
+		{
+			const auto out = folder / "out";
+			CHECK_FOR(run({shell, "-c", "printf %s " + quoted + " > out"}, folder, "/usr/bin:/bin") == 0, name);
+			CHECK_FOR(read(out) == name, name);
+			CHECK_FOR(!fs::exists(folder / "bad"), name);
+		}
+	}
+	for (const char* bad : {"new\nline", "return\r", "escape\x1b", "delete\x7f", "\t"})
+	{
+		CHECK_FOR(h2_shell_quote(bad) == nullptr, bad);
+		CHECK_FOR(h2_console_script(bad, 1) == nullptr, bad);
+		CHECK_FOR(h2_console_settings(bad) == nullptr, bad);
+	}
+}
+
+TEST("the console script only shows its log")
+{
+	for (const auto& name : unsafe_names())
+	{
+		if (name.find('/') != std::string::npos)
+		{
+			continue; // not possible in a folder name
+		}
+		const auto folder = new_folder("script");
+		const auto log    = folder / name / "probe.log";
+		write(log, "the log");
+
+		// Test versions of the programs. The game isn't running, so the script ends right away.
+		const auto bin = folder / "bin";
+		make_program(bin / "tail", "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + (folder / "tail-args").string() + "'\n");
+		make_program(bin / "sleep", "#!/bin/bash\nexec /bin/sleep 0.05\n");
+		make_program(bin / "touch", "#!/bin/bash\nexec /usr/bin/touch \"$@\"\n");
+		const auto script = folder / "console.command";
+		make_program(script, take(h2_console_script(log.c_str(), 99999999)));
+
+		CHECK_FOR(run({"/bin/bash", script.string()}, folder, bin) == 0, name);
+		CHECK_FOR(read(folder / "tail-args") == "-n\n+1\n-F\n" + log.string() + "\n", name);
+		CHECK_FOR(!fs::exists(folder / "bad"), name);
+	}
+}
+
+TEST("the Terminal settings only run the script")
+{
+	for (const auto& name : unsafe_names())
+	{
+		if (name.find('/') != std::string::npos)
+		{
+			continue;
+		}
+		const auto folder = new_folder("settings");
+		const auto script = folder / name / "console.command";
+		make_program(script, "#!/bin/bash\necho ran > '" + (folder / "ran").string() + "'\n");
+		const auto settings = folder / "console.terminal";
+		write(settings, take(h2_console_settings(script.c_str())));
+
+		// Read the command the way Terminal does, then run it in the shells that Terminal can use.
+		CHECK_FOR(run({"/usr/bin/plutil", "-lint", settings.string()}, folder, "/usr/bin:/bin") == 0, name);
+		CHECK_FOR(run({"/usr/bin/plutil", "-extract", "CommandString", "raw", "-o", (folder / "command").string(), settings.string()}, folder, "/usr/bin:/bin") == 0, name);
+		auto command = read(folder / "command");
+		if (command.ends_with('\n'))
+		{
+			command.pop_back();
+		}
+		CHECK_FOR(command == "exec " + take(h2_shell_quote(script.c_str())), name);
+		for (const char* shell : {"/bin/bash", "/bin/zsh"})
+		{
+			fs::remove(folder / "ran");
+			CHECK_FOR(run({shell, "-c", command}, folder, "/usr/bin:/bin") == 0, name);
+			CHECK_FOR(read(folder / "ran") == "ran\n", name);
+			CHECK_FOR(!fs::exists(folder / "bad"), name);
+		}
+	}
+}
+
+TEST("long paths are never cut short")
+{
+	const std::string path = "/" + std::string(20000, 'x') + "/end";
+	CHECK(take(h2_format("%s/probe.log", path.c_str())) == path + "/probe.log");
+	CHECK(take(h2_console_script(path.c_str(), 1)).find("'" + path + "'") != std::string::npos);
+	CHECK(take(h2_console_settings(path.c_str())).find("'" + path + "'") != std::string::npos);
+}
+
+TEST("a path is only copied to a game buffer if all of it fits")
+{
+	for (const std::size_t length : {std::size_t(0), std::size_t(1), k_game_path_size - 2, k_game_path_size - 1, k_game_path_size, k_game_path_size + 1, std::size_t(5000)})
+	{
+		// The bytes after the buffer show if anything is written past its end.
+		std::array<char, k_game_path_size + 16> memory;
+		memory.fill('#');
+		std::strcpy(memory.data(), "the game's path");
+		const auto before = memory;
+		const std::string path(length, 'x');
+		const bool fits = length < k_game_path_size;
+		CHECK(h2_copy_game_path(memory.data(), path) == fits);
+		CHECK(fits ? path == memory.data() : memory == before);
+		CHECK(std::string(memory.data() + k_game_path_size, 16) == std::string(16, '#'));
+	}
+	// The limit is in bytes, not letters.
+	std::array<char, k_game_path_size> memory{};
+	std::string letters;
+	for (int i = 0; i < 171; i++)
+	{
+		letters += "日";
+	}
+	CHECK(letters.size() == 513 && !h2_copy_game_path(memory.data(), letters));
+	for (const auto& name : special_names())
+	{
+		CHECK_FOR(h2_copy_game_path(memory.data(), "/Users/" + name + "/file") && std::string(memory.data()) == "/Users/" + name + "/file", name);
+	}
+}
