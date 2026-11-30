@@ -15,6 +15,7 @@ The command builds and runs all automatic tests. It fails if a test fails. It do
 | `safety.pl` | The safety rules |
 | `unit/` | Start options, paths, settings, known patterns, mod patches, TOML options, and the text of the console files |
 | `scripts.sh` | `install.sh` and `uninstall.sh`, with invented files |
+| `build.sh` | The checks of build inputs, tools, the game library, and private paths |
 
 Each group of tests uses new temporary folders, which include its home folder. macOS uses the rules in `sandbox.sb` to stop these actions:
 

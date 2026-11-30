@@ -6,6 +6,10 @@ cd "$(dirname "$0")"
 REPO="$(pwd -P)"
 REAL_HOME="$(/usr/bin/perl -e 'print +(getpwuid $<)[7]')"
 
+CMAKE="$(command -v cmake)"
+# Without these full paths, /usr/bin/git tries to save a file outside the test folder.
+TOOLS="$(dirname "$(xcrun -f git)")"
+
 # Building can use the internet the first time, to get the dependencies. The tests can't.
 cmake -S . -B build -DFETCHCONTENT_UPDATES_DISCONNECTED=ON > /dev/null
 cmake --build build --target h2_tests
@@ -25,7 +29,7 @@ run() { # run NAME COMMAND...: each test has its own folder
 	shift
 	mkdir -p "$dir/home" "$dir/tmp"
 	if (cd "$dir" && /usr/bin/env -i HOME="$dir/home" TMPDIR="$dir/tmp" H2_TEST_RUN="$dir" REAL_HOME="$REAL_HOME" \
-		REPO="$REPO" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+		REPO="$REPO" CMAKE="$CMAKE" PATH="$TOOLS:/usr/bin:/bin:/usr/sbin:/sbin" \
 		/usr/bin/sandbox-exec -D RUN="$dir" -D REAL_HOME="$REAL_HOME" -f "$REPO/tests/sandbox.sb" "$@"); then
 		echo "ok      $name"
 	else
@@ -37,6 +41,7 @@ run() { # run NAME COMMAND...: each test has its own folder
 run safety /usr/bin/perl "$REPO/tests/safety.pl"
 run unit "$REPO/build/h2_tests"
 run scripts /bin/bash "$REPO/tests/scripts.sh"
+run build /bin/bash "$REPO/tests/build.sh"
 
 if [ "$failed" -ne 0 ]; then
 	echo "Some tests failed."

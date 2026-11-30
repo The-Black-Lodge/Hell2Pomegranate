@@ -15,24 +15,45 @@ endif()
 set(H2_GAME_APP "$ENV{HOME}/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app"
 	CACHE PATH "Hades II.app, used to make the link stub for the re-exported original")
 
+option(H2_RELEASE "Stop if a build tool is different from cmake/release-tools.cmake" OFF)
+
+# Keep private folder names out of the library. This is before the dependencies, so it applies to them too. The last
+# one that matches is used, so the build folder comes after the folder that it's usually in.
+foreach(lang C CXX OBJC OBJCXX)
+	add_compile_options(
+		"$<$<COMPILE_LANGUAGE:${lang}>:-ffile-prefix-map=$ENV{HOME}=home>"
+		"$<$<COMPILE_LANGUAGE:${lang}>:-ffile-prefix-map=${CMAKE_SOURCE_DIR}=h2macos>"
+		"$<$<COMPILE_LANGUAGE:${lang}>:-ffile-prefix-map=${CMAKE_BINARY_DIR}=build>")
+endforeach()
+
 include(cmake/deps.cmake)
 
+# Check the tools. A different one stops a release build.
+execute_process(COMMAND ${CMAKE_COMMAND} -E env RUSTUP_TOOLCHAIN=${H2_RUST_TOOLCHAIN} ${RUSTC} -vV OUTPUT_VARIABLE H2_RUSTC_TEXT)
+string(REGEX MATCH "release: ([^\n]+)" _ "${H2_RUSTC_TEXT}")
+set(H2_FOUND_RUSTC "${CMAKE_MATCH_1}")
+string(REGEX MATCH "commit-hash: ([^\n]+)" _ "${H2_RUSTC_TEXT}")
+string(APPEND H2_FOUND_RUSTC " (${CMAKE_MATCH_1})")
+execute_process(COMMAND ${CMAKE_CXX_COMPILER} --version OUTPUT_VARIABLE H2_CLANG_TEXT)
+string(REGEX MATCH "clang-[0-9.]+" H2_FOUND_CLANG "${H2_CLANG_TEXT}")
+execute_process(COMMAND xcrun --show-sdk-version OUTPUT_VARIABLE H2_FOUND_SDK OUTPUT_STRIP_TRAILING_WHITESPACE)
+execute_process(COMMAND ${CMAKE_COMMAND} -DRELEASE=${H2_RELEASE} "-DFOUND_rustc=${H2_FOUND_RUSTC}" -DFOUND_cmake=${CMAKE_VERSION}
+	-DFOUND_clang=${H2_FOUND_CLANG} -DFOUND_sdk=${H2_FOUND_SDK} -P ${CMAKE_SOURCE_DIR}/cmake/check-tools.cmake
+	COMMAND_ERROR_IS_FATAL ANY)
+
 # Link stub: an arm64 copy of the original library whose install name points at the renamed file
-# next to the proxy. Prefer the renamed original if our proxy is already installed.
+# next to the proxy. The original is renamed if our proxy is installed, so make-link-stub.cmake uses the one that's in
+# cmake/game-libraries.txt. Both are checked every time, because Steam can change them.
 set(H2_ORIG_NAME libsdkencryptedappticket.orig.dylib)
 set(H2_FW "${H2_GAME_APP}/Contents/Frameworks")
-if(EXISTS "${H2_FW}/${H2_ORIG_NAME}")
-	set(H2_STUB_SRC "${H2_FW}/${H2_ORIG_NAME}")
-else()
-	set(H2_STUB_SRC "${H2_FW}/libsdkencryptedappticket.dylib")
-endif()
 set(H2_STUB ${CMAKE_BINARY_DIR}/link-stub.dylib)
-add_custom_command(OUTPUT ${H2_STUB}
-	COMMAND lipo "${H2_STUB_SRC}" -thin arm64 -output ${H2_STUB}
-	COMMAND install_name_tool -id @loader_path/${H2_ORIG_NAME} ${H2_STUB} 2>/dev/null
-	DEPENDS "${H2_STUB_SRC}"
-	COMMENT "Making link stub from ${H2_STUB_SRC}")
-add_custom_target(link_stub DEPENDS ${H2_STUB})
+add_custom_target(link_stub
+	COMMAND ${CMAKE_COMMAND} -DLIST=${CMAKE_SOURCE_DIR}/cmake/game-libraries.txt
+		"-DCANDIDATES=${H2_FW}/${H2_ORIG_NAME}|${H2_FW}/libsdkencryptedappticket.dylib"
+		-DOUTPUT=${H2_STUB} -DNAME=@loader_path/${H2_ORIG_NAME} -P ${CMAKE_SOURCE_DIR}/cmake/make-link-stub.cmake
+	BYPRODUCTS ${H2_STUB}
+	COMMENT "Checking the original game library and making the link stub"
+	VERBATIM)
 
 # The game's Lua: we bind to the executable's exported Lua 5.2 (one copy in the process, #5) and only supply
 # what it dead-stripped. Only the listed symbols may stay undefined, so any other missing symbol still fails the link.
@@ -109,8 +130,10 @@ target_link_libraries(h2macos PRIVATE h2rom h2lua sol2 frida_gum imgui sdl2_head
 	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit" "-framework AVFoundation"
 	"-Wl,-reexport_library,${H2_STUB}" -Wl,-dead_strip
 	-Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0)
-# The game requires a valid (ad-hoc) signature on every loaded dylib.
+# Debug information has the full paths of the build's files, so remove it. This keeps the names of functions, and
+# has to be before signing. The game requires a valid (ad-hoc) signature on every loaded dylib.
 add_custom_command(TARGET h2macos POST_BUILD
+	COMMAND strip -S $<TARGET_FILE:h2macos>
 	COMMAND codesign -f -s - $<TARGET_FILE:h2macos>
 	COMMENT "Ad-hoc signing")
 

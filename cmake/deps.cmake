@@ -1,11 +1,13 @@
 # Third-party dependencies. Versions are the target upstream's pins (ADR 0003): ReturnOfModdingBase
-# 693360501a cmake_scripts/*.cmake and Hell2Modding a800697 cmake_scripts/*.cmake.
+# 693360501a cmake_scripts/*.cmake and Hell2Modding a800697 cmake_scripts/*.cmake. Use a full commit ID or a
+# SHA-256 for each one. Tags can move, so they're only in comments. ./run-tests checks this.
 include(FetchContent)
 set(FETCHCONTENT_QUIET ON)
 
 # frida-gum: prebuilt static devkit (ADR for #3; wxWindows Library Licence with linking exception).
 FetchContent_Declare(frida_gum
 	URL https://github.com/frida/frida/releases/download/17.28.1/frida-gum-devkit-17.28.1-macos-arm64.tar.xz
+	URL_HASH SHA256=17c17fa87ab91319a8693ccd873b20db7c8e1d5dda017567150bf5c9021388dd
 	DOWNLOAD_EXTRACT_TIMESTAMP ON)
 
 # Dear ImGui v1.90.5 (ReturnOfModdingBase cmake_scripts/imgui.cmake pins 231cbee, the v1.90.5 tag).
@@ -16,8 +18,7 @@ FetchContent_Declare(imgui
 # SDL 2.32.10 headers only: the game's SDL version. We never link SDL; the game provides it.
 FetchContent_Declare(sdl2
 	GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-	GIT_TAG release-2.32.10
-	GIT_SHALLOW ON)
+	GIT_TAG 5d249570393f7a37e037abf22cd6012a4cc56a71) # release-2.32.10
 
 FetchContent_MakeAvailable(frida_gum)
 FetchContent_Populate(imgui)
@@ -61,8 +62,7 @@ endif()
 # needs (optional<T&>::emplace calls a nonexistent construct()); see patches/sol2-optional-emplace.patch.
 FetchContent_Declare(sol2
 	GIT_REPOSITORY https://github.com/ThePhD/sol2.git
-	GIT_TAG v3.3.0
-	GIT_SHALLOW ON
+	GIT_TAG eba86625b707e3c8c99bbfc4624e51f42dc9e561 # v3.3.0
 	PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH=${CMAKE_CURRENT_LIST_DIR}/patches/sol2-optional-emplace.patch
 		-P ${CMAKE_CURRENT_LIST_DIR}/apply-patch.cmake)
 FetchContent_GetProperties(sol2)
@@ -77,8 +77,10 @@ FetchContent_Declare(asynclogger GIT_REPOSITORY https://github.com/xiaoxiao921/A
 	GIT_TAG 6a52a826cd5f615beed167aa097baa0533c122b6)
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git
 	GIT_TAG 9f40a7b454befb6e836b493b41df9e64c7a6fd63)
-FetchContent_Declare(cpp_semver GIT_REPOSITORY https://github.com/z4kn4fein/cpp-semver.git GIT_TAG v0.3.2)
-FetchContent_Declare(tomlplusplus GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git GIT_TAG v3.4.0 GIT_SHALLOW ON)
+FetchContent_Declare(cpp_semver GIT_REPOSITORY https://github.com/z4kn4fein/cpp-semver.git
+	GIT_TAG 4ec4ef214f6ecb2782ccc1f04e775902de7cad82) # v0.3.2
+FetchContent_Declare(tomlplusplus GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
+	GIT_TAG 30172438cee64926dc41fdd9c11fb3ba5b2ba9de) # v3.4.0
 FetchContent_Declare(unordered_dense GIT_REPOSITORY https://github.com/martinus/unordered_dense.git
 	GIT_TAG 73f3cbb237e84d483afafc743f1f14ec53e12314)
 foreach(dep nlohmann_json cpp_semver tomlplusplus unordered_dense asynclogger)
@@ -129,11 +131,30 @@ if(NOT lovely_lib_POPULATED)
 	FetchContent_Populate(lovely_lib)
 endif()
 find_program(CARGO cargo HINTS $ENV{HOME}/.cargo/bin REQUIRED)
+find_program(RUSTC rustc HINTS $ENV{HOME}/.cargo/bin REQUIRED)
+# The toolchain's name can stay the same when its version changes, so check-tools.cmake checks the version and commit.
+set(H2_RUST_TOOLCHAIN stable CACHE STRING "The rustup toolchain. A release needs the version in release-tools.cmake")
+# Keep private folder names out of the library. Crates from crates.io are checked against Cargo.lock (--locked).
+if(DEFINED ENV{CARGO_HOME})
+	set(H2_CARGO_HOME "$ENV{CARGO_HOME}")
+else()
+	set(H2_CARGO_HOME "$ENV{HOME}/.cargo")
+endif()
+set(H2_RUST_FLAGS "")
+foreach(pair "${lovely_lib_SOURCE_DIR}=lovely-lib" "${CMAKE_BINARY_DIR}=build" "${CMAKE_SOURCE_DIR}=h2macos" "${H2_CARGO_HOME}=cargo" "$ENV{HOME}=home")
+	# Cargo separates these with this character, so folder names can have spaces.
+	string(ASCII 31 separator)
+	if(H2_RUST_FLAGS)
+		string(APPEND H2_RUST_FLAGS "${separator}")
+	endif()
+	string(APPEND H2_RUST_FLAGS "--remap-path-prefix=${pair}")
+endforeach()
 set(LOVELY_TARGET_DIR ${CMAKE_BINARY_DIR}/lovely-target)
 set(LOVELY_LIB ${LOVELY_TARGET_DIR}/aarch64-apple-darwin/release/liblovely_lib.a)
 file(GLOB_RECURSE LOVELY_SOURCES CONFIGURE_DEPENDS ${lovely_lib_SOURCE_DIR}/crates/*.rs ${lovely_lib_SOURCE_DIR}/crates/*.toml)
 add_custom_command(OUTPUT ${LOVELY_LIB}
-	COMMAND ${CMAKE_COMMAND} -E env RUSTUP_TOOLCHAIN=stable
+	COMMAND ${CMAKE_COMMAND} -E env RUSTUP_TOOLCHAIN=${H2_RUST_TOOLCHAIN}
+		--unset=RUSTFLAGS "CARGO_ENCODED_RUSTFLAGS=${H2_RUST_FLAGS}"
 		CARGO_TARGET_DIR=${LOVELY_TARGET_DIR}
 		${CARGO} build --release --locked --target aarch64-apple-darwin -p lovely-lib
 	WORKING_DIRECTORY ${lovely_lib_SOURCE_DIR}

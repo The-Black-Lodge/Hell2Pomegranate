@@ -60,6 +60,16 @@ cmake --build build
 scripts/install.sh      # quit the game first
 ```
 
+All builds need an original game library that is in `cmake/game-libraries.txt`. If a game update changes this library, the build stops. Before you add a new library to this file, compare it with the Steam manifest. The build does not change the game.
+
+Each source dependency has a fixed commit or SHA-256. Rust packages use a lock file. To build a commit with the exact release inputs, run this command:
+
+```sh
+scripts/build-clean.sh COMMIT OUTPUT-FOLDER
+```
+
+This command uses a clean copy in a temporary folder. It stops if a tool is different from `cmake/release-tools.cmake`. It also stops if the library has a private path from the Mac. It does not sign a release or share files. **Do not share the result.** The notices and the LGPL files are not complete.
+
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](tests/README.md).
 
 Install mods from Thunderstore (dependencies included) with:

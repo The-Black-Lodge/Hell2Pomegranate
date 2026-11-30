@@ -1,0 +1,16 @@
+# cmake -DRELEASE=ON|OFF -DFOUND_rustc=... -DFOUND_cmake=... -DFOUND_clang=... -DFOUND_sdk=... -P check-tools.cmake
+# Compares the tools with release-tools.cmake. A different tool stops a release build.
+include(${CMAKE_CURRENT_LIST_DIR}/release-tools.cmake)
+set(different "")
+foreach(tool rustc cmake clang sdk)
+	if(NOT "${FOUND_${tool}}" STREQUAL "${H2_TOOL_${tool}}")
+		list(APPEND different "${tool}: found '${FOUND_${tool}}', but a release needs '${H2_TOOL_${tool}}'")
+	endif()
+endforeach()
+if(different)
+	list(JOIN different "\n  " text)
+	if(RELEASE)
+		message(FATAL_ERROR "The build tools are different:\n  ${text}\nDo not make a release with these tools.")
+	endif()
+	message(WARNING "The build tools are different. This build is only for development:\n  ${text}")
+endif()

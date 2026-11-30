@@ -1,0 +1,4 @@
+# The original libsdkencryptedappticket.dylib files that a build can use: SHA-256, size, and Steam depot and manifest
+# IDs. Only add a file that has been compared with the Steam manifest for those IDs. The files aren't in this
+# repository or any release.
+201dcc94402cfe8a40bf4b8e07182c1b0f20512d7eaf24dd407fb3251ae376cb 2577120 1145355 6074399018039939872
