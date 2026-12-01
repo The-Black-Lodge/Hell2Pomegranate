@@ -51,4 +51,8 @@ namespace lua::memory::known_patterns
 
 	// The same, with a different table (for tests).
 	mid_hook_result apply_mid_hook(std::span<const known_mid_hook> hooks, const std::string& hook_name, uintptr_t target, const mid_hook_caller& caller);
+
+	// JSON support document for this release (#44). Built from the same pattern and mid-hook tables the loader uses,
+	// plus the rom.memory function matrix. format is always 1.
+	std::string support_document_json(const char* h2macos_version, const char* commit);
 } // namespace lua::memory::known_patterns

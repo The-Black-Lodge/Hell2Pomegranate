@@ -9,6 +9,7 @@
 #include "lua/bindings/memory_known_patterns.hpp"
 #include "paths/paths.hpp"
 #include "rom/rom.hpp"
+#include "version.h"
 
 #include <array>
 #include <cstdlib>
@@ -228,6 +229,32 @@ TEST("the real table refuses other mods and never changes their game code")
 	CHECK(!result.applied && result.error.find("different from the tested file") != std::string::npos);
 	CHECK(!patterns::apply_mid_hook("test", function + 0x83, {file.string(), 13, 18}).applied);
 	CHECK(code == before);
+}
+
+TEST("the memory support document matches the loader tables")
+{
+	namespace patterns = lua::memory::known_patterns;
+	const auto json = patterns::support_document_json(H2MACOS_VERSION, "sample");
+	CHECK(json.find("\"format\": 1") != std::string::npos);
+	CHECK(json.find(std::string("\"h2macos\": \"") + H2MACOS_VERSION + "\"") != std::string::npos);
+	CHECK(json.find("\"commit\": \"sample\"") != std::string::npos);
+	CHECK(json.find("\"status\": \"fully_supported\"") != std::string::npos);
+	CHECK(json.find("\"status\": \"partly_supported\"") != std::string::npos);
+	CHECK(json.find("\"status\": \"unsupported\"") != std::string::npos);
+	CHECK(json.find("\"name\": \"dynamic_hook_mid\"") != std::string::npos);
+	CHECK(json.find("\"name\": \"patch\"") != std::string::npos);
+	CHECK(json.find("sgg::Projectile::CheckProjectileImpact") != std::string::npos);
+	CHECK(json.find("sgg::ProjectileManager::Get") != std::string::npos);
+	CHECK(json.find("exact_normalised") != std::string::npos);
+	CHECK(json.find("zerp-WeaponFusion") != std::string::npos);
+	CHECK(json.find("ebffce4a98c26ee034d33538391ec7eb4855cca41d6275d728513594e44fefb1") != std::string::npos);
+	CHECK(json.find("\"enforced\"") != std::string::npos);
+	CHECK(json.find("\"tested_with\"") != std::string::npos);
+	CHECK(json.find("skip_returning_to_owner") != std::string::npos);
+	CHECK(json.find("Works") == std::string::npos);
+
+	const auto sample = std::filesystem::path(std::getenv("REPO") ? std::getenv("REPO") : ".") / "data" / "h2macos-memory-support.sample.json";
+	CHECK(patterns::support_document_json(H2MACOS_VERSION, "sample") == read(sample));
 }
 
 // ---- Known mod patches ----

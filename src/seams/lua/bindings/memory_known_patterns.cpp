@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <string_view>
 #include <hades2/pdb_symbol_map.hpp>
 #include <mutex>
 #include <set>
@@ -240,5 +241,162 @@ namespace lua::memory::known_patterns
 		const std::string problem = "There is no Mac equivalent for this location.";
 		LOG(ERROR) << "rom.memory.dynamic_hook_mid '" << hook_name << "': not applied for " << mod_of(caller.file) << ". " << problem;
 		return {false, problem};
+	}
+
+	namespace
+	{
+		std::string json_escape(std::string_view text)
+		{
+			std::string out;
+			out.reserve(text.size() + 8);
+			for (const unsigned char c : text)
+			{
+				switch (c)
+				{
+				case '"':  out += "\\\""; break;
+				case '\\': out += "\\\\"; break;
+				case '\n': out += "\\n"; break;
+				case '\r': out += "\\r"; break;
+				case '\t': out += "\\t"; break;
+				default:
+					if (c < 0x20)
+					{
+						out += std::format("\\u{:04x}", c);
+					}
+					else
+					{
+						out += static_cast<char>(c);
+					}
+				}
+			}
+			return out;
+		}
+
+		void append_string(std::string& out, std::string_view text)
+		{
+			out += '"';
+			out += json_escape(text);
+			out += '"';
+		}
+
+		struct function_support
+		{
+			const char* name;
+			const char* status; // fully_supported | partly_supported | unsupported
+			const char* limits;
+			const char* errors;
+		};
+
+		// Must stay aligned with lua::memory::bind() in memory.cpp.
+		constexpr function_support g_function_support[] = {
+		    {"scan_pattern", "fully_supported",
+		     "Known Windows patterns return the Mac function address. Unknown patterns return a null pointer.",
+		     "No error. Unknown patterns behave like a failed scan."},
+		    {"scan_pattern_from_module", "fully_supported",
+		     "Same known-pattern table as scan_pattern. The module argument is accepted and ignored for matching.",
+		     "No error. Unknown patterns return a null pointer."},
+		    {"dynamic_hook", "fully_supported",
+		     "Integer, pointer, bool, and C-string parameters and return values, at most 8 parameters. float and double signatures are rejected.",
+		     "Raises a Lua error for unsupported signatures."},
+		    {"dynamic_hook_mid", "partly_supported",
+		     "Only exact mid-hook table entries: matching Mac symbol, Windows offset, mod file SHA-256, and callback lines. The mod callback is not run.",
+		     "Raises a Lua error with the reason when there is no Mac equivalent or the callback does not match."},
+		    {"pointer", "fully_supported",
+		     "get/set for integer and float types, string, add, sub, deref, is_null, is_valid, get_address. rip, rip_cmp, and patch_* are unsupported.",
+		     "Unsupported pointer methods raise a Lua error naming the method."},
+		    {"get_usertype_pointer", "fully_supported", "Returns an address only.", "No special error path."},
+		    {"get_table_pointer", "fully_supported", "Returns an address only.", "No special error path."},
+		    {"value_wrapper", "fully_supported", "get and set with hooks, as on Windows.", "No special error path."},
+		    {"patch", "unsupported", "x86-only.", "Raises: rom.memory.patch is not supported on macOS (x86-only)"},
+		    {"get_module_base_address", "unsupported", "x86-only.",
+		     "Raises: rom.memory.get_module_base_address is not supported on macOS (x86-only)"},
+		    {"allocate", "unsupported", "x86-only.", "Raises: rom.memory.allocate is not supported on macOS (x86-only)"},
+		    {"free", "unsupported", "x86-only.", "Raises: rom.memory.free is not supported on macOS (x86-only)"},
+		    {"dynamic_hook_enable", "unsupported", "x86-only.",
+		     "Raises: rom.memory.dynamic_hook_enable is not supported on macOS (x86-only)"},
+		    {"dynamic_hook_disable", "unsupported", "x86-only.",
+		     "Raises: rom.memory.dynamic_hook_disable is not supported on macOS (x86-only)"},
+		    {"dynamic_call", "unsupported", "x86-only.", "Raises: rom.memory.dynamic_call is not supported on macOS (x86-only)"},
+		    {"resolve_pointer_to_type", "unsupported", "x86-only.",
+		     "Raises: rom.memory.resolve_pointer_to_type is not supported on macOS (x86-only)"},
+		};
+	} // namespace
+
+	std::string support_document_json(const char* h2macos_version, const char* commit)
+	{
+		std::string out;
+		out += "{\n";
+		out += "  \"format\": 1,\n";
+		out += "  \"h2macos\": ";
+		append_string(out, h2macos_version ? h2macos_version : "");
+		out += ",\n  \"commit\": ";
+		append_string(out, commit ? commit : "");
+		out += ",\n  \"functions\": [\n";
+		for (size_t i = 0; i < sizeof(g_function_support) / sizeof(g_function_support[0]); ++i)
+		{
+			const auto& f = g_function_support[i];
+			out += "    {\"name\": ";
+			append_string(out, f.name);
+			out += ", \"status\": ";
+			append_string(out, f.status);
+			out += ", \"limits\": ";
+			append_string(out, f.limits);
+			out += ", \"errors\": ";
+			append_string(out, f.errors);
+			out += "}";
+			out += (i + 1 < sizeof(g_function_support) / sizeof(g_function_support[0])) ? ",\n" : "\n";
+		}
+		out += "  ],\n  \"patterns\": [\n";
+		for (size_t i = 0; i < sizeof(g_functions) / sizeof(g_functions[0]); ++i)
+		{
+			const auto& p = g_functions[i];
+			out += "    {\"pattern\": ";
+			append_string(out, normalise(p.pattern));
+			out += ", \"match\": \"exact_normalised\",\n";
+			out += "     \"mac_symbol\": ";
+			append_string(out, p.mac_symbol);
+			out += ",\n     \"tested_with\": ";
+			append_string(out, p.source);
+			out += "}";
+			out += (i + 1 < sizeof(g_functions) / sizeof(g_functions[0])) ? ",\n" : "\n";
+		}
+		out += "  ],\n  \"mid_hooks\": [\n";
+		for (size_t i = 0; i < sizeof(g_mid_hooks) / sizeof(g_mid_hooks[0]); ++i)
+		{
+			const auto& h = g_mid_hooks[i];
+			out += "    {\"mac_symbol\": ";
+			append_string(out, h.mac_symbol);
+			out += ", \"windows_offset\": ";
+			out += std::format("{}", h.windows_offset);
+			out += ",\n     \"enforced\": {\"mod\": ";
+			append_string(out, h.mod);
+			out += ", \"version\": ";
+			append_string(out, h.version);
+			out += ", \"file\": ";
+			append_string(out, h.file);
+			out += ", \"sha256\": ";
+			append_string(out, h.sha256);
+			out += ", \"first_line\": ";
+			out += std::format("{}", h.first_line);
+			out += ", \"last_line\": ";
+			out += std::format("{}", h.last_line);
+			out += "},\n     \"tested_with\": {\"mod\": ";
+			append_string(out, h.mod);
+			out += ", \"version\": ";
+			append_string(out, h.version);
+			out += ", \"file\": ";
+			append_string(out, h.file);
+			out += ", \"sha256\": ";
+			append_string(out, h.sha256);
+			out += ", \"first_line\": ";
+			out += std::format("{}", h.first_line);
+			out += ", \"last_line\": ";
+			out += std::format("{}", h.last_line);
+			out += ", \"game_build\": \"1.143476\"},\n";
+			out += "     \"patch_id\": \"skip_returning_to_owner\"}";
+			out += (i + 1 < sizeof(g_mid_hooks) / sizeof(g_mid_hooks[0])) ? ",\n" : "\n";
+		}
+		out += "  ]\n}\n";
+		return out;
 	}
 } // namespace lua::memory::known_patterns

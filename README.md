@@ -9,7 +9,7 @@ h2macos is an independent project, not a fork. Hell2Modding is used only as refe
 
 ## Status
 
-**Version:** `0.1.0-dev` (SemVer). Set it only in `src/core/version.h`. The Hell2Modding identity that mods see stays separate. The signed list of tested game versions is described in [docs/tested-versions.md](docs/tested-versions.md).
+**Version:** `0.1.0-dev` (SemVer). Set it only in `src/core/version.h`. The Hell2Modding identity that mods see stays separate. The signed list of tested game versions is described in [docs/tested-versions.md](docs/tested-versions.md). The `rom.memory` support file shape is in [docs/rom-memory-support.md](docs/rom-memory-support.md).
 
 **Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, BoonBuddy, Perfectoinist and BanManager, PonyWarrior's PonyMenu, zerp's WeaponFusion, JarlUlsfark's AspectYoungMel and NikkelM's Zagreus Journey, with the template core libraries and their ImGui menus.
 

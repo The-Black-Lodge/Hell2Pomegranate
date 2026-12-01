@@ -43,6 +43,7 @@ Never invent data for an unknown game.
 |---|---|
 | `dylib_sha256` | SHA-256 of the published dylib |
 | `min_h2macmods` | Oldest h2macmods SemVer that can install this release |
+| `memory_support_sha256` | Optional. SHA-256 of that release’s `rom.memory` support JSON ([rom-memory-support.md](rom-memory-support.md)) |
 | `blocks_unmodded` | Optional. Same meaning as above, for a bad or problem release |
 
 ## Sample

@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "h2macos": "0.1.0-dev",
+  "commit": "sample",
+  "functions": [
+    {"name": "scan_pattern", "status": "fully_supported", "limits": "Known Windows patterns return the Mac function address. Unknown patterns return a null pointer.", "errors": "No error. Unknown patterns behave like a failed scan."},
+    {"name": "scan_pattern_from_module", "status": "fully_supported", "limits": "Same known-pattern table as scan_pattern. The module argument is accepted and ignored for matching.", "errors": "No error. Unknown patterns return a null pointer."},
+    {"name": "dynamic_hook", "status": "fully_supported", "limits": "Integer, pointer, bool, and C-string parameters and return values, at most 8 parameters. float and double signatures are rejected.", "errors": "Raises a Lua error for unsupported signatures."},
+    {"name": "dynamic_hook_mid", "status": "partly_supported", "limits": "Only exact mid-hook table entries: matching Mac symbol, Windows offset, mod file SHA-256, and callback lines. The mod callback is not run.", "errors": "Raises a Lua error with the reason when there is no Mac equivalent or the callback does not match."},
+    {"name": "pointer", "status": "fully_supported", "limits": "get/set for integer and float types, string, add, sub, deref, is_null, is_valid, get_address. rip, rip_cmp, and patch_* are unsupported.", "errors": "Unsupported pointer methods raise a Lua error naming the method."},
+    {"name": "get_usertype_pointer", "status": "fully_supported", "limits": "Returns an address only.", "errors": "No special error path."},
+    {"name": "get_table_pointer", "status": "fully_supported", "limits": "Returns an address only.", "errors": "No special error path."},
+    {"name": "value_wrapper", "status": "fully_supported", "limits": "get and set with hooks, as on Windows.", "errors": "No special error path."},
+    {"name": "patch", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.patch is not supported on macOS (x86-only)"},
+    {"name": "get_module_base_address", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.get_module_base_address is not supported on macOS (x86-only)"},
+    {"name": "allocate", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.allocate is not supported on macOS (x86-only)"},
+    {"name": "free", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.free is not supported on macOS (x86-only)"},
+    {"name": "dynamic_hook_enable", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.dynamic_hook_enable is not supported on macOS (x86-only)"},
+    {"name": "dynamic_hook_disable", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.dynamic_hook_disable is not supported on macOS (x86-only)"},
+    {"name": "dynamic_call", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.dynamic_call is not supported on macOS (x86-only)"},
+    {"name": "resolve_pointer_to_type", "status": "unsupported", "limits": "x86-only.", "errors": "Raises: rom.memory.resolve_pointer_to_type is not supported on macOS (x86-only)"}
+  ],
+  "patterns": [
+    {"pattern": "48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57 48 8D 68 A1 48 81 EC B0", "match": "exact_normalised",
+     "mac_symbol": "sgg::Projectile::CheckProjectileImpact",
+     "tested_with": "zerp-WeaponFusion 1.8.1 memory_patches.lua:2"},
+    {"pattern": "48 83 EC 48 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 38 89 4C 24 20 83 F9 FF 74 64 0F 57 C0 4C", "match": "exact_normalised",
+     "mac_symbol": "sgg::ProjectileManager::Get",
+     "tested_with": "zerp-WeaponFusion 1.8.1 memory_patches.lua:26 (a dynamic_hook, uint64_t(int): works as is)"}
+  ],
+  "mid_hooks": [
+    {"mac_symbol": "sgg::Projectile::CheckProjectileImpact", "windows_offset": 130,
+     "enforced": {"mod": "zerp-WeaponFusion", "version": "1.8.1", "file": "memory_patches.lua", "sha256": "ebffce4a98c26ee034d33538391ec7eb4855cca41d6275d728513594e44fefb1", "first_line": 13, "last_line": 18},
+     "tested_with": {"mod": "zerp-WeaponFusion", "version": "1.8.1", "file": "memory_patches.lua", "sha256": "ebffce4a98c26ee034d33538391ec7eb4855cca41d6275d728513594e44fefb1", "first_line": 13, "last_line": 18, "game_build": "1.143476"},
+     "patch_id": "skip_returning_to_owner"}
+  ]
+}

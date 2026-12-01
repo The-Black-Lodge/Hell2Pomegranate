@@ -42,6 +42,7 @@ run() { # run NAME COMMAND...: each test has its own folder
 
 run safety /usr/bin/perl "$REPO/tests/safety.pl"
 run unit "$REPO/build/h2_tests"
+run memory_support /usr/bin/perl "$REPO/tests/memory_support.pl"
 run scripts /bin/bash "$REPO/tests/scripts.sh"
 run build /bin/bash "$REPO/tests/build.sh"
 
