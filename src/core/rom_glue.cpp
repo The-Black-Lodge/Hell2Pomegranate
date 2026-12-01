@@ -106,7 +106,8 @@ static void warn_windows_native_mods()
 		{
 			list += std::format(" and {} more", files.size() - 3);
 		}
-		LOG(WARNING) << mod << " ships Windows-native code (" << list << "), which can't run on macOS; parts of it won't work.";
+		LOG(WARNING) << mod << " includes Windows programs or libraries (" << list
+		             << "). Those parts cannot run on macOS.";
 	}
 }
 

@@ -111,7 +111,7 @@ static void open_console(const char *dir, const char *log_path) {
 	char *script_text = h2_console_script(log_path, getpid());
 	char *settings_text = script ? h2_console_settings(script) : NULL;
 	if (!script || !settings || !script_text || !settings_text) {
-		logf_("console: cannot open. The path of the log folder can have characters that are not safe, or there is not sufficient memory.");
+		logf_("console: cannot open. The log folder path is not safe, or there is not enough memory.");
 	} else if (save_text(script, script_text) && save_text(settings, settings_text)) {
 		if (chmod(script, 0755) != 0) {
 			logf_("console: cannot run %s: %s", script, strerror(errno));
@@ -119,7 +119,7 @@ static void open_console(const char *dir, const char *log_path) {
 			pid_t pid;
 			char *argv[] = {"/usr/bin/open", settings, NULL};
 			int rc = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
-			logf_("console: open Terminal -> %s", rc == 0 ? "spawned" : strerror(rc));
+			logf_("console: open Terminal: %s", rc == 0 ? "started" : strerror(rc));
 		}
 	}
 	free(script);

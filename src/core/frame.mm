@@ -91,7 +91,7 @@ extern "C" void h2_overlay_build_frame(void) {
 	static bool warned_exception;
 	if (!warned_exception && abi::__cxa_current_exception_type()) {
 		warned_exception = true;
-		logf_("warning: a C++ exception (%s) is still registered as caught on the main thread; something raised a Lua error inside a C++ catch handler (#19)",
+		logf_("warning: a C++ exception (%s) is still marked as caught on the main thread. A Lua error ran inside a C++ catch (#19)",
 			abi::__cxa_current_exception_type()->name());
 	}
 	if (!g_ready && !init_imgui()) return;
