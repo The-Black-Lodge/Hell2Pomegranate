@@ -1,299 +1,220 @@
-// h2macos: borrowed from ReturnOfModdingBase src/gui/widgets/imgui_hotkey.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// h2macos ImGui hotkey widgets. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 #include "input/hotkey.hpp"
-#include "input/win32_keys.hpp" // h2macos: VK_* codes and strcpy_s (MSVC got them from <windows.h>)
+#include "input/win32_keys.hpp"
 
 namespace ImGui
 {
-	const char* const key_names[] = {"Unknown", "VK_LBUTTON", "VK_RBUTTON", "VK_CANCEL", "VK_MBUTTON", "VK_XBUTTON1", "VK_XBUTTON2", "Unknown", "VK_BACK", "VK_TAB", "Unknown", "Unknown", "VK_CLEAR", "VK_RETURN", "Unknown", "Unknown", "VK_SHIFT", "VK_CONTROL", "VK_MENU", "VK_PAUSE", "VK_CAPITAL", "VK_KANA", "Unknown", "VK_JUNJA", "VK_FINAL", "VK_KANJI", "Unknown", "VK_ESCAPE", "VK_CONVERT", "VK_NONCONVERT", "VK_ACCEPT", "VK_MODECHANGE", "VK_SPACE", "VK_PRIOR", "VK_NEXT", "VK_END", "VK_HOME", "VK_LEFT", "VK_UP", "VK_RIGHT", "VK_DOWN", "VK_SELECT", "VK_PRINT", "VK_EXECUTE", "VK_SNAPSHOT", "VK_INSERT", "VK_DELETE", "VK_HELP", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "VK_LWIN", "VK_RWIN", "VK_APPS", "Unknown", "VK_SLEEP", "VK_NUMPAD0", "VK_NUMPAD1", "VK_NUMPAD2", "VK_NUMPAD3", "VK_NUMPAD4", "VK_NUMPAD5", "VK_NUMPAD6", "VK_NUMPAD7", "VK_NUMPAD8", "VK_NUMPAD9", "VK_MULTIPLY", "VK_ADD", "VK_SEPARATOR", "VK_SUBTRACT", "VK_DECIMAL", "VK_DIVIDE", "VK_F1", "VK_F2", "VK_F3", "VK_F4", "VK_F5", "VK_F6", "VK_F7", "VK_F8", "VK_F9", "VK_F10", "VK_F11", "VK_F12", "VK_F13", "VK_F14", "VK_F15", "VK_F16", "VK_F17", "VK_F18", "VK_F19", "VK_F20", "VK_F21", "VK_F22", "VK_F23", "VK_F24", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "VK_NUMLOCK", "VK_SCROLL", "VK_OEM_NEC_EQUAL", "VK_OEM_FJ_MASSHOU", "VK_OEM_FJ_TOUROKU", "VK_OEM_FJ_LOYA", "VK_OEM_FJ_ROYA", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "VK_LSHIFT", "VK_RSHIFT", "VK_LCONTROL", "VK_RCONTROL", "VK_LMENU", "VK_RMENU"};
+	// Display names for Windows virtual-key codes mods already store and show.
+	inline const char* const key_names[] = {
+	    "Unknown", "VK_LBUTTON", "VK_RBUTTON", "VK_CANCEL", "VK_MBUTTON", "VK_XBUTTON1", "VK_XBUTTON2", "Unknown", "VK_BACK",
+	    "VK_TAB", "Unknown", "Unknown", "VK_CLEAR", "VK_RETURN", "Unknown", "Unknown", "VK_SHIFT", "VK_CONTROL", "VK_MENU",
+	    "VK_PAUSE", "VK_CAPITAL", "VK_KANA", "Unknown", "VK_JUNJA", "VK_FINAL", "VK_KANJI", "Unknown", "VK_ESCAPE",
+	    "VK_CONVERT", "VK_NONCONVERT", "VK_ACCEPT", "VK_MODECHANGE", "VK_SPACE", "VK_PRIOR", "VK_NEXT", "VK_END", "VK_HOME",
+	    "VK_LEFT", "VK_UP", "VK_RIGHT", "VK_DOWN", "VK_SELECT", "VK_PRINT", "VK_EXECUTE", "VK_SNAPSHOT", "VK_INSERT",
+	    "VK_DELETE", "VK_HELP", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "Unknown", "Unknown", "Unknown", "Unknown",
+	    "Unknown", "Unknown", "Unknown", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q",
+	    "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "VK_LWIN", "VK_RWIN", "VK_APPS", "Unknown", "VK_SLEEP", "VK_NUMPAD0",
+	    "VK_NUMPAD1", "VK_NUMPAD2", "VK_NUMPAD3", "VK_NUMPAD4", "VK_NUMPAD5", "VK_NUMPAD6", "VK_NUMPAD7", "VK_NUMPAD8",
+	    "VK_NUMPAD9", "VK_MULTIPLY", "VK_ADD", "VK_SEPARATOR", "VK_SUBTRACT", "VK_DECIMAL", "VK_DIVIDE", "VK_F1", "VK_F2",
+	    "VK_F3", "VK_F4", "VK_F5", "VK_F6", "VK_F7", "VK_F8", "VK_F9", "VK_F10", "VK_F11", "VK_F12", "VK_F13", "VK_F14",
+	    "VK_F15", "VK_F16", "VK_F17", "VK_F18", "VK_F19", "VK_F20", "VK_F21", "VK_F22", "VK_F23", "VK_F24", "Unknown",
+	    "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "VK_NUMLOCK", "VK_SCROLL",
+	    "VK_OEM_NEC_EQUAL", "VK_OEM_FJ_MASSHOU", "VK_OEM_FJ_TOUROKU", "VK_OEM_FJ_LOYA", "VK_OEM_FJ_ROYA", "Unknown",
+	    "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "Unknown", "VK_LSHIFT", "VK_RSHIFT",
+	    "VK_LCONTROL", "VK_RCONTROL", "VK_LMENU", "VK_RMENU"};
 
-	inline std::pair<bool, uint8_t> Hotkey_simple(const char* label, uint8_t current_hotkey, std::optional<ImVec2> size_arg)
+	namespace hotkey_detail
 	{
-		ImGuiWindow* window = ImGui::GetCurrentWindow();
-		if (window->SkipItems)
+		struct layout
 		{
-			return {false, current_hotkey};
-		}
+			ImGuiID id;
+			ImVec2 label_size;
+			ImVec2 size;
+			ImRect frame_bb;
+			ImRect total_bb;
+		};
 
-		ImGuiContext& g         = *GImGui;
-		ImGuiIO& io             = g.IO;
-		const ImGuiStyle& style = g.Style;
-
-		const ImGuiID id        = window->GetID(label);
-		const ImVec2 label_size = ImGui::CalcTextSize(label, NULL, true);
-		if (!size_arg.has_value())
+		inline const char* name_for_vk(uint8_t vk)
 		{
-			size_arg = ImVec2();
-		}
-		ImVec2 size = ImGui::CalcItemSize(*size_arg, ImGui::CalcItemWidth(), label_size.y + style.FramePadding.y * 2.0f);
-		const ImRect frame_bb(window->DC.CursorPos + ImVec2(label_size.x + style.ItemInnerSpacing.x, 0.0f), window->DC.CursorPos + size);
-		const ImRect total_bb(window->DC.CursorPos, frame_bb.Max);
-
-		ImGui::ItemSize(total_bb, style.FramePadding.y);
-		if (!ImGui::ItemAdd(total_bb, id, 0, ImGuiItemFlags_Inputable))
-		{
-			return {false, current_hotkey};
-		}
-
-		bool focus_requested = g.ActiveId == id;
-		//const bool focus_requested = ImGui::FocusableItemRegister(window, g.ActiveId == id, false);
-		//const bool focus_requested_by_code = focus_requested && (window->FocusIdxAllCounter == window->FocusIdxAllRequestCurrent);
-
-		const bool hovered = ImGui::ItemHoverable(frame_bb, id, g.LastItemData.InFlags);
-
-		if (hovered)
-		{
-			ImGui::SetHoveredID(id);
-			g.MouseCursor = ImGuiMouseCursor_TextInput;
-		}
-
-		const bool user_clicked = hovered && io.MouseClicked[0];
-
-		if (focus_requested || user_clicked)
-		{
-			if (g.ActiveId != id)
+			constexpr auto count = sizeof(key_names) / sizeof(key_names[0]);
+			if (vk >= count)
 			{
-				// Start edition
-				//memset(io.MouseDown, 0, sizeof(io.MouseDown));
-				memset(io.KeysDown, 0, sizeof(io.KeysDown));
-				current_hotkey = 0;
+				return "Unknown";
 			}
-			ImGui::SetActiveID(id, window);
-			ImGui::FocusWindow(window);
+			return key_names[vk];
 		}
-		else if (io.MouseClicked[0])
+
+		inline bool begin_item(const char* label, const ImVec2& size_arg, layout& out)
 		{
-			// Release focus when we click outside
-			if (g.ActiveId == id)
+			ImGuiWindow* window = ImGui::GetCurrentWindow();
+			if (window->SkipItems)
+			{
+				return false;
+			}
+
+			ImGuiContext& g         = *GImGui;
+			const ImGuiStyle& style = g.Style;
+			out.id                  = window->GetID(label);
+			out.label_size          = ImGui::CalcTextSize(label, NULL, true);
+			out.size                = ImGui::CalcItemSize(size_arg, ImGui::CalcItemWidth(), out.label_size.y + style.FramePadding.y * 2.0f);
+			out.frame_bb            = ImRect(window->DC.CursorPos + ImVec2(out.label_size.x + style.ItemInnerSpacing.x, 0.0f),
+			                                 window->DC.CursorPos + out.size);
+			out.total_bb            = ImRect(window->DC.CursorPos, out.frame_bb.Max);
+
+			ImGui::ItemSize(out.total_bb, style.FramePadding.y);
+			return ImGui::ItemAdd(out.total_bb, out.id, 0, ImGuiItemFlags_Inputable);
+		}
+
+		inline bool update_focus(const layout& item, bool& start_edit)
+		{
+			ImGuiContext& g    = *GImGui;
+			ImGuiIO& io        = g.IO;
+			ImGuiWindow* win   = ImGui::GetCurrentWindow();
+			const bool hovered = ImGui::ItemHoverable(item.frame_bb, item.id, g.LastItemData.InFlags);
+			start_edit         = false;
+
+			if (hovered)
+			{
+				ImGui::SetHoveredID(item.id);
+				g.MouseCursor = ImGuiMouseCursor_TextInput;
+			}
+
+			const bool focus_requested = g.ActiveId == item.id;
+			const bool user_clicked    = hovered && io.MouseClicked[0];
+			if (focus_requested || user_clicked)
+			{
+				if (g.ActiveId != item.id)
+				{
+					std::memset(io.KeysDown, 0, sizeof(io.KeysDown));
+					start_edit = true;
+				}
+				ImGui::SetActiveID(item.id, win);
+				ImGui::FocusWindow(win);
+			}
+			else if (io.MouseClicked[0] && g.ActiveId == item.id)
 			{
 				ImGui::ClearActiveID();
 			}
+			return g.ActiveId == item.id;
 		}
 
-		bool value_changed = false;
-		auto key           = current_hotkey;
-
-		if (g.ActiveId == id)
+		inline bool capture_key(uint8_t& key)
 		{
-			/*for (auto i = 0; i < 5; i++)
+			ImGuiIO& io  = GImGui->IO;
+			bool changed = false;
+
+			for (int vk = VK_BACK; vk <= VK_RMENU; ++vk)
 			{
-				if (io.MouseDown[i])
+				if (io.KeysDown[vk])
 				{
-					switch (i)
-					{
-					case 0: key = VK_LBUTTON; break;
-					case 1: key = VK_RBUTTON; break;
-					case 2: key = VK_MBUTTON; break;
-					case 3: key = VK_XBUTTON1; break;
-					case 4: key = VK_XBUTTON2; break;
-					}
-					value_changed = true;
+					key     = static_cast<uint8_t>(vk);
+					changed = true;
 					ImGui::ClearActiveID();
-				}
-			}*/
-			if (!value_changed)
-			{
-				for (auto i = VK_BACK; i <= VK_RMENU; i++)
-				{
-					if (io.KeysDown[i])
-					{
-						key           = i;
-						value_changed = true;
-						ImGui::ClearActiveID();
-					}
+					break;
 				}
 			}
 
 			if (IsKeyPressedMap(ImGuiKey_Escape))
 			{
-				current_hotkey = 0;
+				key = 0;
 				ImGui::ClearActiveID();
+				return true;
 			}
-			else
+			return changed;
+		}
+
+		inline void draw(const char* label, const layout& item, uint8_t key, bool editing)
+		{
+			ImGuiContext& g         = *GImGui;
+			const ImGuiStyle& style = g.Style;
+			char text[64]           = "None";
+
+			ImGui::RenderFrame(item.frame_bb.Min, item.frame_bb.Max, (ImColor)style.Colors[ImGuiCol_FrameBg], true, style.FrameRounding);
+			if (key != 0 && !editing)
 			{
-				current_hotkey = key;
+				strcpy_s(text, name_for_vk(key));
+			}
+			else if (editing)
+			{
+				strcpy_s(text, "<Press a key>");
+			}
+
+			const ImRect clip(item.frame_bb.Min.x, item.frame_bb.Min.y, item.frame_bb.Min.x + item.size.x, item.frame_bb.Min.y + item.size.y);
+			ImGui::RenderTextClipped(item.frame_bb.Min + style.FramePadding,
+			                         item.frame_bb.Max - style.FramePadding,
+			                         text,
+			                         NULL,
+			                         NULL,
+			                         style.ButtonTextAlign,
+			                         &clip);
+			if (item.label_size.x > 0)
+			{
+				ImGui::RenderText(ImVec2(item.total_bb.Min.x, item.frame_bb.Min.y + style.FramePadding.y), label);
 			}
 		}
+	} // namespace hotkey_detail
 
-		// Render
-		// Select which buffer we are going to display. When ImGuiInputTextFlags_NoLiveEdit is Set 'buf' might still be the old value. We Set buf to NULL to prevent accidental usage from now on.
-
-		char buf_display[64] = "None";
-
-		ImGui::RenderFrame(frame_bb.Min, frame_bb.Max, (ImColor)style.Colors[ImGuiCol_FrameBg], true, style.FrameRounding);
-
-		if (current_hotkey != 0 && g.ActiveId != id)
+	inline std::pair<bool, uint8_t> Hotkey_simple(const char* label, uint8_t current_hotkey, std::optional<ImVec2> size_arg)
+	{
+		hotkey_detail::layout item{};
+		if (!size_arg.has_value())
 		{
-			strcpy_s(buf_display, key_names[current_hotkey]);
+			size_arg = ImVec2();
 		}
-		else if (g.ActiveId == id)
+		if (!hotkey_detail::begin_item(label, *size_arg, item))
 		{
-			strcpy_s(buf_display, "<Press a key>");
+			return {false, current_hotkey};
 		}
 
-		const ImRect clip_rect(frame_bb.Min.x, frame_bb.Min.y, frame_bb.Min.x + size.x, frame_bb.Min.y + size.y); // Not using frame_bb.Max because we have adjusted size
-		ImVec2 render_pos = frame_bb.Min + style.FramePadding;
-		ImGui::RenderTextClipped(frame_bb.Min + style.FramePadding,
-		                         frame_bb.Max - style.FramePadding,
-		                         buf_display,
-		                         NULL,
-		                         NULL,
-		                         style.ButtonTextAlign,
-		                         &clip_rect);
-		//RenderTextClipped(frame_bb.Min + style.FramePadding, frame_bb.Max - style.FramePadding, buf_display, NULL, NULL, GetColorU32(ImGuiCol_Text), style.ButtonTextAlign, &clip_rect);
-		//draw_window->DrawList->AddText(g.Font, g.FontSize, render_pos, GetColorU32(ImGuiCol_Text), buf_display, NULL, 0.0f, &clip_rect);
-
-		if (label_size.x > 0)
+		bool start_edit    = false;
+		const bool editing = hotkey_detail::update_focus(item, start_edit);
+		if (start_edit)
 		{
-			ImGui::RenderText(ImVec2(total_bb.Min.x, frame_bb.Min.y + style.FramePadding.y), label);
+			current_hotkey = 0;
 		}
 
+		bool value_changed = false;
+		if (editing)
+		{
+			uint8_t key    = current_hotkey;
+			value_changed  = hotkey_detail::capture_key(key);
+			current_hotkey = key;
+		}
+
+		hotkey_detail::draw(label, item, current_hotkey, editing);
 		return {value_changed, current_hotkey};
 	}
 
 	inline bool Hotkey(const char* label, big::hotkey& hotkey_data, const ImVec2& size_arg = {})
 	{
-		ImGuiWindow* window = ImGui::GetCurrentWindow();
-		if (window->SkipItems)
+		hotkey_detail::layout item{};
+		if (!hotkey_detail::begin_item(label, size_arg, item))
 		{
 			return false;
 		}
 
-		ImGuiContext& g         = *GImGui;
-		ImGuiIO& io             = g.IO;
-		const ImGuiStyle& style = g.Style;
-
-		const ImGuiID id        = window->GetID(label);
-		const ImVec2 label_size = ImGui::CalcTextSize(label, NULL, true);
-		ImVec2 size = ImGui::CalcItemSize(size_arg, ImGui::CalcItemWidth(), label_size.y + style.FramePadding.y * 2.0f);
-		const ImRect frame_bb(window->DC.CursorPos + ImVec2(label_size.x + style.ItemInnerSpacing.x, 0.0f), window->DC.CursorPos + size);
-		const ImRect total_bb(window->DC.CursorPos, frame_bb.Max);
-
-		ImGui::ItemSize(total_bb, style.FramePadding.y);
-		if (!ImGui::ItemAdd(total_bb, id, 0, ImGuiItemFlags_Inputable))
+		bool start_edit    = false;
+		const bool editing = hotkey_detail::update_focus(item, start_edit);
+		if (start_edit)
 		{
-			return false;
-		}
-
-		bool focus_requested = g.ActiveId == id;
-		//const bool focus_requested = ImGui::FocusableItemRegister(window, g.ActiveId == id, false);
-		//const bool focus_requested_by_code = focus_requested && (window->FocusIdxAllCounter == window->FocusIdxAllRequestCurrent);
-
-		const bool hovered = ImGui::ItemHoverable(frame_bb, id, g.LastItemData.InFlags);
-
-		if (hovered)
-		{
-			ImGui::SetHoveredID(id);
-			g.MouseCursor = ImGuiMouseCursor_TextInput;
-		}
-
-		const bool user_clicked = hovered && io.MouseClicked[0];
-
-		if (focus_requested || user_clicked)
-		{
-			if (g.ActiveId != id)
-			{
-				// Start edition
-				//memset(io.MouseDown, 0, sizeof(io.MouseDown));
-				memset(io.KeysDown, 0, sizeof(io.KeysDown));
-				hotkey_data.set_vk_value(0);
-			}
-			ImGui::SetActiveID(id, window);
-			ImGui::FocusWindow(window);
-		}
-		else if (io.MouseClicked[0])
-		{
-			// Release focus when we click outside
-			if (g.ActiveId == id)
-			{
-				ImGui::ClearActiveID();
-			}
+			hotkey_data.set_vk_value(0);
 		}
 
 		bool value_changed = false;
-		auto key           = hotkey_data.get_vk_value();
-
-		if (g.ActiveId == id)
+		if (editing)
 		{
-			/*for (auto i = 0; i < 5; i++)
-			{
-				if (io.MouseDown[i])
-				{
-					switch (i)
-					{
-					case 0: key = VK_LBUTTON; break;
-					case 1: key = VK_RBUTTON; break;
-					case 2: key = VK_MBUTTON; break;
-					case 3: key = VK_XBUTTON1; break;
-					case 4: key = VK_XBUTTON2; break;
-					}
-					value_changed = true;
-					ImGui::ClearActiveID();
-				}
-			}*/
-			if (!value_changed)
-			{
-				for (auto i = VK_BACK; i <= VK_RMENU; i++)
-				{
-					if (io.KeysDown[i])
-					{
-						key           = i;
-						value_changed = true;
-						ImGui::ClearActiveID();
-					}
-				}
-			}
-
-			if (IsKeyPressedMap(ImGuiKey_Escape))
-			{
-				hotkey_data.set_vk_value(0);
-				ImGui::ClearActiveID();
-			}
-			else
-			{
-				hotkey_data.set_vk_value(key);
-			}
+			uint8_t key   = hotkey_data.get_vk_value();
+			value_changed = hotkey_detail::capture_key(key);
+			hotkey_data.set_vk_value(key);
 		}
 
-		// Render
-		// Select which buffer we are going to display. When ImGuiInputTextFlags_NoLiveEdit is Set 'buf' might still be the old value. We Set buf to NULL to prevent accidental usage from now on.
-
-		char buf_display[64] = "None";
-
-		ImGui::RenderFrame(frame_bb.Min, frame_bb.Max, (ImColor)style.Colors[ImGuiCol_FrameBg], true, style.FrameRounding);
-
-		if (hotkey_data.get_vk_value() != 0 && g.ActiveId != id)
-		{
-			strcpy_s(buf_display, key_names[hotkey_data.get_vk_value()]);
-		}
-		else if (g.ActiveId == id)
-		{
-			strcpy_s(buf_display, "<Press a key>");
-		}
-
-		const ImRect clip_rect(frame_bb.Min.x, frame_bb.Min.y, frame_bb.Min.x + size.x, frame_bb.Min.y + size.y); // Not using frame_bb.Max because we have adjusted size
-		ImVec2 render_pos = frame_bb.Min + style.FramePadding;
-		ImGui::RenderTextClipped(frame_bb.Min + style.FramePadding,
-		                         frame_bb.Max - style.FramePadding,
-		                         buf_display,
-		                         NULL,
-		                         NULL,
-		                         style.ButtonTextAlign,
-		                         &clip_rect);
-		//RenderTextClipped(frame_bb.Min + style.FramePadding, frame_bb.Max - style.FramePadding, buf_display, NULL, NULL, GetColorU32(ImGuiCol_Text), style.ButtonTextAlign, &clip_rect);
-		//draw_window->DrawList->AddText(g.Font, g.FontSize, render_pos, GetColorU32(ImGuiCol_Text), buf_display, NULL, 0.0f, &clip_rect);
-
-		if (label_size.x > 0)
-		{
-			ImGui::RenderText(ImVec2(total_bb.Min.x, frame_bb.Min.y + style.FramePadding.y), label);
-		}
-
+		hotkey_detail::draw(label, item, hotkey_data.get_vk_value(), editing);
 		if (value_changed)
 		{
 			big::hotkey::save_hotkeys_if_needed();
 		}
-
 		return value_changed;
 	}
 } // namespace ImGui
