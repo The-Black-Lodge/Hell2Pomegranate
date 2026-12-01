@@ -5,7 +5,7 @@ use warnings;
 use File::Find qw(find);
 
 my $repo = $ENV{REPO} // die "REPO is not set\n";
-my $root = "$repo/src/core";
+my @roots = ("$repo/src/core", "$repo/src/seams/h2macos");
 my $failed = 0;
 
 my @contractions = qw(
@@ -35,13 +35,15 @@ sub check_file {
 	}
 }
 
-find({
-	wanted => sub {
-		return unless -f $_ && /\.(c|cpp|mm|h|hpp)$/;
-		check_file($File::Find::name);
-	},
-	no_chdir => 1,
-}, $root);
+for my $root (@roots) {
+	find({
+		wanted => sub {
+			return unless -f $_ && /\.(c|cpp|mm|h|hpp)$/;
+			check_file($File::Find::name);
+		},
+		no_chdir => 1,
+	}, $root);
+}
 
 # Protected markers that h2macmods and tests still need.
 my %need = (
@@ -61,7 +63,7 @@ find({
 		}
 	},
 	no_chdir => 1,
-}, $root);
+}, "$repo/src/core");
 for my $m (sort keys %need) {
 	if (!$need{$m}) {
 		print "missing protected marker: $m\n";

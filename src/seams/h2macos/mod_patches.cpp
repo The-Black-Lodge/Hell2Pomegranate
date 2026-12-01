@@ -89,7 +89,7 @@ namespace h2macos::mod_patches
 			if (at == std::string::npos || out.find(p.anchor, at + 1) != std::string::npos)
 			{
 				LOG(ERROR) << "Known mod patch not applied (" << p.source << "): " << p.file
-				           << " doesn't contain the expected text exactly once; the mod may have been updated";
+				           << " does not contain the expected text exactly once. The mod may have been updated.";
 				return false;
 			}
 			out.insert(at, p.insert_before_anchor);
