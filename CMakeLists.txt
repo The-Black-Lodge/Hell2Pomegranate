@@ -150,12 +150,14 @@ target_compile_options(h2_test_lua PRIVATE -w)
 add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
 	tests/unit/bits_string_tests.cpp
+	tests/unit/hooking_tests.cpp
 	tests/unit/hotkey_tests.cpp
 	tests/unit/loader_tests.cpp
 	tests/unit/logger_tests.cpp
 	tests/unit/path_tests.cpp
 	tests/unit/probe_log_tests.cpp
 	tests/unit/toml_tests.cpp
+
 
 	src/core/console.c
 	src/core/probe_log.c
@@ -166,6 +168,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	src/borrowed/rom/logger/logger.cpp
 	src/borrowed/rom/lua/bindings/toml/utilities/utilities.cpp
 	src/seams/h2macos/mod_patches.cpp
+	src/seams/hooks/hooking.cpp
 	src/seams/lua/bindings/memory_known_patterns.cpp
 	src/seams/paths/paths.cpp
 	src/seams/rom/rom.cpp)

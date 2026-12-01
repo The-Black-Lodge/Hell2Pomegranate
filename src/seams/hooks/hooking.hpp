@@ -1,8 +1,6 @@
-// h2macos platform seam for ReturnOfModdingBase src/hooks/hooking.hpp @ 693360501a.
-//
-// Same public shape: detour_hook_helper::add / add_now / add_queue / execute_queue, and
-// hooking::get_original<detour>(). Upstream detours with PolyHook2 (x86) while suspending other threads;
-// here every detour is a frida-gum replacement (ADR for #3), which patches safely without suspending.
+// h2macos-owned hooking seam. Public shape matches the loader API mods and seams expect:
+// detour_hook_helper::add / add_now / add_queue / execute_queue, and hooking::get_original<detour>().
+// Every detour is a frida-gum replacement (ADR for #3), which patches safely without suspending threads.
 // add and add_queue install when hooking is enabled (or at execute_queue), add_now installs immediately.
 #pragma once
 

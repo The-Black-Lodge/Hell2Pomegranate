@@ -1,4 +1,4 @@
-// h2macos platform seam for ReturnOfModdingBase src/hooks/hooking.cpp @ 693360501a: see the header.
+// h2macos-owned hooking seam: see the header.
 #include "hooks/hooking.hpp"
 
 #include "logger/logger.hpp"
