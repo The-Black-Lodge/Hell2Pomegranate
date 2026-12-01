@@ -2,7 +2,8 @@
 // Grew out of prototypes/09-injection/probe.c.
 #include "frida-gum.h"
 #include "console.h"
-// Logs to ~/Library/Logs/h2macos/probe.log
+// Logs to ~/Library/Logs/h2macos/probe-*.log (probe.log points at the current file)
+#include "probe_log.h"
 #include <dispatch/dispatch.h>
 #include <errno.h>
 #include <mach-o/dyld.h>
@@ -257,8 +258,7 @@ __attribute__((constructor)) static void h2macos_probe_init(void) {
 	// If the log can't be used, the game still starts, without the log and console. The standard error stream is the
 	// only place left to say so.
 	char *dir = h2_format("%s/Library/Logs/h2macos", home ? home : "/tmp");
-	char *path = dir ? h2_format("%s/probe.log", dir) : NULL;
-	if (dir) mkdir(dir, 0755);
+	char *path = dir ? h2_probe_log_begin(dir, getpid(), time(NULL)) : NULL;
 	g_logfile = path ? fopen(path, "a") : NULL;
 	if (g_logfile) redirect_std_streams(path);
 	else fprintf(stderr, "h2macos: cannot open the log %s: %s\n", path ? path : "", strerror(errno));
@@ -301,11 +301,13 @@ __attribute__((constructor)) static void h2macos_probe_init(void) {
 		int s = marks[i];
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)s * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 			logf_("heartbeat: main queue alive at +%ds, %u images loaded", s, _dyld_image_count());
+			if (path) h2_probe_log_trim(path, H2_PROBE_MAX_ONE, H2_PROBE_HEAD, H2_PROBE_TAIL);
 		});
 	}
 	if (g_logfile) open_console(dir, path);
+	if (path) h2_probe_log_trim(path, H2_PROBE_MAX_ONE, H2_PROBE_HEAD, H2_PROBE_TAIL);
 	free(dir);
-	free(path);
+	// Keep path for heartbeat trims; leak a few bytes for the process lifetime.
 	install_hooks(); // the Lua layer boots later, on entry to main() (see on_main_enter)
 	logf_("constructor done");
 }

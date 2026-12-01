@@ -114,6 +114,7 @@ target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header $<$<COMPILE
 add_library(h2macos SHARED
 	src/core/loader.c
 	src/core/console.c
+	src/core/probe_log.c
 	src/core/frame.mm
 	src/core/render.mm
 	src/core/input.mm)
@@ -150,8 +151,10 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
 	tests/unit/loader_tests.cpp
 	tests/unit/path_tests.cpp
+	tests/unit/probe_log_tests.cpp
 	tests/unit/toml_tests.cpp
 	src/core/console.c
+	src/core/probe_log.c
 	src/borrowed/rom/config/config.cpp
 	src/borrowed/rom/file_manager/file.cpp
 	src/borrowed/rom/file_manager/file_manager.cpp

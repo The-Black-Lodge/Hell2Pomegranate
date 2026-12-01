@@ -178,7 +178,7 @@ check "scripts never delete folders" 1 "" /usr/bin/xargs /usr/bin/grep -nE '(^|[
 check "scripts never use recursive delete helpers" 1 "" /usr/bin/grep -rnE 'remove[_]tree|rmtree|File::Path' "$REPO/scripts"
 check "the loader never deletes folders" 1 "" /usr/bin/grep -rnE 'filesystem::remove[_]all|system\([^)]*rm' "$REPO/src"
 found="$(/usr/bin/grep -rlE 'filesystem::remove\(|[^a-z_>.]unlink\(|[^a-z_>.]rmdir\(' "$REPO/src" | sed "s#^$REPO/##" | sort | tr '\n' ' ')"
-check "only these loader files can delete a file" 0 "" test "$found" = "src/borrowed/rom/logger/logger.cpp src/seams/paths/paths.cpp "
+check "only these loader files can delete a file" 0 "" test "$found" = "src/borrowed/rom/logger/logger.cpp src/core/probe_log.c src/seams/paths/paths.cpp "
 # with-temp-folder.pl may unlink and rmdir under the folder that it made. No other script may.
 perl_delete="$(/usr/bin/grep -lE '(^|[^[:alnum:]_])unlink[[:space:](]|([^[:alnum:]_])rmdir[[:space:](]' "$REPO"/scripts/* | sed "s#^$REPO/##" | sort | tr '\n' ' ')"
 check "only the temp-folder script may unlink or rmdir" 0 "" test "$perl_delete" = "scripts/with-temp-folder.pl "
