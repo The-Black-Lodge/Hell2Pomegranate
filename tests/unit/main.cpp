@@ -111,3 +111,7 @@ int main()
 	// Skip static destructors: the borrowed logger's need the loader's shutdown code.
 	std::_Exit(h2test::g_failed || h2test::tests().empty() ? 1 : 0);
 }
+
+// Linked by mod_state.c in the unit test binary. The real logger lives in loader.c.
+extern "C" void logf_(const char*, ...) {}
+

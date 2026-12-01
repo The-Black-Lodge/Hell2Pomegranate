@@ -9,8 +9,12 @@
 #include "lua_extensions/bindings/hades/audio.hpp"
 #include "lua_extensions/bindings/tolk/tolk.hpp"
 #include "discord/discord_presence.hpp"
+#include "mod_state.h"
 #include "overlay.h"
 #include "version.h"
+
+#include <ctime>
+#include <unistd.h>
 
 #ifndef H2_GIT_COMMIT
 #define H2_GIT_COMMIT "unknown"
@@ -111,13 +115,22 @@ std::recursive_mutex& h2_lua_mutex()
 	return big::lua_manager_extension::g_manager_mutex;
 }
 
+static time_t g_boot_start_unix = 0;
+
+static void log_mod_state(const char* mods)
+{
+	h2_log_mod_state(getpid(), g_boot_start_unix ? g_boot_start_unix : time(nullptr), H2MACOS_VERSION, mods);
+}
+
 static void rom_boot()
 {
 	using namespace big;
 
 	if (!rom::is_rom_enabled())
 	{
+		// Keep the old line for older log readers; the state line is authoritative for h2macmods.
 		logf_("rom: disabled by rom_enabled (environment or argument)");
+		log_mod_state("off");
 		return;
 	}
 
@@ -175,18 +188,28 @@ static void rom_boot()
 // Runs from the dylib constructor (C), so no exception may escape it.
 extern "C" void h2_rom_boot(void)
 {
+	g_boot_start_unix = time(nullptr);
+	log_mod_state("unknown");
 	try
 	{
 		rom_boot();
+		// When mods were disabled, rom_boot already wrote mods=off. Otherwise boot finished with mods on.
+		if (rom::is_rom_enabled())
+		{
+			log_mod_state("on");
+		}
+		// boot done alone must not mean mods are on; readers use the state line.
 		logf_("rom: boot done");
 	}
 	catch (const std::exception& e)
 	{
 		logf_("rom: boot failed: %s", e.what());
+		log_mod_state("failed");
 	}
 	catch (...)
 	{
 		logf_("rom: boot failed: unknown exception");
+		log_mod_state("failed");
 	}
 	Logger::FlushQueue();
 }
