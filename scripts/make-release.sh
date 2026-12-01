@@ -1,14 +1,16 @@
 #!/bin/bash
 # Build, check, and optionally sign one h2macos release package. Never publishes.
 # Never changes the game, mods, or this checkout (except reading). Automatic tests
-# use --from-dylib and a temporary key. The LGPL source package is a separate ticket.
+# use --from-dylib, --frida-source, and a temporary key.
 #
 # Usage:
 #   scripts/make-release.sh COMMIT OUTPUT-FOLDER [--key KEY] [--skip-tests]
-#                          [--from-dylib PATH] [--min-h2macmods VER] [--number N]
+#                          [--from-dylib PATH] [--frida-source DIR]
+#                          [--min-h2macmods VER] [--number N]
 #
 # OUTPUT-FOLDER must not exist. --key is required to write release-data.signed.
 # Without --key, the script still writes the checked files and release-data.json.
+# The LGPL source package is written under OUTPUT/lgpl-package.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -17,11 +19,12 @@ OUTPUT=""
 KEY=""
 SKIP_TESTS=0
 FROM_DYLIB=""
+FRIDA_SOURCE=""
 MIN_H2MACMODS="0.1.0"
 NUMBER=1
 
 usage() {
-	echo "usage: $0 COMMIT OUTPUT-FOLDER [--key KEY] [--skip-tests] [--from-dylib PATH] [--min-h2macmods VER] [--number N]" >&2
+	echo "usage: $0 COMMIT OUTPUT-FOLDER [--key KEY] [--skip-tests] [--from-dylib PATH] [--frida-source DIR] [--min-h2macmods VER] [--number N]" >&2
 	exit 2
 }
 
@@ -34,6 +37,7 @@ while [ $# -gt 0 ]; do
 		--key) [ $# -ge 2 ] || usage; KEY="$2"; shift 2 ;;
 		--skip-tests) SKIP_TESTS=1; shift ;;
 		--from-dylib) [ $# -ge 2 ] || usage; FROM_DYLIB="$2"; shift 2 ;;
+		--frida-source) [ $# -ge 2 ] || usage; FRIDA_SOURCE="$2"; shift 2 ;;
 		--min-h2macmods) [ $# -ge 2 ] || usage; MIN_H2MACMODS="$2"; shift 2 ;;
 		--number) [ $# -ge 2 ] || usage; NUMBER="$2"; shift 2 ;;
 		*) usage ;;
@@ -161,10 +165,20 @@ BASE_URL="https://github.com/The-Black-Lodge/h2macos/releases/download/v${VERSIO
 
 printf '%s  libsdkencryptedappticket.dylib\n' "$SHA" > "$OUTPUT/libsdkencryptedappticket.dylib.sha256"
 
+# LGPL source and rebuild package (LEGAL-04). Tests pass --frida-source and skip download.
+LGPL_ARGS=("$FULL_COMMIT" "$OUTPUT/lgpl-package" --release-url "$BASE_URL")
+if [ -n "$FRIDA_SOURCE" ]; then
+	LGPL_ARGS+=(--frida-source "$FRIDA_SOURCE" --skip-download)
+fi
+"$REPO/scripts/make-lgpl-package.sh" "${LGPL_ARGS[@]}"
+cp "$OUTPUT/lgpl-package/LGPL-SOURCE.txt" "$OUTPUT/LGPL-SOURCE.txt"
+cp "$OUTPUT/lgpl-package/LGPL-SOURCE.txt" "$OUTPUT/notices/LGPL-SOURCE.txt"
+
 "$REPO/scripts/check-private-paths.sh" \
 	"$OUTPUT/release-data.json" \
 	"$OUTPUT/h2macos-memory-support.json" \
-	"$OUTPUT/libsdkencryptedappticket.dylib.sha256"
+	"$OUTPUT/libsdkencryptedappticket.dylib.sha256" \
+	"$OUTPUT/LGPL-SOURCE.txt"
 
 if [ -n "$KEY" ]; then
 	# Sign with namespace h2macos-release (see h2macmods docs/release-data.md).

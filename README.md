@@ -26,7 +26,7 @@ Related docs:
 - Mod state line: [docs/mod-state.md](docs/mod-state.md)
 - Writing style: [docs/writing-style.md](docs/writing-style.md)
 
-**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, memory-support JSON, and optional signed release data. It does not publish.
+**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish.
 
 **Prototype.** These Hell2Modding mods have run on Mac: JowdayDamageMeter, BoonBuddy, Perfectoinist, BanManager, PonyMenu, WeaponFusion, AspectYoungMel, and Zagreus Journey. Core template libraries and their ImGui menus also run.
 
@@ -124,7 +124,7 @@ Each source dependency has a fixed commit or SHA-256. Rust packages use a lock f
 scripts/build-clean.sh COMMIT OUTPUT-FOLDER
 ```
 
-This uses a clean copy in a temporary folder. It stops if a tool differs from `cmake/release-tools.cmake`. It stops if the library has a private Mac path. It does not sign or share files. The LGPL source package is not complete yet (separate ticket).
+This uses a clean copy in a temporary folder. It stops if a tool differs from `cmake/release-tools.cmake`. It stops if the library has a private Mac path. It does not sign or share files.
 
 ```sh
 scripts/make-release.sh COMMIT OUTPUT-FOLDER --key /path/to/ed25519-key
@@ -180,7 +180,15 @@ MIT License. Copyright (c) 2026 Jen Guerra. See [LICENSE](LICENSE).
 
 Third-party notices stay in [notices/](notices/) and under `src/borrowed/`. Do not change the license of work from others.
 
-Some dependencies use LGPL or related terms (for example frida-gum / wxWindows). A complete LGPL source and rebuild package is tracked in a separate ticket. Rebuild steps for the loader itself are the clean-build and make-release commands above, with the pinned tools in `cmake/release-tools.cmake`.
+frida-gum uses the wxWindows Library Licence (LGPL 2 with exception). For each release, including test builds, build the matching source package:
+
+```sh
+scripts/make-lgpl-package.sh COMMIT OUTPUT-FOLDER
+```
+
+That package includes the exact frida-gum source pin from `cmake/lgpl-sources.txt`, the h2macos tree for that commit, license texts, and `REBUILD.md`. It does not include game or Valve files. Users rebuild with their own Hades II.app. `scripts/make-release.sh` writes the same package under `OUTPUT/lgpl-package/` and puts `LGPL-SOURCE.txt` next to the dylib notices.
+
+**Do not share the LGPL package before Jowday approves the test builds.** A change-and-run check of each LGPL part is a separate ticket.
 
 ## Security
 

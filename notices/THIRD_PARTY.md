@@ -39,3 +39,5 @@ This folder goes with every dylib release. h2macmods keeps these files after it 
 | lovely-lib | MIT | Rust static lib; include Rust standard library notices from that toolchain |
 
 A package license label alone is not enough. Before each release, compare the final dylib inputs with this list and stop if a notice is missing. `scripts/check-notices.sh` checks the required files in this folder.
+
+The LGPL-related source package (frida-gum exact source plus rebuild files) is built with `scripts/make-lgpl-package.sh`. Pins live in `cmake/lgpl-sources.txt`. Each release folder should include `LGPL-SOURCE.txt` with an https Source line.

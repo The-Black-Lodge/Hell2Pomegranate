@@ -18,7 +18,7 @@ The command builds and runs all automatic tests. It fails if a test fails. It do
 | `text_core.pl` | Em dashes and contractions in `src/core` and `src/seams/h2macos` string literals; protected log markers |
 | `text.pl` | Writing-style checks on README, glossary, ADRs, and agent docs (em dashes, contractions, long sentences, links, warnings) |
 | `scripts.sh` | `install.sh` and `uninstall.sh`, with invented files |
-| `build.sh` | The checks of build inputs, tools, the game library, private paths, notices, and the release package scripts |
+| `build.sh` | The checks of build inputs, tools, the game library, private paths, notices, release package scripts, and the LGPL source package |
 
 Each group of tests uses new temporary folders, which include its home folder. macOS uses the rules in `sandbox.sb` to stop these actions:
 
