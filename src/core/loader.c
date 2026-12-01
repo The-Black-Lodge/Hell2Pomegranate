@@ -4,7 +4,14 @@
 #include "console.h"
 // Logs to ~/Library/Logs/h2macos/probe-*.log (probe.log points at the current file)
 #include "probe_log.h"
+#include "version.h"
+#ifndef H2_GIT_COMMIT
+#define H2_GIT_COMMIT "unknown"
+#endif
 #include <dispatch/dispatch.h>
+
+// So `strings` can show the version without starting the game.
+__attribute__((used)) static const char h2macos_version_stamp[] = "h2macos-version:" H2MACOS_VERSION;
 #include <errno.h>
 #include <mach-o/dyld.h>
 #include <signal.h>
@@ -268,7 +275,7 @@ __attribute__((constructor)) static void h2macos_probe_init(void) {
 	_NSGetExecutablePath(NULL, &sz);
 	char *exe = malloc(sz + 1);
 	if (exe && _NSGetExecutablePath(exe, &sz) != 0) { free(exe); exe = NULL; }
-	logf_("==== h2macos loader ====");
+	logf_("==== h2macos loader %s (commit %s) ====", H2MACOS_VERSION, H2_GIT_COMMIT);
 	logf_("executable: %s", exe ? exe : "cannot read the path");
 	free(exe);
 	logf_("arch: %s", 

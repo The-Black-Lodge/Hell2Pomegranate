@@ -1,6 +1,7 @@
 #include "test.hpp"
 
 #include "probe_log.h"
+#include "version.h"
 
 #include <fcntl.h>
 #include <string>
@@ -153,4 +154,12 @@ TEST("a folder that cannot be used still lets begin fail without crashing")
 {
 	CHECK(h2_probe_log_begin("/dev/null/not-a-dir", 1, time(nullptr)) == nullptr);
 	CHECK(h2_probe_log_begin(nullptr, 1, time(nullptr)) == nullptr);
+}
+
+TEST("h2macos has one SemVer version constant")
+{
+	const std::string version = H2MACOS_VERSION;
+	CHECK(version.find('.') != std::string::npos);
+	CHECK(version.rfind("0.", 0) == 0 || version.rfind("1.", 0) == 0);
+	CHECK(version.find('+') == std::string::npos);
 }

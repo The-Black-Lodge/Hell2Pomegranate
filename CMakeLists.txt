@@ -108,7 +108,7 @@ execute_process(COMMAND git describe --always --dirty --abbrev=7 WORKING_DIRECTO
 if(NOT H2_GIT_COMMIT)
 	set(H2_GIT_COMMIT unknown)
 endif()
-set_source_files_properties(src/core/rom_glue.cpp PROPERTIES COMPILE_DEFINITIONS "H2_GIT_COMMIT=\"${H2_GIT_COMMIT}\"")
+set_source_files_properties(src/core/rom_glue.cpp src/core/loader.c PROPERTIES COMPILE_DEFINITIONS "H2_GIT_COMMIT=\"${H2_GIT_COMMIT}\"")
 target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
 
 add_library(h2macos SHARED

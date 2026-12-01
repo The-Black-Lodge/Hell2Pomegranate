@@ -10,6 +10,11 @@
 #include "lua_extensions/bindings/tolk/tolk.hpp"
 #include "discord/discord_presence.hpp"
 #include "overlay.h"
+#include "version.h"
+
+#ifndef H2_GIT_COMMIT
+#define H2_GIT_COMMIT "unknown"
+#endif
 
 #include <config/config.hpp>
 #include <file_manager/file_manager.hpp>
@@ -137,7 +142,8 @@ static void rom_boot()
 	} g_logger_cleanup;
 	// Hell2Modding main.cpp:3325-3326 logs the project name, then "Build v{} (Commit {})".
 	LOG(INFO) << rom::g_project_name;
-	LOGF(INFO, "Build v{} (Commit {}) - h2macos, the macOS loader for Hades II", big::version::VERSION_NUMBER, H2_GIT_COMMIT);
+	LOGF(INFO, "h2macos {} (commit {}) - macOS loader for Hades II (Hell2Modding identity {})",
+		H2MACOS_VERSION, H2_GIT_COMMIT, big::version::VERSION_NUMBER);
 	Logger::FlushQueue();
 
 	static hooking hooking_instance;
