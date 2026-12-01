@@ -7,6 +7,5 @@ Pinned in cmake/deps.cmake:
 License: wxWindows Library Licence, Version 3.1
   (GNU Library General Public Licence Version 2 with the wxWindows exception)
 
-A release package must include the full COPYING text that ships with that exact
-devkit (or the matching Frida source release). Do not rely on this summary alone.
-See https://github.com/frida/frida-gum and the wxWindows Library Licence.
+Full licence text for this pin: `frida-COPYING.txt` (from Frida 17.28.1).
+See also https://github.com/frida/frida-gum.

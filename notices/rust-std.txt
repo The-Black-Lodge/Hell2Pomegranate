@@ -6,6 +6,9 @@ cmake/release-tools.cmake. The Rust standard library is dual-licensed:
   MIT License and Apache License, Version 2.0
   Copyright (c) The Rust Project Contributors
 
-A release package must include the MIT and Apache-2.0 notice texts that match
-the exact rustc version used for that build (from the rustup distribution or
-https://github.com/rust-lang/rust). Do not rely on this summary alone.
+Pinned toolchain: rustc 1.93.1 (see cmake/release-tools.cmake).
+
+Full texts for that version:
+  `rust-COPYRIGHT.txt`
+  `rust-LICENSE-MIT.txt`
+  `rust-LICENSE-APACHE.txt`

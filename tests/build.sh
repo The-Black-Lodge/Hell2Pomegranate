@@ -168,6 +168,9 @@ mkdir -p bad-notices/notices bad-notices/src/borrowed/rom bad-notices/src/borrow
 	bad-notices/src/lua bad-notices/src/borrowed/rom/lua/bindings/toml \
 	bad-notices/src/borrowed/h2m/lua_extensions/bindings/hades
 cp "$REPO/LICENSE" bad-notices/LICENSE
+cp "$REPO"/notices/* bad-notices/notices/ || true
+# Keep every notice file the checker requires.
+cp "$REPO"/notices/frida-COPYING.txt "$REPO"/notices/rust-*.txt bad-notices/notices/ 2>/dev/null || true
 cp "$REPO"/notices/* bad-notices/notices/
 cp "$REPO/src/borrowed/rom/LICENSE" bad-notices/src/borrowed/rom/LICENSE
 cp "$REPO/src/borrowed/h2m/LICENSE" bad-notices/src/borrowed/h2m/LICENSE
