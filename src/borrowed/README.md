@@ -5,7 +5,7 @@ Source files copied from upstream under their MIT licences (ADR 0003; terms in `
 - `rom/`: ReturnOfModdingBase `src/` at `693360501a`, at the same relative paths so their includes resolve unchanged. Licence: `rom/LICENSE`.
 - `h2m/`: Hell2Modding `src/` at `a800697` (its Lua layer and Lua bootstrap), same convention. Licence: `h2m/LICENSE`.
 
-**Exception:** `rom/file_manager/`, `rom/logger/`, `rom/bits/`, `rom/string/`, and `rom/gui/widgets/imgui_hotkey.hpp` are h2macos-owned code that keep the same public API and include paths. They are not borrowed upstream source.
+**Exception (h2macos-owned, same include paths):** `rom/file_manager/`, `rom/logger/`, `rom/bits/bits.hpp`, `rom/string/string.hpp`, and `rom/gui/widgets/imgui_hotkey.hpp`. Other files under `rom/string/` remain borrowed. Removed unused helpers: `threads/thread_pool`, `file_manager/cache_file`, and `gui/widgets/imgui_bitfield.hpp`.
 
 Each borrowed file starts with a provenance line naming its upstream path and commit. Every deliberate difference from the upstream original (a Divergence) is marked with an `h2macos:` comment. To review an upstream change, diff the upstream file between the old and new target commits and port the change.
 
