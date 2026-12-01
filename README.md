@@ -99,7 +99,7 @@ To remove h2macos, close the game and run `scripts/uninstall.sh`. This restores 
 | Path | What |
 |---|---|
 | `src/core/` | The loader: proxy entry, hooks, ImGui overlay, glue to the Lua layer |
-| `src/borrowed/` | Files borrowed from ReturnOfModdingBase and Hell2Modding (see its README; `rom/file_manager/` is h2macos-owned) |
+| `src/borrowed/` | Files borrowed from ReturnOfModdingBase and Hell2Modding (see its README; `rom/file_manager/` and `rom/logger/` are h2macos-owned) |
 | `src/seams/` | macOS versions of the Windows parts those files depend on |
 | `src/lua/` | The Lua API functions the game binary left out |
 | `scripts/` | Install/uninstall the loader, install mods from Thunderstore |

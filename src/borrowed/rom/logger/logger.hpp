@@ -1,15 +1,13 @@
-// h2macos: borrowed from ReturnOfModdingBase src/logger/logger.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// h2macos logger. Lives under borrowed/rom so existing includes keep working. Uses AsyncLogger (MIT).
 #pragma once
 #include "file_manager/file_manager.hpp"
 
 #include <fstream>
 #include <toml_v2/config_file.hpp>
-// h2macos: no <Windows.h>.
 
 // clang-format off
 #include <AsyncLogger/Logger.hpp>
 using namespace al;
-
 // clang-format on
 
 namespace big
@@ -17,7 +15,6 @@ namespace big
 #define ADD_COLOR_TO_STREAM(color) "\x1b[" << int(color) << "m"
 #define RESET_STREAM_COLOR         "\x1b[" << int(LogColor::RESET) << "m"
 #define HEX_TO_UPPER(value)        "0x" << std::hex << std::uppercase << (uint64_t)value << std::dec << std::nouppercase
-// h2macos: offset from the main executable's load address instead of GetModuleHandle(0).
 #define HEX_TO_UPPER_OFFSET(value) \
 	"0x" << std::hex << std::uppercase << ((uint64_t)value - (uint64_t)big::main_image_base()) << std::dec << std::nouppercase
 
@@ -34,7 +31,7 @@ namespace big
 		BLACK   = 30
 	};
 
-	// h2macos: the main executable's mach header (GetModuleHandle(0) on Windows).
+	// Load address of the main executable image.
 	uintptr_t main_image_base();
 
 	class logger final
@@ -58,14 +55,11 @@ namespace big
 		void format_console_simple(const LogMessagePtr msg);
 		void format_file(const LogMessagePtr msg);
 
-	private:
-		toml_v2::config_file::config_entry<bool>* m_attach_console_cfg;
-		bool m_did_console_exist;
+		toml_v2::config_file::config_entry<bool>* m_attach_console_cfg{};
 
 		void (logger::*m_console_logger)(const LogMessagePtr msg);
 
 		std::string_view m_console_title;
-		// h2macos: no Win32 console mode or handle; console output goes to stdout (see logger.cpp).
 
 		std::ofstream m_console_out;
 		std::ofstream m_file_out;

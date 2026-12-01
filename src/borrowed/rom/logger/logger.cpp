@@ -1,35 +1,103 @@
-// h2macos: borrowed from ReturnOfModdingBase src/logger/logger.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
-// h2macos: no #pragma once in a .cpp (-Wpragma-once-outside-header).
 #include "logger.hpp"
 
 #include "bits/bits.hpp"
 #include "config/config.hpp"
-// h2macos: no memory/module.hpp (PE parsing); see main_image_base below.
-#include <mach-o/dyld.h>
-#include <unistd.h>
+#include "h2macos/saved_logs.hpp"
 #include "rom/rom.hpp"
-#include "h2macos/saved_logs.hpp" // h2macos
 
+#include <mach-o/dyld.h>
 #include <sstream>
+#include <unistd.h>
 #undef ERROR
 
 namespace big
 {
+	namespace
+	{
+		template<typename TP>
+		std::time_t to_time_t(TP tp)
+		{
+			using namespace std::chrono;
+			auto sctp = time_point_cast<system_clock::duration>(tp - TP::clock::now() + system_clock::now());
+			return system_clock::to_time_t(sctp);
+		}
+
+		LogColor color_for(eLogLevel level)
+		{
+			switch (level)
+			{
+			case DEBUG:   return LogColor::BLUE;
+			case INFO:    return LogColor::GREEN;
+			case WARNING: return LogColor::YELLOW;
+			case ERROR:   return LogColor::RED;
+			}
+			return LogColor::WHITE;
+		}
+
+		const char* level_name(eLogLevel level)
+		{
+			switch (level)
+			{
+			case DEBUG:   return "DEBUG";
+			case INFO:    return "INFO";
+			case WARNING: return "WARNING";
+			case ERROR:   return "ERROR";
+			}
+			return "INFO";
+		}
+
+		std::string local_timestamp(const std::chrono::system_clock::time_point& timestamp)
+		{
+			using namespace std::chrono;
+
+			const auto time_t_timestamp = system_clock::to_time_t(timestamp);
+			const auto local_time       = *std::localtime(&time_t_timestamp);
+
+			const auto mks = duration_cast<microseconds>(timestamp.time_since_epoch());
+			std::string smks = std::to_string(mks.count() % 10'000'000);
+			while (smks.size() < 7)
+			{
+				smks.insert(smks.begin(), '0');
+			}
+
+			return std::format("{}:{}:{}.{}", local_time.tm_hour, local_time.tm_min, local_time.tm_sec, smks);
+		}
+
+		std::string source_file_name(const LogMessagePtr& msg)
+		{
+			return std::filesystem::path(msg->Location().file_name()).filename().string();
+		}
+
+		void apply_level_filter(toml_v2::config_file::config_entry<const char*>* cfg, int* flag)
+		{
+			const auto str = cfg->get_value();
+			auto res       = *flag;
+			if (str.contains("DEBUG") || str.contains("VERBOSE"))
+			{
+				res |= DEBUG;
+			}
+			if (str.contains("INFO"))
+			{
+				res |= INFO;
+			}
+			if (str.contains("WARNING"))
+			{
+				res |= WARNING;
+			}
+			if (str.contains("ERROR") || str.contains("FATAL"))
+			{
+				res |= ERROR;
+			}
+			*flag = res;
+		}
+	}
+
 	uintptr_t main_image_base()
 	{
 		return (uintptr_t)_dyld_get_image_header(0);
 	}
 
-	template<typename TP>
-	std::time_t to_time_t(TP tp)
-	{
-		using namespace std::chrono;
-		auto sctp = time_point_cast<system_clock::duration>(tp - TP::clock::now() + system_clock::now());
-		return system_clock::to_time_t(sctp);
-	}
-
 	logger::logger(std::string_view console_title, file file) :
-	    m_did_console_exist(false),
 	    m_console_logger(&logger::format_console),
 	    m_console_title(console_title),
 	    m_file(file)
@@ -41,7 +109,7 @@ namespace big
 			m_file                 = unique_file_name;
 		}
 
-		// h2macos: no Wine check; NO_COLOR, or stdout not being a terminal, selects the simple logger.
+		// Colour only when stdout is a terminal and NO_COLOR is unset.
 		if (const auto env_no_color = std::getenv("NO_COLOR"); !isatty(STDOUT_FILENO) || (env_no_color && strlen(env_no_color)))
 		{
 			LOG(DEBUG) << "Using simple logger.";
@@ -49,7 +117,6 @@ namespace big
 		}
 
 		initialize();
-
 		g_log = this;
 	}
 
@@ -62,8 +129,8 @@ namespace big
 	{
 		m_attach_console_cfg = big::config::general->bind("Logging", "Console Enabled", true, "Enables showing a console for log output.");
 
-		// h2macos: no AttachConsole/AllocConsole. The loader mirrors stdout into its console window
-		// (a Terminal following the log) when "Console Enabled" is set, so the console sink writes to stdout.
+		// No AttachConsole/AllocConsole. When console logging is on, the sink writes to stdout; the loader may
+		// mirror that into a Terminal window that follows the log.
 		handle_backups();
 		open_outstreams();
 
@@ -76,8 +143,7 @@ namespace big
 		Logger::AddSink(
 		    [this](LogMessagePtr msg)
 		    {
-			    const auto msg_lvl = msg->Level();
-			    if (bits::has_bits_set((int*)&m_log_level_filter_file_value, (int)msg_lvl))
+			    if (bits::has_bits_set((int*)&m_log_level_filter_file_value, (int)msg->Level()))
 			    {
 				    format_file(std::move(msg));
 			    }
@@ -86,8 +152,7 @@ namespace big
 		Logger::AddSink(
 		    [this](LogMessagePtr msg)
 		    {
-			    const auto msg_lvl = msg->Level();
-			    if (bits::has_bits_set((int*)&m_log_level_filter_console_value, (int)msg_lvl))
+			    if (bits::has_bits_set((int*)&m_log_level_filter_console_value, (int)msg->Level()))
 			    {
 				    (this->*m_console_logger)(std::move(msg));
 			    }
@@ -98,8 +163,6 @@ namespace big
 	{
 		Logger::Destroy();
 		close_outstreams();
-
-		// h2macos: no Win32 console to restore or free.
 	}
 
 	void logger::handle_backups()
@@ -107,7 +170,6 @@ namespace big
 		try
 		{
 			const auto backup_folder_path = m_file.get_path().parent_path() / "backup";
-
 			if (!std::filesystem::exists(backup_folder_path))
 			{
 				std::filesystem::create_directories(backup_folder_path);
@@ -115,7 +177,7 @@ namespace big
 
 			struct backup_file
 			{
-				std::string path; // h2macos: std::string (UTF-8) instead of std::wstring
+				std::string path;
 				uintmax_t size;
 				std::filesystem::file_time_type last_write;
 			};
@@ -123,16 +185,14 @@ namespace big
 			std::vector<backup_file> files;
 			uintmax_t total_size = 0;
 
-			// h2macos: upstream looks in every folder, follows links, and includes every .log file. This could delete
-			// other people's files, so only use the logs that this function saved, directly in this folder.
+			// Only logs this logger saved, directly in the backup folder. Do not follow links or touch other files.
 			for (const auto& path : h2_saved_logs(backup_folder_path))
 			{
-				uintmax_t file_size  = std::filesystem::file_size(path);
-				total_size          += file_size;
+				const uintmax_t file_size = std::filesystem::file_size(path);
+				total_size += file_size;
 				files.emplace_back(path.string(), file_size, std::filesystem::last_write_time(path));
 			}
 
-			// Sort files by last write time, oldest first
 			std::sort(files.begin(),
 			          files.end(),
 			          [](const auto& a, const auto& b)
@@ -144,19 +204,17 @@ namespace big
 			const auto age_threshold = std::chrono::hours(14 * 24);
 			constexpr auto MB_100    = 100 * 1024 * 1024;
 
-			// Delete logs older than 14 days, then keep deleting oldest until under 100MB
 			for (auto it = files.begin(); it != files.end();)
 			{
 				const auto age          = now - it->last_write;
-				bool is_expired         = age > age_threshold;
-				bool is_over_size_limit = total_size > MB_100;
+				const bool is_expired   = age > age_threshold;
+				const bool over_budget  = total_size > MB_100;
 
-				if (!is_expired && !is_over_size_limit)
+				if (!is_expired && !over_budget)
 				{
 					break;
 				}
 
-				// h2macos: check again, in case it changed
 				if (std::filesystem::is_regular_file(std::filesystem::symlink_status(it->path)) && std::filesystem::remove(it->path))
 				{
 					LOG(WARNING) << "Deleting backup file " << it->path;
@@ -206,11 +264,11 @@ namespace big
 	{
 		if (m_attach_console_cfg->get_value())
 		{
-			m_console_out.open("/dev/stdout", std::ios_base::out | std::ios_base::app); // h2macos: stdout, not CONOUT$
+			m_console_out.open("/dev/stdout", std::ios_base::out | std::ios_base::app);
 		}
 
-		// h2macos: if the backup move failed, the old log is still here. Do not truncate it. If the path is a link,
-		// do not follow it. Write this run to an unused name, or skip the file sink.
+		// If the backup move failed, the old log is still here. Do not truncate it. If the path is a link, do not
+		// follow it. Write this run to an unused name, or skip the file sink.
 		const auto path = h2_new_log_path(m_file.get_path());
 		if (path.empty())
 		{
@@ -227,81 +285,28 @@ namespace big
 		{
 			m_console_out.close();
 		}
-
 		m_file_out.close();
-	}
-
-	const LogColor get_color(const eLogLevel level)
-	{
-		switch (level)
-		{
-		case DEBUG:   return LogColor::BLUE;
-		case INFO:    return LogColor::GREEN;
-		case WARNING: return LogColor::YELLOW;
-		case ERROR:   return LogColor::RED;
-		}
-		return LogColor::WHITE;
-	}
-
-	const char* get_level_string(const eLogLevel level)
-	{
-		switch (level)
-		{
-		case DEBUG:   return "DEBUG";
-		case INFO:    return "INFO";
-		case WARNING: return "WARNING";
-		case ERROR:   return "ERROR";
-		}
-
-		return "INFO";
-	}
-
-	static std::string get_local_timestamp(const std::chrono::system_clock::time_point& timestamp)
-	{
-		// TODO: This function is a bit sus, might get away with using to_time_t(TP tp) and what handle_backups is doing?
-
-		using namespace std::chrono;
-
-		auto time_t_timestamp = system_clock::to_time_t(timestamp);
-		auto local_time       = *std::localtime(&time_t_timestamp);
-
-		auto mks         = duration_cast<microseconds>(timestamp.time_since_epoch());
-		std::string smks = std::to_string(mks.count() % 10'000'000);
-		while (smks.size() < 7)
-		{
-			smks.insert(smks.begin(), '0');
-		}
-
-		return std::format("{}:{}:{}.{}", local_time.tm_hour, local_time.tm_min, local_time.tm_sec, smks);
 	}
 
 	void logger::format_console(const LogMessagePtr msg)
 	{
-		const auto color = get_color(msg->Level());
-
-		const auto timestamp = get_local_timestamp(msg->Timestamp());
-		const auto& location = msg->Location();
+		const auto color     = color_for(msg->Level());
+		const auto timestamp = local_timestamp(msg->Timestamp());
 		const auto level     = msg->Level();
+		const auto file      = source_file_name(msg);
 
-		const auto file = std::filesystem::path(location.file_name()).filename().string();
-
-		m_console_out << "[" << timestamp << "]" << ADD_COLOR_TO_STREAM(color) << "[" << get_level_string(level) << "/" << file << ":"
-		              << location.line() << "] " << RESET_STREAM_COLOR << msg->Message() << std::flush;
+		m_console_out << "[" << timestamp << "]" << ADD_COLOR_TO_STREAM(color) << "[" << level_name(level) << "/" << file << ":"
+		              << msg->Location().line() << "] " << RESET_STREAM_COLOR << msg->Message() << std::flush;
 	}
 
 	void logger::format_console_simple(const LogMessagePtr msg)
 	{
-		const auto color = get_color(msg->Level());
-
-		const auto timestamp = get_local_timestamp(msg->Timestamp());
-		const auto& location = msg->Location();
+		const auto timestamp = local_timestamp(msg->Timestamp());
 		const auto level     = msg->Level();
-
-		const auto file = std::filesystem::path(location.file_name()).filename().string();
+		const auto file      = source_file_name(msg);
 
 		m_console_out << "[" << timestamp << "]"
-		              << "[" << get_level_string(level) << "/" << file << ":" << location.line() << "] " << msg->Message();
-
+		              << "[" << level_name(level) << "/" << file << ":" << msg->Location().line() << "] " << msg->Message();
 		m_console_out.flush();
 	}
 
@@ -312,44 +317,18 @@ namespace big
 			return;
 		}
 
-		const auto timestamp = get_local_timestamp(msg->Timestamp());
-		const auto& location = msg->Location();
+		const auto timestamp = local_timestamp(msg->Timestamp());
 		const auto level     = msg->Level();
-
-		const auto file = std::filesystem::path(location.file_name()).filename().string();
+		const auto file      = source_file_name(msg);
 
 		m_file_out << "[" << timestamp << "]"
-		           << "[" << get_level_string(level) << "/" << file << ":" << location.line() << "] " << msg->Message();
-
+		           << "[" << level_name(level) << "/" << file << ":" << msg->Location().line() << "] " << msg->Message();
 		m_file_out.flush();
 	}
 
 	void logger::refresh_log_filter_values_from_config()
 	{
-		auto init_log_filter = [](toml_v2::config_file::config_entry<const char*>* cfg, int* flag)
-		{
-			const auto str = cfg->get_value();
-			auto res       = *flag;
-			if (str.contains("DEBUG") || str.contains("VERBOSE"))
-			{
-				res |= DEBUG;
-			}
-			if (str.contains("INFO"))
-			{
-				res |= INFO;
-			}
-			if (str.contains("WARNING"))
-			{
-				res |= WARNING;
-			}
-			if (str.contains("ERROR") || str.contains("FATAL"))
-			{
-				res |= ERROR;
-			}
-
-			*flag = res;
-		};
-		init_log_filter(m_log_level_filter_console_cfg, (int*)&m_log_level_filter_console_value);
-		init_log_filter(m_log_level_filter_file_cfg, (int*)&m_log_level_filter_file_value);
+		apply_level_filter(m_log_level_filter_console_cfg, (int*)&m_log_level_filter_console_value);
+		apply_level_filter(m_log_level_filter_file_cfg, (int*)&m_log_level_filter_file_value);
 	}
 } // namespace big

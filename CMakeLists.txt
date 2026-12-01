@@ -150,6 +150,7 @@ target_compile_options(h2_test_lua PRIVATE -w)
 add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
 	tests/unit/loader_tests.cpp
+	tests/unit/logger_tests.cpp
 	tests/unit/path_tests.cpp
 	tests/unit/probe_log_tests.cpp
 	tests/unit/toml_tests.cpp
