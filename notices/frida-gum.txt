@@ -1,0 +1,12 @@
+frida-gum (prebuilt macOS arm64 devkit)
+
+Pinned in cmake/deps.cmake:
+  https://github.com/frida/frida/releases/download/17.28.1/frida-gum-devkit-17.28.1-macos-arm64.tar.xz
+  SHA256=17c17fa87ab91319a8693ccd873b20db7c8e1d5dda017567150bf5c9021388dd
+
+License: wxWindows Library Licence, Version 3.1
+  (GNU Library General Public Licence Version 2 with the wxWindows exception)
+
+A release package must include the full COPYING text that ships with that exact
+devkit (or the matching Frida source release). Do not rely on this summary alone.
+See https://github.com/frida/frida-gum and the wxWindows Library Licence.

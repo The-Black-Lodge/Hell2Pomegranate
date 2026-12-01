@@ -111,8 +111,13 @@ To remove h2macos, close the game and run `scripts/uninstall.sh`. This restores 
 ## Credits
 
 - [Hell2Modding](https://github.com/SGG-Modding/Hell2Modding) and [ReturnOfModdingBase](https://github.com/xiaoxiao921/ReturnOfModdingBase) (MIT), the reference implementation.
+- **xiaoxiao921** — code and libraries used with permission (see `notices/xiaoxiao921.txt`).
+- BepInEx (MIT, Copyright (c) 2018 Bepis) and sol2_ImGui_Bindings (MIT, Copyright (c) 2020 MSeys); see `notices/`.
 - [frida-gum](https://github.com/frida/frida-gum) (wxWindows Library Licence), [lovely-lib](https://github.com/xiaoxiao921/lovely-lib) (MIT), [Dear ImGui](https://github.com/ocornut/imgui) (MIT), [SDL](https://github.com/libsdl-org/SDL) headers (zlib).
+- LebJe [toml.lua](https://github.com/LebJe/toml.lua) 0.4.0 (MIT); notice kept in source and in `notices/toml.lua-MIT.txt`.
 - Hades II is © Supergiant Games. This project is not affiliated with or endorsed by Supergiant Games.
+
+The full third-party list for a dylib release is in [notices/THIRD_PARTY.md](notices/THIRD_PARTY.md). Run `scripts/check-notices.sh` before a release.
 
 ## Security
 
@@ -120,4 +125,4 @@ For a security problem, read the [security instructions](SECURITY.md). Do not ma
 
 ## License
 
-Not yet chosen.
+MIT License. Copyright (c) 2026 Jen Guerra. See [LICENSE](LICENSE). Third-party notices stay in [notices/](notices/) and under `src/borrowed/`. Do not change the license of work from others.

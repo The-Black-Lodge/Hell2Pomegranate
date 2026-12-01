@@ -161,6 +161,22 @@ done
 
 # install-mod.sh was removed after h2macmods gained install, update, and remove (h2macos #55).
 check "install-mod.sh is gone" 1 "" test -e "$REPO/scripts/install-mod.sh"
+
+# Required copyright and license notices (h2macos #40).
+check "check-notices passes on the tree" 0 "check-notices: ok" "$REPO/scripts/check-notices.sh" "$REPO"
+mkdir -p bad-notices/notices bad-notices/src/borrowed/rom bad-notices/src/borrowed/h2m \
+	bad-notices/src/lua bad-notices/src/borrowed/rom/lua/bindings/toml \
+	bad-notices/src/borrowed/h2m/lua_extensions/bindings/hades
+cp "$REPO/LICENSE" bad-notices/LICENSE
+cp "$REPO"/notices/* bad-notices/notices/
+cp "$REPO/src/borrowed/rom/LICENSE" bad-notices/src/borrowed/rom/LICENSE
+cp "$REPO/src/borrowed/h2m/LICENSE" bad-notices/src/borrowed/h2m/LICENSE
+cp "$REPO/src/lua/LICENSE-lua" bad-notices/src/lua/LICENSE-lua
+cp "$REPO/src/borrowed/rom/lua/bindings/toml/toml_lua.cpp" bad-notices/src/borrowed/rom/lua/bindings/toml/
+cp "$REPO/src/borrowed/h2m/lua_extensions/bindings/hades/tethers.hpp" bad-notices/src/borrowed/h2m/lua_extensions/bindings/hades/
+printf 'x' > bad-notices/LICENSE
+check "check-notices stops when LICENSE is wrong" 1 "notice does not match" \
+	"$REPO/scripts/check-notices.sh" "$PWD/bad-notices"
 for script in install uninstall; do
 	check "the old $script prototype doesn't run" 1 "did not change any files" "$REPO/prototypes/09-injection/$script.sh"
 done

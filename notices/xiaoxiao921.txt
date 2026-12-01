@@ -1,0 +1,6 @@
+Credit: xiaoxiao921
+
+h2macos includes code and libraries that xiaoxiao921 has given permission to use.
+Projects include ReturnOfModdingBase, lovely-lib, AsyncLogger, LuaSocket (fork),
+lpeg (fork), and Tolk (fork). Keep this credit when redistributing those parts.
+Do not invent copyright years for this credit line.

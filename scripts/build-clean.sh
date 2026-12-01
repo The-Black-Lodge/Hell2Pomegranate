@@ -34,7 +34,11 @@ DYLIB="$WORK/build/libsdkencryptedappticket.dylib"
 H2_BUILD_PATHS="$WORK
 $REPO" "$REPO/scripts/check-private-paths.sh" "$DYLIB"
 /usr/bin/codesign --verify --strict "$DYLIB"
+"$WORK/source/scripts/check-notices.sh" "$WORK/source"
 mkdir "$OUTPUT"
 cp "$DYLIB" "$OUTPUT/"
+cp "$WORK/source/LICENSE" "$OUTPUT/"
+mkdir "$OUTPUT/notices"
+cp -R "$WORK/source/notices/." "$OUTPUT/notices/"
 echo "built $COMMIT"
 (cd "$OUTPUT" && /usr/bin/shasum -a 256 libsdkencryptedappticket.dylib)
