@@ -74,11 +74,7 @@ This command uses a clean copy in a temporary folder. It stops if a tool is diff
 
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](tests/README.md).
 
-Install mods from Thunderstore (dependencies included) with:
-
-```sh
-scripts/install-mod.sh Jowday-DamageMeter
-```
+Install mods with [h2macmods](https://github.com/The-Black-Lodge/h2macmods). Open **Browse mods**, select a mod, then **Install this mod**. Cancel is selected first. Hell2Modding is not installed as a mod; h2macos takes its place.
 
 Mods go in `~/Library/Application Support/h2macos/plugins/` ([ADR 0004](docs/adr/0004-mod-root-in-application-support.md)), laid out the way a mod manager lays them out. In Finder, use Go → Go to Folder… and paste that path.
 
@@ -102,7 +98,7 @@ To remove h2macos, close the game and run `scripts/uninstall.sh`. This restores 
 | `src/borrowed/` | Files borrowed from ReturnOfModdingBase and Hell2Modding (see its README for h2macos-owned exceptions) |
 | `src/seams/` | macOS versions of the Windows parts those files depend on |
 | `src/lua/` | The Lua API functions the game binary left out |
-| `scripts/` | Install/uninstall the loader, install mods from Thunderstore |
+| `scripts/` | Install and uninstall the loader for development |
 | `cmake/` | Third-party dependencies at pinned versions |
 | `tests/` | Automatic tests, test mods, and how to use them |
 | `run-tests` | Builds and runs the automatic tests |

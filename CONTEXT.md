@@ -65,5 +65,5 @@ A mod that ships Windows executable code (`.asi`, `.dll`, `.exe`), such as Hades
 _Avoid_: native mod, DLL mod
 
 **Mod installer**:
-The command-line tool, planned in its own repository, that installs h2macos and installs Thunderstore packages with their dependencies. It skips the Hell2Modding dependency, because h2macos takes its place, and it warns about Windows-native mods. `scripts/install-mod.sh` stands in for it until it exists.
+The Terminal app in its own repository that installs h2macos and installs Thunderstore packages with their dependencies. It skips the Hell2Modding dependency, because h2macos takes its place, and it warns about Windows-native mods.
 _Avoid_: mod manager, package manager

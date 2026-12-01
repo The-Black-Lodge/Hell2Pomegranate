@@ -154,19 +154,13 @@ check "the temp script checks each file's disk" 0 "" /usr/bin/grep -q '\$st\[0\]
 for prefix in "" / ../x "h2macos-x/y" other; do
 	check "an unsafe prefix: $prefix" 1 "usage" /usr/bin/perl "$TEMP_TOOL" "$prefix" /usr/bin/true
 done
-for script in run-tests scripts/build-clean.sh scripts/install-mod.sh; do
+for script in run-tests scripts/build-clean.sh; do
 	check "$script needs its own kind of folder" 1 "" env H2_TEMP="$PWD/outside" "$REPO/$script" HEAD "$PWD/unused-output"
 	check "...and never deletes a folder it was given" 0 "keep" cat outside/file
 done
 
-# install-mod.sh checks names before it downloads or changes anything.
-mkdir -p mod-root/plugins/Author-Mod
-echo mine > mod-root/plugins/Author-Mod/file
-for bad in "../x" "A-../../x" "A-B/../../x" "A-B C" "/A-B" "A" "-rf" "" "A-B-C" 'A-$(touch bad)'; do
-	check "an unsafe mod name: $bad" 1 "not safe" env H2_MOD_ROOT="$PWD/mod-root" "$REPO/scripts/install-mod.sh" "$bad"
-done
-check "an installed mod is never replaced" 0 "does not replace mods" env H2_MOD_ROOT="$PWD/mod-root" "$REPO/scripts/install-mod.sh" Author-Mod
-check "...so its files stay" 0 "mine" cat mod-root/plugins/Author-Mod/file
+# install-mod.sh was removed after h2macmods gained install, update, and remove (h2macos #55).
+check "install-mod.sh is gone" 1 "" test -e "$REPO/scripts/install-mod.sh"
 for script in install uninstall; do
 	check "the old $script prototype doesn't run" 1 "did not change any files" "$REPO/prototypes/09-injection/$script.sh"
 done
