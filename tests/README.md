@@ -17,7 +17,7 @@ The command builds and runs all automatic tests. It fails if a test fails. It do
 | `memory_support.pl` | The `rom.memory` support JSON sample (core Perl only) |
 | `text_core.pl` | Em dashes and contractions in `src/core` and `src/seams/h2macos` string literals; protected log markers |
 | `scripts.sh` | `install.sh` and `uninstall.sh`, with invented files |
-| `build.sh` | The checks of build inputs, tools, the game library, and private paths |
+| `build.sh` | The checks of build inputs, tools, the game library, private paths, notices, and the release package scripts |
 
 Each group of tests uses new temporary folders, which include its home folder. macOS uses the rules in `sandbox.sb` to stop these actions:
 

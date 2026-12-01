@@ -11,6 +11,8 @@ h2macos is an independent project, not a fork. Hell2Modding is used only as refe
 
 **Version:** `0.1.0-dev` (SemVer). Set it only in `src/core/version.h`. The Hell2Modding identity that mods see stays separate. The signed list of tested game versions is described in [docs/tested-versions.md](docs/tested-versions.md). The `rom.memory` support file shape is in [docs/rom-memory-support.md](docs/rom-memory-support.md). Each start writes a mod state line described in [docs/mod-state.md](docs/mod-state.md).
 
+**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit (or `--from-dylib` for tests), writes notices, memory-support JSON, and optional signed release data. It does not publish. The LGPL source package and game/Mac rebuild tests stay on other tickets.
+
 **Prototype.** The first Hell2Modding mods run: JowdayDamageMeter, BoonBuddy, Perfectoinist and BanManager, PonyWarrior's PonyMenu, zerp's WeaponFusion, JarlUlsfark's AspectYoungMel and NikkelM's Zagreus Journey, with the template core libraries and their ImGui menus.
 
 Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
@@ -70,7 +72,15 @@ Each source dependency has a fixed commit or SHA-256. Rust packages use a lock f
 scripts/build-clean.sh COMMIT OUTPUT-FOLDER
 ```
 
-This command uses a clean copy in a temporary folder. It stops if a tool is different from `cmake/release-tools.cmake`. It also stops if the library has a private path from the Mac. It does not sign a release or share files. **Do not share the result.** The notices and the LGPL files are not complete.
+This command uses a clean copy in a temporary folder. It stops if a tool is different from `cmake/release-tools.cmake`. It also stops if the library has a private path from the Mac. It does not sign a release or share files. **Do not share the result.** The LGPL source package is not part of this script yet.
+
+To run the automatic tests, check notices, build that clean package, check the dylib, write memory-support JSON, and optionally sign release data with a maintainer key (namespace `h2macos-release`):
+
+```sh
+scripts/make-release.sh COMMIT OUTPUT-FOLDER --key /path/to/ed25519-key
+```
+
+Use a temporary Ed25519 key only in automatic tests. The script never publishes. **Do not share the result.** Test the exact dylib in the game on a separate Mac before any share. Pass `--skip-tests` only when a caller already ran `./run-tests`.
 
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](tests/README.md).
 

@@ -164,6 +164,49 @@ check "install-mod.sh is gone" 1 "" test -e "$REPO/scripts/install-mod.sh"
 
 # Required copyright and license notices (h2macos #40).
 check "check-notices passes on the tree" 0 "check-notices: ok" "$REPO/scripts/check-notices.sh" "$REPO"
+
+# ---- Release package checks (h2macos #41). No game build; invented dylib only. ----
+VERSION="$(/usr/bin/sed -n 's/^#define H2MACOS_VERSION "\(.*\)"$/\1/p' "$REPO/src/core/version.h")"
+check "version.h has a SemVer string" 0 "" test -n "$VERSION"
+mkdir release-stub
+printf 'const char h2macos_version[] = "%s";\nint h2macos_probe(void) { return 1; }\n' "$VERSION" > release-stub/stub.c
+check "compile a thin arm64 test dylib" 0 "" /usr/bin/clang -dynamiclib -arch arm64 \
+	-mmacosx-version-min=11.0 -o release-stub/libsdkencryptedappticket.dylib release-stub/stub.c
+check "ad-hoc sign the test dylib" 0 "" /usr/bin/codesign -s - --force release-stub/libsdkencryptedappticket.dylib
+check "check-release-dylib accepts a good stub" 0 "check-release-dylib: ok" \
+	"$REPO/scripts/check-release-dylib.sh" release-stub/libsdkencryptedappticket.dylib "$VERSION"
+check "check-release-dylib rejects a wrong version" 1 "does not contain the expected version" \
+	"$REPO/scripts/check-release-dylib.sh" release-stub/libsdkencryptedappticket.dylib "9.9.9-not-real"
+check "check-release-dylib rejects a missing file" 1 "is not there" \
+	"$REPO/scripts/check-release-dylib.sh" release-stub/none.dylib
+ln -s libsdkencryptedappticket.dylib release-stub/link.dylib
+check "check-release-dylib rejects a link" 1 "is a link" \
+	"$REPO/scripts/check-release-dylib.sh" release-stub/link.dylib
+printf 'not a mach-o' > release-stub/wrong-name.dylib
+check "check-release-dylib rejects a wrong file name" 1 "is not the h2macos library" \
+	"$REPO/scripts/check-release-dylib.sh" release-stub/wrong-name.dylib
+mkdir exists-out
+check "make-release refuses an existing output folder" 1 "must not exist" \
+	"$REPO/scripts/make-release.sh" HEAD "$PWD/exists-out" --skip-tests \
+	--from-dylib release-stub/libsdkencryptedappticket.dylib
+/usr/bin/ssh-keygen -q -t ed25519 -N '' -C '' -f "$PWD/release-key" >/dev/null
+check "make-release builds a checked package with a test key" 0 "release package ready" \
+	"$REPO/scripts/make-release.sh" HEAD "$PWD/release-out" --skip-tests \
+	--from-dylib "$PWD/release-stub/libsdkencryptedappticket.dylib" --key "$PWD/release-key"
+check "make-release wrote the dylib" 0 "" test -f release-out/libsdkencryptedappticket.dylib
+check "make-release wrote release-data.json" 0 "h2macos" /usr/bin/grep -F '"project"' release-out/release-data.json
+check "make-release wrote signed data" 0 "H2-SIGNED-1" /usr/bin/head -1 release-out/release-data.signed
+check "make-release wrote memory support" 0 "" test -f release-out/h2macos-memory-support.json
+check "make-release copied notices" 0 "" test -f release-out/notices/THIRD_PARTY.md
+printf 'h2-release %s\n' "$(cat release-key.pub)" > allowed_signers
+check "signed data verifies with h2macos-release namespace" 0 "Good \"h2macos-release\"" \
+	/usr/bin/ssh-keygen -Y verify -f allowed_signers -I h2-release -n h2macos-release \
+	-s release-out/release-data.json.sig < release-out/release-data.json
+ln -s release-key key-link
+check "make-release refuses a key that is a link" 1 "is a link" \
+	"$REPO/scripts/make-release.sh" HEAD "$PWD/release-link-out" --skip-tests \
+	--from-dylib "$PWD/release-stub/libsdkencryptedappticket.dylib" --key "$PWD/key-link"
+
 mkdir -p bad-notices/notices bad-notices/src/borrowed/rom bad-notices/src/borrowed/h2m \
 	bad-notices/src/lua bad-notices/src/borrowed/rom/lua/bindings/toml \
 	bad-notices/src/borrowed/h2m/lua_extensions/bindings/hades

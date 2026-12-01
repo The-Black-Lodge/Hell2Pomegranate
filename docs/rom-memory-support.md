@@ -49,4 +49,4 @@ See [data/h2macos-memory-support.sample.json](../data/h2macos-memory-support.sam
 
 ## Signed release data
 
-When a release publishes this file, put its SHA-256 in that release’s entry in the signed tested-versions list as `memory_support_sha256`. The release script (#41) should write the file from the same tables the loader uses.
+When a release publishes this file, put its SHA-256 in that release’s entry in the signed tested-versions list as `memory_support_sha256`. `scripts/make-release.sh` writes the file from the sample that the loader unit tests keep equal to `support_document_json`, with the release version and commit filled in.
