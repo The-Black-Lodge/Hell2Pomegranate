@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/bits/bits.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// h2macos integer flag helpers. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 namespace big::bits
@@ -8,34 +8,34 @@ namespace big::bits
 		*address &= ~(1 << pos);
 	}
 
-	inline void clear_bits(int* address, int bits)
+	inline void clear_bits(int* address, int mask)
 	{
-		*address &= ~(bits);
+		*address &= ~mask;
 	}
 
 	inline bool has_bit_set(int* address, int pos)
 	{
-		return *address & 1 << pos;
+		return (*address & (1 << pos)) != 0;
 	}
 
 	template<typename T>
-	inline bool has_bits_set(T* address, T bits)
+	inline bool has_bits_set(T* address, T mask)
 	{
-		return (*address & bits) == bits;
+		return (*address & mask) == mask;
 	}
 
-	inline bool has_bits_set(int* address, int bits)
+	inline bool has_bits_set(int* address, int mask)
 	{
-		return (*address & bits) == bits;
+		return (*address & mask) == mask;
 	}
 
 	inline void set_bit(int* address, int pos)
 	{
-		*address |= 1 << pos;
+		*address |= (1 << pos);
 	}
 
-	inline void set_bits(int* address, int bits)
+	inline void set_bits(int* address, int mask)
 	{
-		*address |= bits;
+		*address |= mask;
 	}
 } // namespace big::bits

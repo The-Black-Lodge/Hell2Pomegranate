@@ -149,11 +149,14 @@ target_compile_options(h2_test_lua PRIVATE -w)
 # normal build. They don't need the game's library either.
 add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
+	tests/unit/bits_string_tests.cpp
+	tests/unit/hotkey_tests.cpp
 	tests/unit/loader_tests.cpp
 	tests/unit/logger_tests.cpp
 	tests/unit/path_tests.cpp
 	tests/unit/probe_log_tests.cpp
 	tests/unit/toml_tests.cpp
+
 	src/core/console.c
 	src/core/probe_log.c
 	src/borrowed/rom/config/config.cpp

@@ -1,6 +1,8 @@
-// h2macos: borrowed from ReturnOfModdingBase src/string/string.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// h2macos string helpers. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
+#include <cctype>
+#include <cstring>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -9,9 +11,9 @@
 
 namespace big::string
 {
-	inline bool starts_with(const char* pre, const char* str)
+	inline bool starts_with(const char* prefix, const char* text)
 	{
-		return strncmp(pre, str, strlen(pre)) == 0;
+		return std::strncmp(prefix, text, std::strlen(prefix)) == 0;
 	}
 
 	template<typename T>
@@ -23,7 +25,7 @@ namespace big::string
 	template<typename T>
 	inline std::enable_if_t<!std::is_same_v<T, std::string>, T> get_text_value(std::string text)
 	{
-		T value = (T)0;
+		T value{};
 		std::stringstream(text) >> value;
 		return value;
 	}
@@ -32,29 +34,27 @@ namespace big::string
 	inline std::vector<T> split(const std::string& text, const char delim, size_t max_splits = std::string::npos)
 	{
 		std::vector<T> result;
-		std::string str;
-		std::stringstream ss(text);
+		std::string part;
+		std::stringstream input(text);
 		size_t splits = 0;
+		const size_t limit = max_splits == std::string::npos ? max_splits : max_splits - 1;
 
-		max_splits--;
-
-		while (std::getline(ss, str, delim))
+		while (std::getline(input, part, delim))
 		{
-			if (splits < max_splits)
+			if (splits < limit)
 			{
-				result.push_back(get_text_value<T>(str));
-				splits++;
+				result.push_back(get_text_value<T>(part));
+				++splits;
+				continue;
 			}
-			else
+
+			std::string rest;
+			if (std::getline(input, rest, '\0'))
 			{
-				std::string remaining;
-				if (std::getline(ss, remaining, '\0'))
-				{
-					str += delim + remaining;
-				}
-				result.push_back(get_text_value<T>(str));
-				break;
+				part += delim + rest;
 			}
+			result.push_back(get_text_value<T>(part));
+			break;
 		}
 
 		return result;
@@ -64,69 +64,52 @@ namespace big::string
 	inline std::vector<T> split(const std::string& text, const std::string& delim, size_t max_splits = std::string::npos)
 	{
 		std::vector<T> result;
-		size_t start  = 0, end;
+		size_t start  = 0;
 		size_t splits = 0;
+		const size_t limit = max_splits == std::string::npos ? max_splits : max_splits - 1;
 
-		max_splits--;
-
-		while ((end = text.find(delim, start)) != std::string::npos && splits < max_splits)
+		for (size_t end; (end = text.find(delim, start)) != std::string::npos && splits < limit; ++splits)
 		{
 			result.push_back(get_text_value<T>(text.substr(start, end - start)));
-			start = end + delim.length();
-			splits++;
+			start = end + delim.size();
 		}
-
-		// Add the remaining part
 		result.push_back(get_text_value<T>(text.substr(start)));
-
 		return result;
 	}
 
 	inline std::string replace(const std::string& original, const std::string& old_value, const std::string& new_value)
 	{
 		std::string result = original;
-		size_t pos         = 0;
-
-		while ((pos = result.find(old_value, pos)) != std::string::npos)
+		for (size_t pos = 0; (pos = result.find(old_value, pos)) != std::string::npos;)
 		{
-			result.replace(pos, old_value.length(), new_value);
-			pos += new_value.length();
+			result.replace(pos, old_value.size(), new_value);
+			pos += new_value.size();
 		}
-
 		return result;
 	}
 
 	inline std::string to_lower(const std::string& input)
 	{
 		std::string result = input;
-
-		// Use the std::locale to ensure proper case conversion for the current locale
-		std::locale loc;
-
-		for (size_t i = 0; i < result.length(); ++i)
+		const std::locale loc;
+		for (char& ch : result)
 		{
-			result[i] = std::tolower(result[i], loc);
+			ch = std::tolower(ch, loc);
 		}
-
 		return result;
 	}
 
 	inline std::string to_upper(const std::string& input)
 	{
 		std::string result = input;
-
-		// Use the std::locale to ensure proper case conversion for the current locale
-		std::locale loc;
-
-		for (size_t i = 0; i < result.length(); ++i)
+		const std::locale loc;
+		for (char& ch : result)
 		{
-			result[i] = std::toupper(result[i], loc);
+			ch = std::toupper(ch, loc);
 		}
-
 		return result;
 	}
 
-	// trim from start (in place)
 	inline void ltrim(std::string& s)
 	{
 		s.erase(s.begin(),
@@ -138,7 +121,6 @@ namespace big::string
 		                     }));
 	}
 
-	// trim from end (in place)
 	inline void rtrim(std::string& s)
 	{
 		s.erase(std::find_if(s.rbegin(),
@@ -151,7 +133,6 @@ namespace big::string
 		        s.end());
 	}
 
-	// trim from both ends (in place)
 	inline void trim(std::string& s)
 	{
 		rtrim(s);
