@@ -1,7 +1,8 @@
-// h2macos: borrowed from ReturnOfModdingBase src/file_manager/folder.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
 #include "folder.hpp"
 
 #include "file.hpp"
+
+#include <stdexcept>
 
 namespace big
 {

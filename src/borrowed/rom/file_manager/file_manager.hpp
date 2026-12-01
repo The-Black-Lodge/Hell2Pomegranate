@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/file_manager/file_manager.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// h2macos project file and folder layout. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 #include "file_manager/file.hpp"

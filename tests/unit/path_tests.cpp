@@ -262,6 +262,40 @@ TEST("files are never replaced by a move, or deleted to make a folder")
 	}
 }
 
+TEST("project paths stay under the base folder")
+{
+	const auto root = new_folder("base");
+	big::g_file_manager.init(root);
+	bool absolute_refused = false;
+	try
+	{
+		big::g_file_manager.get_project_file("/tmp/out.log");
+	}
+	catch (const std::invalid_argument&)
+	{
+		absolute_refused = true;
+	}
+	CHECK(absolute_refused);
+
+	bool parent_refused = false;
+	try
+	{
+		big::g_file_manager.get_project_folder("../escape");
+	}
+	catch (const std::invalid_argument&)
+	{
+		parent_refused = true;
+	}
+	CHECK(parent_refused);
+
+	write(root / "source.log", "keep");
+	write(root / "backup" / "copy.log", "first");
+	big::g_file_manager.get_project_file("source.log").copy("backup/copy.log");
+	CHECK(read(root / "backup" / "copy.log") == "first");
+	CHECK(read(root / "backup" / "copy-1.log") == "keep");
+	CHECK(read(root / "source.log") == "keep");
+}
+
 TEST("a failed log move does not empty the old log")
 {
 	for (const auto& name : special_names())

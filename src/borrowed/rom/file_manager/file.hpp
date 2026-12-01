@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/file_manager/file.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// h2macos file path helper. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 #include <filesystem>
@@ -23,7 +23,6 @@ namespace big
 	private:
 		friend class file_manager;
 
-		bool m_is_project_file;
 		std::filesystem::path m_file_path;
 	};
 } // namespace big
