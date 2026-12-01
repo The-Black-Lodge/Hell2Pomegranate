@@ -1,8 +1,8 @@
 # Issue tracker: GitHub
 
-Issues and specs for h2macos live as GitHub issues on the **private** repo `The-Black-Lodge/h2macos`. Use the `gh` CLI; it infers the repo from `git remote -v`. Never file anything in the SGG-Modding/Hell2Modding tracker, and don't reference this private repo from public places.
+Issues and specs for h2macos live as GitHub issues on the **private** repo `The-Black-Lodge/h2macos`. Use the `gh` CLI; it infers the repo from `git remote -v`. Never file anything in the SGG-Modding/Hell2Modding tracker. Do not reference this private repo from public places.
 
-History before 2026-11-28 was migrated from `.scratch/v1-loader-spec/` markdown files into issues #1–#15. Research notes stay in `.scratch/v1-loader-spec/research/` and are linked from the issues.
+History before 2026-11-28 was migrated from `.scratch/v1-loader-spec/` markdown files into issues #1 through #15. Research notes stay in `.scratch/v1-loader-spec/research/` and are linked from the issues.
 
 ## Conventions
 
@@ -33,9 +33,9 @@ Create a GitHub issue.
 
 Used by `/wayfinder`.
 
-- **Map**: an issue labelled `wayfinder:map` (currently #1). Its body holds Destination, Notes, Decisions so far, Not yet specified and Out of scope.
+- **Map**: an issue labelled `wayfinder:map` (currently #1). Its body holds Destination, Notes, Decisions so far, Not yet specified, and Out of scope.
 - **Child ticket**: an issue labelled `wayfinder:<type>` (`research`, `prototype`, `grilling`, `task`), attached as a **sub-issue** of the map: `gh api -X POST repos/The-Black-Lodge/h2macos/issues/<map>/sub_issues -F sub_issue_id=<child issue id>` (the numeric `id` from `gh api repos/The-Black-Lodge/h2macos/issues/<n>`, not the number).
 - **Blocking**: GitHub's native dependencies: `gh api -X POST repos/The-Black-Lodge/h2macos/issues/<n>/dependencies/blocked_by -F issue_id=<blocker issue id>`. Also note "Blocked by #a, #b" at the end of the body for readability.
 - **Frontier**: open sub-issues of the map that have no open blockers and no assignee: `gh issue list --state open --json number,title,assignees,labels` plus `gh issue view <n> --json blockedBy`. Lowest number wins.
 - **Claim**: assign the issue to the dev driving the map (`gh issue edit <n> --add-assignee @me`) before any work.
-- **Resolve**: post the answer as a comment (`## Answer` with gist and links, plus the resolving commit), close the issue as completed, then add a one-line pointer `- [<title>] (#n) — <gist>` to the map's Decisions so far (`gh issue edit <map> --body-file ...`).
+- **Resolve**: post the answer as a comment (`## Answer` with gist and links, plus the resolving commit). Close the issue as completed. Then add a one-line pointer `- [<title>] (#n): <gist>` to the map's Decisions so far (`gh issue edit <map> --body-file ...`).

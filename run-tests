@@ -44,6 +44,7 @@ run safety /usr/bin/perl "$REPO/tests/safety.pl"
 run unit "$REPO/build/h2_tests"
 run memory_support /usr/bin/perl "$REPO/tests/memory_support.pl"
 run text_core /usr/bin/perl "$REPO/tests/text_core.pl"
+run text /usr/bin/perl "$REPO/tests/text.pl"
 run scripts /bin/bash "$REPO/tests/scripts.sh"
 run build /bin/bash "$REPO/tests/build.sh"
 

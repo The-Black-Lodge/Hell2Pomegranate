@@ -9,7 +9,7 @@ Zagreus Journey (NikkelM-Zagreus_Journey 1.3.0) copies its Hades 1 assets from a
 ## Decision
 
 - **h2macos carries a Known mod patch for it.** h2macos keeps a short table of text patches. Each one is tied to one file of one mod, and is applied when that file is loaded through `loadfile`. Zagreus Journey's entry inserts a Mac search before its Windows one. The search tries `common/Hades/Game.macOS.app/Contents/Resources`, plus the Mac app inside every folder the mod already tries, so its `hadesGameFolder` setting still works. It requires `MacOS/Game.macOS` next to the content folder.
-- **A patch only applies where its anchor text matches exactly once.** If the mod's file has changed so the anchor no longer matches exactly once, h2macos logs an error and loads the file unchanged, as Windows would load it.
+- **A patch only applies where its anchor text matches exactly once.** If the mod file changes so the anchor no longer matches once, h2macos logs an error. It then loads the file unchanged, as Windows would.
 - **`rom.paths.Content()` is the Mac game's content folder** (`Hades II.app/Contents/Resources/Content`), as ADR 0005 already states. The patch walks up from it to `steamapps/common`.
 
 ## Considered options

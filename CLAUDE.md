@@ -1,13 +1,15 @@
 # h2macos
 
-A fully independent project to build a macOS mod loader for Hades II. It is not a fork of Hell2Modding and shares no code history with it. Agent config, skill config and tickets all live here.
+A fully independent project to build a macOS mod loader for Hades II. It is not a fork of Hell2Modding and shares no code history with it. Agent config, skill config, and tickets all live here.
+
+Use [docs/writing-style.md](docs/writing-style.md) for all documentation, app text, issues, and commit messages. Use the rules of ASD-STE100. Do not use em dashes or decorative language.
 
 ## Hell2Modding is reference only
 
-Use Hell2Modding (SGG-Modding/Hell2Modding) only to learn how a working loader is built: hooking, Lua bindings, mod loading and the like. It's reading material, nothing more.
+Use Hell2Modding (SGG-Modding/Hell2Modding) only to learn how a working loader is built. Examples: hooking, Lua bindings, and mod loading. It is reading material, nothing more.
 
-- Never edit, build, commit to or file issues against Hell2Modding.
-- Don't assume its code, build system or dependencies carry over. It's a Windows DLL loader, so decide each piece fresh for macOS and record the reason in an ADR.
+- Never edit, build, commit to, or file issues against Hell2Modding.
+- Do not assume its code, build system, or dependencies carry over. It is a Windows DLL loader. Decide each piece fresh for macOS and record the reason in an ADR.
 - When a design is modeled on Hell2Modding, cite the file you read (path and line), so the reasoning can be checked later.
 
 ## Tests
@@ -20,7 +22,7 @@ This software operates on the computers of other people. Do not use recursive de
 
 ## README
 
-Keep `README.md` current. When something lands that changes what works, how to build or install it, or what's next, update its Status and "Trying the prototype" sections in the same change. Keep the AI-generated callout at the top.
+Keep `README.md` current. When a change affects what works, how to build, or how to install, update Status and the install sections in the same change. Keep the AI-generated callout at the top.
 
 ## Agent skills
 
@@ -34,4 +36,4 @@ The five default triage roles as GitHub labels: `needs-triage`, `needs-info`, `r
 
 ### Domain docs
 
-Single-context: `h2macos/CONTEXT.md` plus `h2macos/docs/adr/`, both created lazily when needed. See `docs/agents/domain.md`.
+Single-context: `CONTEXT.md` plus `docs/adr/`, both created lazily when needed. See `docs/agents/domain.md`.
