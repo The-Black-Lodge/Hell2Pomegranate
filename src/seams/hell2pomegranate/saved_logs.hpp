@@ -1,4 +1,4 @@
-// h2macos: finds only the logs that the logger saved itself, so its cleanup can't delete anything else.
+// Hell2Pomegranate: finds only the logs that the logger saved itself, so its cleanup can't delete anything else.
 // Also helpers that stop truncating writes from following links or losing an old log.
 #pragma once
 
@@ -90,7 +90,7 @@ inline std::filesystem::path h2_unused_path(const std::filesystem::path& path)
 }
 
 // Whether this path is missing or is a regular file that is not a link. Truncating opens must use this first: an
-// ofstream follows a link and can change a file outside the h2macos folders.
+// ofstream follows a link and can change a file outside the Hell2Pomegranate folders.
 // On Apple's libc++, symlink_status sets ec to ENOENT for a missing file, so check not_found before ec.
 inline bool h2_can_replace_file(const std::filesystem::path& path)
 {

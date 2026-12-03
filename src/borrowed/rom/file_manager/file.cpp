@@ -1,7 +1,7 @@
 #include "file.hpp"
 
 #include "file_manager/file_manager.hpp"
-#include "h2macos/saved_logs.hpp"
+#include "hell2pomegranate/saved_logs.hpp"
 
 #include <stdexcept>
 
@@ -62,7 +62,7 @@ namespace big
 		const auto unused = h2_unused_path(destination);
 		if (unused.empty())
 		{
-			throw std::runtime_error("h2macos cannot find an unused file name");
+			throw std::runtime_error("Hell2Pomegranate cannot find an unused file name");
 		}
 		destination = unused;
 		std::filesystem::copy_file(m_file_path, destination);
@@ -83,7 +83,7 @@ namespace big
 		const auto unused = h2_unused_path(new_path);
 		if (unused.empty())
 		{
-			throw std::runtime_error("h2macos cannot find an unused file name");
+			throw std::runtime_error("Hell2Pomegranate cannot find an unused file name");
 		}
 		new_path = unused;
 		std::filesystem::rename(m_file_path, new_path);

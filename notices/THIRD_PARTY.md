@@ -1,8 +1,8 @@
-# Third-party notices for h2macos
+# Third-party notices for Hell2Pomegranate
 
-This folder goes with every dylib release. h2macmods keeps these files after it installs h2macos.
+This folder goes with every dylib release. h2macmods keeps these files after it installs Hell2Pomegranate.
 
-## h2macos own code
+## Hell2Pomegranate own code
 
 - `../LICENSE` — MIT, Copyright (c) 2026 Jen Guerra
 

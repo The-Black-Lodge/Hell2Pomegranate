@@ -1,8 +1,8 @@
 #!/bin/bash
-# Tests the checks on build inputs with made-up files. It doesn't build h2macos. Only ./run-tests should run this.
+# Tests the checks on build inputs with made-up files. It doesn't build Hell2Pomegranate. Only ./run-tests should run this.
 set -euo pipefail
 case "${H2_TEST_RUN:-}" in
-	*/h2macos-tests-*/build) ;;
+	*/hell2pomegranate-tests-*/build) ;;
 	*) echo "Use ./run-tests." >&2; exit 1 ;;
 esac
 cd "$H2_TEST_RUN"
@@ -90,7 +90,7 @@ for name in game "two words" "it's \"quoted\"" 'dollar $HOME `tick`' $'caf\xc3\x
 	echo "# a comment
 $(/usr/bin/shasum -a 256 "$name/original" | cut -d' ' -f1) 8 1145355 1" > list
 	check "a known original ($name)" 0 "" stub "$PWD/$name/original"
-	check "h2macos first, then the original ($name)" 0 "" stub "$PWD/$name/proxy|$PWD/$name/original"
+	check "Hell2Pomegranate first, then the original ($name)" 0 "" stub "$PWD/$name/proxy|$PWD/$name/original"
 	check "a missing file, then the original ($name)" 0 "" stub "$PWD/$name/none|$PWD/$name/original"
 	for wrong in proxy newer none .; do
 		check "a wrong library: $wrong ($name)" 1 "did not find a known original" stub "$PWD/$name/$wrong"
@@ -136,22 +136,22 @@ done
 TEMP_TOOL="$REPO/scripts/with-temp-folder.pl"
 mkdir outside
 echo keep > outside/file
-check "a temporary folder is new, and has its path" 0 "/h2macos-tests-" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /bin/bash -c \
+check "a temporary folder is new, and has its path" 0 "/hell2pomegranate-tests-" /usr/bin/perl "$TEMP_TOOL" hell2pomegranate-tests /bin/bash -c \
 	'ls -A "$H2_TEMP"; echo "$H2_TEMP"; mkdir "$H2_TEMP/a"; echo x > "$H2_TEMP/a/b"; ln -s "$1" "$H2_TEMP/a/link"; ln -s "$1/file" "$H2_TEMP/file-link"; echo "$H2_TEMP" > temp-path' - "$PWD/outside"
 check "...and is deleted afterward" 1 "" test -e "$(cat temp-path)"
 check "...without following links" 0 "keep" cat outside/file
-check "the command's status is kept" 1 "" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /usr/bin/false
-check "a replaced folder isn't deleted" 1 "did not delete it" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /bin/bash -c \
+check "the command's status is kept" 1 "" /usr/bin/perl "$TEMP_TOOL" hell2pomegranate-tests /usr/bin/false
+check "a replaced folder isn't deleted" 1 "did not delete it" /usr/bin/perl "$TEMP_TOOL" hell2pomegranate-tests /bin/bash -c \
 	'echo x > "$H2_TEMP/mine"; mv "$H2_TEMP" moved; ln -s "$1" "$H2_TEMP"' - "$PWD/outside"
 check "...or the folder it was replaced with" 0 "keep" cat outside/file
 check "...or where it was moved to" 0 "x" cat moved/mine
-check "a different folder in its place isn't deleted" 1 "did not delete it" /usr/bin/perl "$TEMP_TOOL" h2macos-tests /bin/bash -c \
+check "a different folder in its place isn't deleted" 1 "did not delete it" /usr/bin/perl "$TEMP_TOOL" hell2pomegranate-tests /bin/bash -c \
 	'mv "$H2_TEMP" moved2; mkdir "$H2_TEMP"; echo theirs > "$H2_TEMP/theirs"; echo "$H2_TEMP" > temp-path'
 check "...with its files" 0 "theirs" cat "$(cat temp-path)/theirs"
 # A mount inside the folder needs root, so this only checks that the script compares device IDs before it deletes.
 # The replaced-folder checks above cover a folder that is no longer the one that was made.
 check "the temp script checks each file's disk" 0 "" /usr/bin/grep -q '\$st\[0\]' "$TEMP_TOOL"
-for prefix in "" / ../x "h2macos-x/y" other; do
+for prefix in "" / ../x "hell2pomegranate-x/y" other; do
 	check "an unsafe prefix: $prefix" 1 "usage" /usr/bin/perl "$TEMP_TOOL" "$prefix" /usr/bin/true
 done
 for script in run-tests scripts/build-clean.sh; do
@@ -159,17 +159,17 @@ for script in run-tests scripts/build-clean.sh; do
 	check "...and never deletes a folder it was given" 0 "keep" cat outside/file
 done
 
-# install-mod.sh was removed after h2macmods gained install, update, and remove (h2macos #55).
+# install-mod.sh was removed after h2macmods gained install, update, and remove (Hell2Pomegranate #55).
 check "install-mod.sh is gone" 1 "" test -e "$REPO/scripts/install-mod.sh"
 
-# Required copyright and license notices (h2macos #40).
+# Required copyright and license notices (Hell2Pomegranate #40).
 check "check-notices passes on the tree" 0 "check-notices: ok" "$REPO/scripts/check-notices.sh" "$REPO"
 
-# ---- Release package checks (h2macos #41 / #50). No game build; invented dylib only. ----
-VERSION="$(/usr/bin/sed -n 's/^#define H2MACOS_VERSION "\(.*\)"$/\1/p' "$REPO/src/core/version.h")"
+# ---- Release package checks (Hell2Pomegranate #41 / #50). No game build; invented dylib only. ----
+VERSION="$(/usr/bin/sed -n 's/^#define HELL2POMEGRANATE_VERSION "\(.*\)"$/\1/p' "$REPO/src/core/version.h")"
 check "version.h has a SemVer string" 0 "" test -n "$VERSION"
 mkdir release-stub
-printf 'const char h2macos_version[] = "%s";\nint h2macos_probe(void) { return 1; }\n' "$VERSION" > release-stub/stub.c
+printf 'const char hell2pomegranate_version[] = "%s";\nint hell2pomegranate_probe(void) { return 1; }\n' "$VERSION" > release-stub/stub.c
 check "compile a thin arm64 test dylib" 0 "" /usr/bin/clang -dynamiclib -arch arm64 \
 	-mmacosx-version-min=11.0 -o release-stub/libsdkencryptedappticket.dylib release-stub/stub.c
 check "ad-hoc sign the test dylib" 0 "" /usr/bin/codesign -s - --force release-stub/libsdkencryptedappticket.dylib
@@ -183,7 +183,7 @@ ln -s libsdkencryptedappticket.dylib release-stub/link.dylib
 check "check-release-dylib rejects a link" 1 "is a link" \
 	"$REPO/scripts/check-release-dylib.sh" release-stub/link.dylib
 printf 'not a mach-o' > release-stub/wrong-name.dylib
-check "check-release-dylib rejects a wrong file name" 1 "is not the h2macos library" \
+check "check-release-dylib rejects a wrong file name" 1 "is not the Hell2Pomegranate library" \
 	"$REPO/scripts/check-release-dylib.sh" release-stub/wrong-name.dylib
 
 # Invented frida-gum tree for LGPL package tests (no download).
@@ -200,7 +200,7 @@ check "make-lgpl-package builds a checked package" 0 "lgpl package ready" \
 check "lgpl package has frida COPYING" 0 "" test -f lgpl-out/lgpl/frida-gum-17.28.1/COPYING
 check "lgpl package has rebuild instructions" 0 "" test -f lgpl-out/REBUILD.md
 check "lgpl package has https Source line" 0 "Source: https://" /usr/bin/grep -F 'Source: https://' lgpl-out/LGPL-SOURCE.txt
-check "lgpl package names the version" 0 "h2macos: $VERSION" /usr/bin/grep -F "h2macos: $VERSION" lgpl-out/LGPL-SOURCE.txt
+check "lgpl package names the version" 0 "Hell2Pomegranate: $VERSION" /usr/bin/grep -F "Hell2Pomegranate: $VERSION" lgpl-out/LGPL-SOURCE.txt
 check "check-lgpl-package accepts the package" 0 "check-lgpl-package: ok" \
 	"$REPO/scripts/check-lgpl-package.sh" "$PWD/lgpl-out"
 check "check-lgpl-package rejects a missing folder" 1 "is not there" \
@@ -216,21 +216,117 @@ check "make-release builds a checked package with a test key" 0 "release package
 	--from-dylib "$PWD/release-stub/libsdkencryptedappticket.dylib" --key "$PWD/release-key" \
 	--frida-source "$PWD/frida-stub"
 check "make-release wrote the dylib" 0 "" test -f release-out/libsdkencryptedappticket.dylib
-check "make-release wrote release-data.json" 0 "h2macos" /usr/bin/grep -F '"project"' release-out/release-data.json
+check "make-release wrote release-data.json" 0 "hell2pomegranate" /usr/bin/grep -F '"project"' release-out/release-data.json
 check "make-release wrote signed data" 0 "H2-SIGNED-1" /usr/bin/head -1 release-out/release-data.signed
-check "make-release wrote memory support" 0 "" test -f release-out/h2macos-memory-support.json
+check "make-release wrote memory support" 0 "" test -f release-out/hell2pomegranate-memory-support.json
 check "make-release copied notices" 0 "" test -f release-out/notices/THIRD_PARTY.md
 check "make-release wrote LGPL-SOURCE.txt" 0 "Source: https://" /usr/bin/grep -F 'Source: https://' release-out/LGPL-SOURCE.txt
 check "make-release wrote the lgpl package" 0 "" test -f release-out/lgpl-package/REBUILD.md
 printf 'h2-release %s\n' "$(cat release-key.pub)" > allowed_signers
-check "signed data verifies with h2macos-release namespace" 0 "Good \"h2macos-release\"" \
-	/usr/bin/ssh-keygen -Y verify -f allowed_signers -I h2-release -n h2macos-release \
+check "signed data verifies with hell2pomegranate-release namespace" 0 "Good \"hell2pomegranate-release\"" \
+	/usr/bin/ssh-keygen -Y verify -f allowed_signers -I h2-release -n hell2pomegranate-release \
 	-s release-out/release-data.json.sig < release-out/release-data.json
 ln -s release-key key-link
 check "make-release refuses a key that is a link" 1 "is a link" \
 	"$REPO/scripts/make-release.sh" HEAD "$PWD/release-link-out" --skip-tests \
 	--from-dylib "$PWD/release-stub/libsdkencryptedappticket.dylib" --key "$PWD/key-link" \
 	--frida-source "$PWD/frida-stub"
+
+# ---- Thunderstore package. Uses the make-release folder above, with a three-number version. ----
+TS_VERSION="${VERSION%%-*}"
+set_release() { # set_release FOLDER KEY VALUE: changes one field of the release in release-data.json
+	/usr/bin/perl -MJSON::PP -i -0pe '
+		BEGIN { ($key, $value) = splice @ARGV, 1, 2 }
+		my $d = JSON::PP->new->utf8->decode($_); $d->{releases}[0]{$key} = $value;
+		$_ = JSON::PP->new->utf8->canonical->pretty->encode($d);
+	' "$1/release-data.json" "$2" "$3"
+}
+cp -R release-out ts-release
+set_release ts-release version "$TS_VERSION"
+mkdir ts-files
+cp "$REPO/thunderstore/icon.png" "$REPO/thunderstore/README.md" ts-files/
+/usr/bin/sed "s/^versionNumber = .*/versionNumber = \"$TS_VERSION\"/" "$REPO/thunderstore/thunderstore.toml" > ts-files/thunderstore.toml
+printf '# Changelog\n\n## %s\n\n- Test.\n' "$TS_VERSION" > ts-files/CHANGELOG.md
+
+check "thunderstore package refuses a version that is not three numbers" 1 "only versions with three numbers" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/release-out" "$PWD/ts-dev.zip" --files "$PWD/ts-files"
+check "thunderstore package builds as Jowday-Hell2Pomegranate" 0 "package=Jowday-Hell2Pomegranate-$TS_VERSION" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts.zip" --files "$PWD/ts-files"
+for name in manifest.json icon.png README.md CHANGELOG.md libsdkencryptedappticket.dylib NOTICE.txt LGPL-SOURCE.txt \
+	LICENSE hell2pomegranate-memory-support.json notices/THIRD_PARTY.md; do
+	check "thunderstore zip has $name" 0 "" /usr/bin/grep -qxF -- "$name" <(/usr/bin/zipinfo -1 ts.zip)
+done
+check "thunderstore zip has no release data or LGPL package" 1 "" \
+	/usr/bin/grep -E '^(release-data|lgpl-package/)' <(/usr/bin/zipinfo -1 ts.zip)
+check "thunderstore manifest is correct" 0 "" /usr/bin/perl -MJSON::PP -e '
+	my $m = JSON::PP->new->utf8->decode(join "", <STDIN>);
+	die "name\n" unless $m->{name} eq "Hell2Pomegranate";
+	die "version\n" unless $m->{version_number} eq $ARGV[0];
+	die "dependencies\n" unless ref $m->{dependencies} eq "ARRAY" && !@{ $m->{dependencies} };
+	die "description\n" unless length $m->{description} <= 250 && $m->{description} eq "WIP - macOS Mod Loader for Hades II";
+	die "website\n" unless $m->{website_url} =~ m{\Ahttps://};
+	die "keys\n" unless join(",", sort keys %$m) eq "dependencies,description,name,version_number,website_url";
+' "$TS_VERSION" < <(/usr/bin/unzip -p ts.zip manifest.json)
+check "thunderstore NOTICE.txt has the Hell2Pomegranate license" 0 "Copyright (c) 2026 Jen Guerra" \
+	/usr/bin/unzip -p ts.zip NOTICE.txt
+check "thunderstore NOTICE.txt has the third-party notices" 0 "Copyright (c) 2018 Bepis" \
+	/usr/bin/unzip -p ts.zip NOTICE.txt
+check "thunderstore zip has the same dylib" 0 "" /usr/bin/cmp -s \
+	ts-release/libsdkencryptedappticket.dylib <(/usr/bin/unzip -p ts.zip libsdkencryptedappticket.dylib)
+check "thunderstore package is the same each time" 0 "" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts-again.zip" --files "$PWD/ts-files"
+check "thunderstore zips match" 0 "" /usr/bin/cmp -s ts.zip ts-again.zip
+check "thunderstore package refuses an existing output file" 1 "must not exist" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts.zip" --files "$PWD/ts-files"
+check "thunderstore package refuses a name without .zip" 1 "must end with .zip" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts-out" --files "$PWD/ts-files"
+check "thunderstore package refuses a missing output folder" 1 "is not there" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/no-folder/ts.zip" --files "$PWD/ts-files"
+check "thunderstore package refuses an empty release path" 1 "is missing" \
+	"$REPO/scripts/make-thunderstore-package.sh" "" "$PWD/ts-empty.zip" --files "$PWD/ts-files"
+ln -s ts-release ts-release-link
+check "thunderstore package refuses a release folder that is a link" 1 "is a link" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release-link" "$PWD/ts-link.zip" --files "$PWD/ts-files"
+cp -R ts-release ts-bad-sha
+set_release ts-bad-sha dylib_sha256 "$(printf '0%.0s' {1..64})"
+check "thunderstore package refuses a wrong dylib checksum" 1 "checksum is not the same" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-bad-sha" "$PWD/ts-bad-sha.zip" --files "$PWD/ts-files"
+cp -R ts-release ts-notice-link
+ln -s "$REPO/LICENSE" ts-notice-link/notices/extra.txt
+check "thunderstore package refuses a link in notices" 1 "has a link" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-notice-link" "$PWD/ts-notice-link.zip" --files "$PWD/ts-files"
+cp -R ts-release ts-dylib-link
+mv ts-dylib-link/libsdkencryptedappticket.dylib ts-dylib-link/real.dylib
+ln -s real.dylib ts-dylib-link/libsdkencryptedappticket.dylib
+check "thunderstore package refuses a dylib that is a link" 1 "is a link" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-dylib-link" "$PWD/ts-dylib-link.zip" --files "$PWD/ts-files"
+mkdir ts-no-changelog
+cp ts-files/icon.png ts-files/README.md ts-files/thunderstore.toml ts-no-changelog/
+printf '# Changelog\n\n## 9.9.9\n' > ts-no-changelog/CHANGELOG.md
+check "thunderstore package needs a changelog heading for the version" 1 "has no \"## $TS_VERSION\" heading" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts-no-changelog.zip" --files "$PWD/ts-no-changelog"
+mkdir ts-bad-icon
+cp ts-files/README.md ts-files/CHANGELOG.md ts-files/thunderstore.toml ts-bad-icon/
+/usr/bin/perl -e 'print "\x89PNG\r\n\x1a\n", pack("N", 13), "IHDR", pack("NN", 128, 128), "\0" x 5' > ts-bad-icon/icon.png
+check "thunderstore package refuses an icon that is not 256 by 256" 1 "256 by 256" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts-bad-icon.zip" --files "$PWD/ts-bad-icon"
+mkdir ts-old-toml ts-bad-name
+cp ts-files/icon.png ts-files/README.md ts-files/CHANGELOG.md ts-old-toml/
+cp ts-files/icon.png ts-files/README.md ts-files/CHANGELOG.md ts-bad-name/
+/usr/bin/sed "s/^versionNumber = .*/versionNumber = \"9.9.9\"/" ts-files/thunderstore.toml > ts-old-toml/thunderstore.toml
+/usr/bin/sed "s/^name = .*/name = \"Hell2 Pomegranate\"/" ts-files/thunderstore.toml > ts-bad-name/thunderstore.toml
+check "thunderstore package refuses a toml version that is not the release version" 1 "but the release is $TS_VERSION" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts-old-toml.zip" --files "$PWD/ts-old-toml"
+check "thunderstore package refuses a package name with a space" 1 "only letters, numbers" \
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts-bad-name.zip" --files "$PWD/ts-bad-name"
+check "thunderstore.toml has the libraries and ai-generated categories" 0 "" \
+	/usr/bin/grep -qxF -- 'categories = ["libraries", "ai-generated"]' "$REPO/thunderstore/thunderstore.toml"
+check "thunderstore.toml uses Jowday-Hell2Pomegranate" 0 "" /usr/bin/perl -0ne 'exit !(/^namespace = "Jowday"$/m && /^name = "Hell2Pomegranate"$/m)' \
+	"$REPO/thunderstore/thunderstore.toml"
+check "no thunderstore zip was made when a check failed" 1 "" /bin/ls ts-dev.zip ts-bad-sha.zip ts-notice-link.zip \
+	ts-dylib-link.zip ts-no-changelog.zip ts-bad-icon.zip ts-link.zip ts-empty.zip ts-old-toml.zip ts-bad-name.zip
+check "the repository thunderstore folder has the page files" 0 "" test -f "$REPO/thunderstore/icon.png" \
+	-a -f "$REPO/thunderstore/README.md" -a -f "$REPO/thunderstore/CHANGELOG.md" -a -f "$REPO/thunderstore/thunderstore.toml"
 
 mkdir -p bad-notices/notices bad-notices/src/borrowed/rom bad-notices/src/borrowed/h2m \
 	bad-notices/src/lua bad-notices/src/borrowed/rom/lua/bindings/toml \

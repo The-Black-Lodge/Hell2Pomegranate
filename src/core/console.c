@@ -54,7 +54,7 @@ char *h2_console_script(const char *log_path, int game_pid) {
 	if (!log) return NULL;
 	char *out = h2_format(
 		"#!/bin/bash\n"
-		"printf '\\033]0;h2macos console\\007'\n"
+		"printf '\\033]0;Hell2Pomegranate console\\007'\n"
 		"GAME_PID=%d\n"
 		"tail -n +1 -F %s &\n"
 		"TAIL=$!\n"
@@ -80,7 +80,7 @@ char *h2_console_settings(const char *script_path) {
 	char *out = h2_format("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
 		"<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
 		"<plist version=\"1.0\">\n<dict>\n"
-		"\t<key>name</key><string>h2macos console</string>\n"
+		"\t<key>name</key><string>Hell2Pomegranate console</string>\n"
 		"\t<key>type</key><string>Window Settings</string>\n"
 		"\t<key>ProfileCurrentVersion</key><real>2.07</real>\n"
 		"\t<key>CommandString</key><string>exec %s</string>\n"

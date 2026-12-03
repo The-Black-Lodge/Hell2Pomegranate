@@ -1,4 +1,4 @@
-// h2macos integer flag helpers. Lives under borrowed/rom so existing includes keep working.
+// Hell2Pomegranate integer flag helpers. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 namespace big::bits

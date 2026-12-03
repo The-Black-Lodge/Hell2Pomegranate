@@ -1,4 +1,4 @@
-// h2macos: no upstream counterpart. The Mac game gives FMOD a fixed memory pool: AudioManager::Initialize
+// Hell2Pomegranate: no upstream counterpart. The Mac game gives FMOD a fixed memory pool: AudioManager::Initialize
 // (0x100107270) mallocs sgg::AudioManager::sMemoryPoolSize bytes (set in App::Initialize from the
 // AudioMemoryPoolSize and AudioMemoryPoolVoiceSize config options, in MB) and passes it to FMOD_Memory_Initialize.
 // Big audio mods (Zagreus Journey's Hades 1 banks) run it out: FMOD error 38, "Not enough memory or resources", on

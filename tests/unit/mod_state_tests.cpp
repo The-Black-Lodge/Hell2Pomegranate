@@ -11,24 +11,24 @@ using namespace h2test;
 TEST("mod state lines carry process time version and mods")
 {
 	char line[256];
-	CHECK(h2_format_mod_state(line, sizeof line, 4242, 1'700'000'000, H2MACOS_VERSION, "off") == 0);
-	CHECK(std::string(line) == std::string("h2macos-state pid=4242 start_unix=1700000000 version=") + H2MACOS_VERSION + " mods=off");
+	CHECK(h2_format_mod_state(line, sizeof line, 4242, 1'700'000'000, HELL2POMEGRANATE_VERSION, "off") == 0);
+	CHECK(std::string(line) == std::string("hell2pomegranate-state pid=4242 start_unix=1700000000 version=") + HELL2POMEGRANATE_VERSION + " mods=off");
 
-	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, H2MACOS_VERSION, "on") == 0);
+	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, HELL2POMEGRANATE_VERSION, "on") == 0);
 	CHECK(std::strstr(line, "mods=on") != nullptr);
-	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, H2MACOS_VERSION, "failed") == 0);
+	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, HELL2POMEGRANATE_VERSION, "failed") == 0);
 	CHECK(std::strstr(line, "mods=failed") != nullptr);
-	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, H2MACOS_VERSION, "unknown") == 0);
+	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, HELL2POMEGRANATE_VERSION, "unknown") == 0);
 	CHECK(std::strstr(line, "mods=unknown") != nullptr);
 }
 
 TEST("mod state format rejects bad inputs")
 {
 	char line[256];
-	CHECK(h2_format_mod_state(nullptr, 256, 1, 0, H2MACOS_VERSION, "on") == -1);
-	CHECK(h2_format_mod_state(line, 8, 1, 0, H2MACOS_VERSION, "on") == -1);
+	CHECK(h2_format_mod_state(nullptr, 256, 1, 0, HELL2POMEGRANATE_VERSION, "on") == -1);
+	CHECK(h2_format_mod_state(line, 8, 1, 0, HELL2POMEGRANATE_VERSION, "on") == -1);
 	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, nullptr, "on") == -1);
-	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, H2MACOS_VERSION, "maybe") == -1);
+	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, HELL2POMEGRANATE_VERSION, "maybe") == -1);
 	CHECK(h2_format_mod_state(line, sizeof line, 1, 0, "bad version", "on") == -1);
 }
 

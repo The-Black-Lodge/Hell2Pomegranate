@@ -42,9 +42,9 @@ if [ -e "$OUTPUT" ] || [ -L "$OUTPUT" ]; then
 fi
 
 FULL_COMMIT="$(git -C "$REPO" rev-parse --verify --end-of-options "$COMMIT^{commit}")"
-VERSION="$(git -C "$REPO" show "$FULL_COMMIT:src/core/version.h" | /usr/bin/sed -n 's/^#define H2MACOS_VERSION "\(.*\)"$/\1/p')"
+VERSION="$(git -C "$REPO" show "$FULL_COMMIT:src/core/version.h" | /usr/bin/sed -n 's/^#define HELL2POMEGRANATE_VERSION "\(.*\)"$/\1/p')"
 if [ -z "$VERSION" ]; then
-	echo "Cannot read H2MACOS_VERSION for that commit." >&2
+	echo "Cannot read HELL2POMEGRANATE_VERSION for that commit." >&2
 	exit 1
 fi
 
@@ -85,7 +85,7 @@ elif [ "$SKIP_DOWNLOAD" -eq 1 ]; then
 fi
 
 if [ -z "$RELEASE_URL" ]; then
-	RELEASE_URL="https://github.com/The-Black-Lodge/h2macos/releases/tag/v${VERSION}"
+	RELEASE_URL="https://github.com/The-Black-Lodge/Hell2Pomegranate/releases/tag/v${VERSION}"
 fi
 case "$RELEASE_URL" in
 	https://*) ;;
@@ -98,25 +98,25 @@ esac
 mkdir "$OUTPUT"
 mkdir "$OUTPUT/lgpl"
 mkdir "$OUTPUT/notices"
-mkdir "$OUTPUT/h2macos"
+mkdir "$OUTPUT/hell2pomegranate"
 mkdir "$OUTPUT/tools"
 
 # Exact tree for rebuild: selected paths at COMMIT (no .scratch, no game files).
 git -C "$REPO" archive --format=tar "$FULL_COMMIT" \
 	CMakeLists.txt LICENSE README.md CONTEXT.md \
 	cmake src scripts notices data run-tests \
-	| /usr/bin/tar -xf - -C "$OUTPUT/h2macos"
+	| /usr/bin/tar -xf - -C "$OUTPUT/hell2pomegranate"
 
 # Working-tree pins and notices win when this commit is being prepared (file not in git yet).
 cp "$REPO/cmake/release-tools.cmake" "$OUTPUT/tools/release-tools.cmake"
 cp "$REPO/cmake/lgpl-sources.txt" "$OUTPUT/tools/lgpl-sources.txt"
 cp "$REPO/cmake/deps.cmake" "$OUTPUT/tools/deps.cmake"
-mkdir -p "$OUTPUT/h2macos/cmake"
-cp "$REPO/cmake/lgpl-sources.txt" "$OUTPUT/h2macos/cmake/lgpl-sources.txt"
+mkdir -p "$OUTPUT/hell2pomegranate/cmake"
+cp "$REPO/cmake/lgpl-sources.txt" "$OUTPUT/hell2pomegranate/cmake/lgpl-sources.txt"
 cp "$REPO/LICENSE" "$OUTPUT/LICENSE"
 cp -R "$REPO/notices/." "$OUTPUT/notices/"
-mkdir -p "$OUTPUT/h2macos/notices"
-cp -R "$REPO/notices/." "$OUTPUT/h2macos/notices/"
+mkdir -p "$OUTPUT/hell2pomegranate/notices"
+cp -R "$REPO/notices/." "$OUTPUT/hell2pomegranate/notices/"
 
 FRIDA_DIR="$OUTPUT/lgpl/frida-gum-${FRIDA_VER}"
 if [ -n "$FRIDA_SOURCE" ]; then
@@ -148,7 +148,7 @@ if ! /usr/bin/grep -qF 'wxWindows Library Licence' "$FRIDA_DIR/COPYING"; then
 fi
 
 {
-	echo "h2macos_version=$VERSION"
+	echo "hell2pomegranate_version=$VERSION"
 	echo "commit=$FULL_COMMIT"
 	echo "frida_gum_version=$FRIDA_VER"
 	echo "frida_gum_source_sha256=$FRIDA_HASH"
@@ -158,7 +158,7 @@ fi
 
 {
 	echo "Source: $RELEASE_URL"
-	echo "h2macos: $VERSION"
+	echo "Hell2Pomegranate: $VERSION"
 	echo "commit: $FULL_COMMIT"
 	echo "LGPL-related source in this package: lgpl/frida-gum-${FRIDA_VER}/"
 	echo "Do not include game or Valve files. Use your own Hades II.app when you rebuild."
@@ -167,10 +167,10 @@ fi
 cp "$OUTPUT/LGPL-SOURCE.txt" "$OUTPUT/notices/LGPL-SOURCE.txt"
 
 /bin/cat > "$OUTPUT/REBUILD.md" <<EOF
-# Rebuild h2macos from this package
+# Rebuild Hell2Pomegranate from this package
 
-This package is for h2macos \`$VERSION\` (commit \`$FULL_COMMIT\`).
-It includes the exact frida-gum source under \`lgpl/\` and the h2macos tree under \`h2macos/\`.
+This package is for Hell2Pomegranate \`$VERSION\` (commit \`$FULL_COMMIT\`).
+It includes the exact frida-gum source under \`lgpl/\` and the Hell2Pomegranate tree under \`hell2pomegranate/\`.
 
 ## What you need
 
@@ -185,12 +185,12 @@ It includes the exact frida-gum source under \`lgpl/\` and the h2macos tree unde
 3. From this package folder, run:
 
 \`\`\`sh
-cmake -S h2macos -B build -DH2_RELEASE=ON -DH2_GAME_APP="\$GAME"
-cmake --build build --target h2macos
+cmake -S Hell2Pomegranate -B build -DH2_RELEASE=ON -DH2_GAME_APP="\$GAME"
+cmake --build build --target hell2pomegranate
 \`\`\`
 
-4. To change the LGPL part, edit files under \`lgpl/frida-gum-${FRIDA_VER}/\` and rebuild the frida-gum library the way Frida documents for that tag. Then point the h2macos build at that library, or replace the pinned devkit after you rebuild it from this source.
-5. Run \`h2macos/scripts/check-notices.sh h2macos\` before you keep a result.
+4. To change the LGPL part, edit files under \`lgpl/frida-gum-${FRIDA_VER}/\` and rebuild the frida-gum library the way Frida documents for that tag. Then point the Hell2Pomegranate build at that library, or replace the pinned devkit after you rebuild it from this source.
+5. Run \`hell2pomegranate/scripts/check-notices.sh Hell2Pomegranate\` before you keep a result.
 6. Do not put game or Valve files into any shared package.
 
 The automatic tests for this package do not start the game. A full change-and-run check is a separate maintainer ticket.

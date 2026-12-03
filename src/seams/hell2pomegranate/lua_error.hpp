@@ -1,4 +1,4 @@
-// h2macos: raising Lua errors from borrowed C++ (#19).
+// Hell2Pomegranate: raising Lua errors from borrowed C++ (#19).
 //
 // The game's Lua raises errors with _longjmp. Calling lua_error / luaL_error inside a C++ catch handler jumps out
 // of the handler without __cxa_end_catch, so the exception is leaked and stays on libc++abi's caught-exceptions

@@ -1,4 +1,4 @@
-// h2macos platform seam for Tolk (https://github.com/xiaoxiao921/tolk @ 91e9aec, the screen-reader library
+// Hell2Pomegranate platform seam for Tolk (https://github.com/xiaoxiao921/tolk @ 91e9aec, the screen-reader library
 // Hell2Modding's rom.tolk links on Windows). Same names and shapes as the functions Hell2Modding calls; on macOS they
 // speak through VoiceOver (accessibility announcements) when it's running, and through AVSpeechSynthesizer otherwise,
 // as Tolk falls back to SAPI when Tolk_TrySAPI(true) is set. Strings are wchar_t (UTF-32 on macOS).

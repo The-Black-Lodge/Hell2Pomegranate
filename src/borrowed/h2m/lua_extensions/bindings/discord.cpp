@@ -1,4 +1,4 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/discord.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/discord.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "discord.hpp"
 
 #include "discord/discord_presence.hpp"
@@ -10,7 +10,7 @@
 
 namespace lua::discord
 {
-	// h2macos: stands in for MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, ...): rejects malformed, overlong
+	// Hell2Pomegranate: stands in for MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, ...): rejects malformed, overlong
 	// and surrogate sequences and code points above U+10FFFF.
 	static bool is_valid_utf8(const std::string& text)
 	{
@@ -70,7 +70,7 @@ namespace lua::discord
 	static std::string activity_field(const sol::table& table, const char* name, std::size_t max_bytes, bool optional = false)
 	{
 		sol::object value = table.raw_get<sol::object>(name);
-		if (optional && value.get_type() == sol::type::lua_nil) // h2macos: sol::type::nil is hidden by the macOS `nil` macro
+		if (optional && value.get_type() == sol::type::lua_nil) // Hell2Pomegranate: sol::type::nil is hidden by the macOS `nil` macro
 		{
 			return {};
 		}
@@ -83,7 +83,7 @@ namespace lua::discord
 		{
 			throw std::invalid_argument(std::string("Discord activity field exceeds its byte limit: ") + name);
 		}
-		// h2macos: a UTF-8 check without MultiByteToWideChar (MB_ERR_INVALID_CHARS)
+		// Hell2Pomegranate: a UTF-8 check without MultiByteToWideChar (MB_ERR_INVALID_CHARS)
 		if (!text.empty() && !is_valid_utf8(text))
 		{
 			throw std::invalid_argument(std::string("Discord activity field must be valid UTF-8: ") + name);
@@ -123,7 +123,7 @@ namespace lua::discord
 	{
 		std::int64_t start_timestamp = 0;
 		sol::object timestamp = table.raw_get<sol::object>("start_timestamp");
-		if (timestamp.get_type() != sol::type::lua_nil) // h2macos: sol::type::nil is hidden by the macOS `nil` macro
+		if (timestamp.get_type() != sol::type::lua_nil) // Hell2Pomegranate: sol::type::nil is hidden by the macOS `nil` macro
 		{
 			if (!timestamp.is<std::int64_t>() || timestamp.as<std::int64_t>() <= 0)
 			{

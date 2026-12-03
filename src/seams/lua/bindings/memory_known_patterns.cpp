@@ -1,4 +1,4 @@
-// h2macos: see memory_known_patterns.hpp. Entries name the mod and file they come from, and what they were checked
+// Hell2Pomegranate: see memory_known_patterns.hpp. Entries name the mod and file they come from, and what they were checked
 // against in the Mac binary (Steam build 1.143476).
 #include "lua/bindings/memory_known_patterns.hpp"
 
@@ -66,7 +66,7 @@ namespace lua::memory::known_patterns
 			                                      nullptr);
 			if (!ok)
 			{
-				return {false, "h2macos cannot change the game code at sgg::Projectile::CheckProjectileImpact."};
+				return {false, "Hell2Pomegranate cannot change the game code at sgg::Projectile::CheckProjectileImpact."};
 			}
 			return {true, ""};
 		}
@@ -134,7 +134,7 @@ namespace lua::memory::known_patterns
 			const auto sha256 = file_sha256(caller.file);
 			if (sha256.empty())
 			{
-				return "h2macos cannot read the mod file.";
+				return "Hell2Pomegranate cannot read the mod file.";
 			}
 			if (sha256 != hook.sha256)
 			{
@@ -322,13 +322,13 @@ namespace lua::memory::known_patterns
 		};
 	} // namespace
 
-	std::string support_document_json(const char* h2macos_version, const char* commit)
+	std::string support_document_json(const char* hell2pomegranate_version, const char* commit)
 	{
 		std::string out;
 		out += "{\n";
 		out += "  \"format\": 1,\n";
-		out += "  \"h2macos\": ";
-		append_string(out, h2macos_version ? h2macos_version : "");
+		out += "  \"hell2pomegranate\": ";
+		append_string(out, hell2pomegranate_version ? hell2pomegranate_version : "");
 		out += ",\n  \"commit\": ";
 		append_string(out, commit ? commit : "");
 		out += ",\n  \"functions\": [\n";

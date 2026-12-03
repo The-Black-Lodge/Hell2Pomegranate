@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/gui/widgets/imgui_extensions.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/gui/widgets/imgui_extensions.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 
 #include "toml_v2/config_file.hpp"

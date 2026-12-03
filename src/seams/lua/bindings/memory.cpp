@@ -1,4 +1,4 @@
-// h2macos platform seam for ReturnOfModdingBase src/lua/bindings/memory.cpp @ 693360501a.
+// Hell2Pomegranate platform seam for ReturnOfModdingBase src/lua/bindings/memory.cpp @ 693360501a.
 //
 // Upstream's rom.memory is x86-64 code generation and patching (asmjit, PolyHook2). On macOS (ADR 0003, amended for
 // #22) it is partly supported:

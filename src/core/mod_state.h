@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// Writes "h2macos-state pid=… start_unix=… version=… mods=…" into buf (NUL-terminated).
+// Writes "hell2pomegranate-state pid=… start_unix=… version=… mods=…" into buf (NUL-terminated).
 // mods must be unknown, on, off, or failed. Returns 0 on success, -1 if arguments or buf are wrong.
 int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix, const char *version, const char *mods);
 

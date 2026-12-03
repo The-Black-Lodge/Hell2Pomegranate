@@ -1,12 +1,12 @@
-// h2macos: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE): the lovely
-// injector integration (main.cpp:1193-1236, 2927-2928, 3485-3486). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE): the lovely
+// injector integration (main.cpp:1193-1236, 2927-2928, 3485-3486). Divergences are marked "Hell2Pomegranate:".
 #include "hades2/hades_lua.hpp"
 
 #include <file_manager/file_manager.hpp>
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
 
-using namespace big; // h2macos: main.cpp is inside "using namespace big" upstream
+using namespace big; // Hell2Pomegranate: main.cpp is inside "using namespace big" upstream
 
 static const char *canonicalize_lovely_chunk_name(const char *name)
 {
@@ -54,7 +54,7 @@ static int hook_game_luaL_loadbufferx(lua_State *L, const char *original_file_co
 	return res;
 }
 
-// h2macos: upstream queues the hook among its Lua hooks (main.cpp:2927-2928) and calls lovely_init later in its
+// Hell2Pomegranate: upstream queues the hook among its Lua hooks (main.cpp:2927-2928) and calls lovely_init later in its
 // startup (main.cpp:3485-3486); here both happen in one call from the boot (src/core/rom_glue.cpp), before the hooks
 // are enabled and so before the game loads any script.
 void h2_init_lovely()

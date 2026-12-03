@@ -1,9 +1,9 @@
-// h2macos: borrowed from ReturnOfModdingBase src/toml_v2/toml_type_converter.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/toml_v2/toml_type_converter.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
-#include <xlocale.h> // h2macos: strtof_l/strtod_l
+#include <xlocale.h> // Hell2Pomegranate: strtof_l/strtod_l
 #include <cstdlib>
 
-// h2macos: a C locale for locale-independent float parsing (see the float/double converters below).
+// Hell2Pomegranate: a C locale for locale-independent float parsing (see the float/double converters below).
 inline locale_t h2_c_locale()
 {
 	static locale_t loc = newlocale(LC_ALL_MASK, "C", nullptr);
@@ -229,7 +229,7 @@ namespace toml_v2
 		    to_any_visitor_deser<float>(
 		        [](const std::string& x) -> std::any
 		        {
-			        // h2macos: floating-point std::from_chars needs macOS 26; strtof_l with the C locale (the game calls
+			        // Hell2Pomegranate: floating-point std::from_chars needs macOS 26; strtof_l with the C locale (the game calls
 			        // setlocale, so plain strto* could read ',' as the decimal point). ADR 0003.
 			        float result = strtof_l(std::string(x).c_str(), nullptr, h2_c_locale());
 			        return result;
@@ -237,7 +237,7 @@ namespace toml_v2
 		    to_any_visitor_deser<double>(
 		        [](const std::string& x) -> std::any
 		        {
-			        // h2macos: floating-point std::from_chars needs macOS 26; strtod_l with the C locale (the game calls
+			        // Hell2Pomegranate: floating-point std::from_chars needs macOS 26; strtod_l with the C locale (the game calls
 			        // setlocale, so plain strto* could read ',' as the decimal point). ADR 0003.
 			        double result = strtod_l(std::string(x).c_str(), nullptr, h2_c_locale());
 			        return result;

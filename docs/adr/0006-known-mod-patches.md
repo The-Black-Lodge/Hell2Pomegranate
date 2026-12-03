@@ -8,8 +8,8 @@ Zagreus Journey (NikkelM-Zagreus_Journey 1.3.0) copies its Hades 1 assets from a
 
 ## Decision
 
-- **h2macos carries a Known mod patch for it.** h2macos keeps a short table of text patches. Each one is tied to one file of one mod, and is applied when that file is loaded through `loadfile`. Zagreus Journey's entry inserts a Mac search before its Windows one. The search tries `common/Hades/Game.macOS.app/Contents/Resources`, plus the Mac app inside every folder the mod already tries, so its `hadesGameFolder` setting still works. It requires `MacOS/Game.macOS` next to the content folder.
-- **A patch only applies where its anchor text matches exactly once.** If the mod file changes so the anchor no longer matches once, h2macos logs an error. It then loads the file unchanged, as Windows would.
+- **Hell2Pomegranate carries a Known mod patch for it.** Hell2Pomegranate keeps a short table of text patches. Each one is tied to one file of one mod, and is applied when that file is loaded through `loadfile`. Zagreus Journey's entry inserts a Mac search before its Windows one. The search tries `common/Hades/Game.macOS.app/Contents/Resources`, plus the Mac app inside every folder the mod already tries, so its `hadesGameFolder` setting still works. It requires `MacOS/Game.macOS` next to the content folder.
+- **A patch only applies where its anchor text matches exactly once.** If the mod file changes so the anchor no longer matches once, Hell2Pomegranate logs an error. It then loads the file unchanged, as Windows would.
 - **`rom.paths.Content()` is the Mac game's content folder** (`Hades II.app/Contents/Resources/Content`), as ADR 0005 already states. The patch walks up from it to `steamapps/common`.
 
 ## Considered options
@@ -20,6 +20,6 @@ Zagreus Journey (NikkelM-Zagreus_Journey 1.3.0) copies its Hades 1 assets from a
 
 ## Consequences
 
-- `src/seams/h2macos/mod_patches.cpp` holds the table. Each entry names the mod version, the file and the reason.
+- `src/seams/hell2pomegranate/mod_patches.cpp` holds the table. Each entry names the mod version, the file and the reason.
 - Each new entry is a deliberate addition for one mod. A mod update that moves the anchor text turns the patch off, with a log line, rather than corrupting the file.
 - When Zagreus Journey detects Mac Hades 1 itself, its entry is removed.

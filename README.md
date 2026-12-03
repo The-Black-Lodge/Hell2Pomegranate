@@ -1,13 +1,13 @@
-# h2macos
+# Hell2Pomegranate
 
 > [!NOTE]
 > **AI-generated.** An AI coding assistant wrote most of this repository. A person reviewed and tested it. Check anything you depend on.
 
-h2macos is a native macOS mod loader for **Hades II**. It is the Mac counterpart of [Hell2Modding](https://github.com/SGG-Modding/Hell2Modding).
+Hell2Pomegranate is a native macOS mod loader for **Hades II**. It is the Mac counterpart of [Hell2Modding](https://github.com/SGG-Modding/Hell2Modding).
 
 The goal is to run existing Hell2Modding mods on the Steam Mac build. Mods keep Lua and ImGui support. Wine and CrossOver are not required.
 
-h2macos is an independent project. It is not a fork of Hell2Modding. Hell2Modding is reference only for how a working loader is built.
+Hell2Pomegranate is an independent project. It is not a fork of Hell2Modding. Hell2Modding is reference only for how a working loader is built.
 
 ## Supported systems
 
@@ -17,7 +17,7 @@ h2macos is an independent project. It is not a fork of Hell2Modding. Hell2Moddin
 
 ## Status
 
-**Version:** `0.1.0-dev` (SemVer). Set it only in `src/core/version.h`. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.1.0-dev` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. Thunderstore does not accept other versions. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
@@ -26,16 +26,16 @@ Related docs:
 - Mod state line: [docs/mod-state.md](docs/mod-state.md)
 - Writing style: [docs/writing-style.md](docs/writing-style.md)
 
-**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish.
+**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish. `scripts/make-thunderstore-package.sh` makes the Thunderstore zip from that package.
 
 **Prototype.** These Hell2Modding mods have run on Mac: JowdayDamageMeter, BoonBuddy, Perfectoinist, BanManager, PonyMenu, WeaponFusion, AspectYoungMel, and Zagreus Journey. Core template libraries and their ImGui menus also run.
 
 Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
-- **Loading:** h2macos loads as a proxy of a bundled library. The game runs normally ([ADR 0001](docs/adr/0001-load-via-proxy-dylib.md)).
+- **Loading:** Hell2Pomegranate loads as a proxy of a bundled library. The game runs normally ([ADR 0001](docs/adr/0001-load-via-proxy-dylib.md)).
 - **Hooking:** [frida-gum](https://github.com/frida/frida-gum) hooks game functions and SDL. The game is not killed for code signing.
 - **ImGui:** An overlay draws over the Metal frame. Toggle it with F10 or Insert after a save loads ([ADR 0002](docs/adr/0002-imgui-overlay.md)).
-- **Lua:** h2macos uses the game's Lua state through sol2. It does not load a second Lua copy.
+- **Lua:** Hell2Pomegranate uses the game's Lua state through sol2. It does not load a second Lua copy.
 - **Mods:** The Lua API comes from ReturnOfModdingBase and Hell2Modding sources, with macOS seams ([ADR 0003](docs/adr/0003-borrow-upstream-lua-api.md)).
 - **Console:** An optional log window follows the loader log and the game output.
 
@@ -59,13 +59,13 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
 ### Mod-specific patches
 
-Some mods check for Windows-only paths in their own Lua. h2macos can patch one file as it loads ([ADR 0006](docs/adr/0006-known-mod-patches.md)).
+Some mods check for Windows-only paths in their own Lua. Hell2Pomegranate can patch one file as it loads ([ADR 0006](docs/adr/0006-known-mod-patches.md)).
 
 Current patch: Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.exe` without the patch. With the patch it finds Steam's Mac Hades 1. If a mod update changes the file, the patch is skipped and the log says so.
 
 ### Cannot run native Windows code on macOS
 
-Mods that ship `.asi`, `.dll`, or `.exe` files cannot run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and mods built on it (Coop, AGON). It also includes tools such as CG3HBuilder. h2macos still loads their Lua and warns that parts will not work. Those parts need Mac builds from their authors.
+Mods that ship `.asi`, `.dll`, or `.exe` files cannot run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and mods built on it (Coop, AGON). It also includes tools such as CG3HBuilder. Hell2Pomegranate still loads their Lua and warns that parts will not work. Those parts need Mac builds from their authors.
 
 Development is tracked in GitHub issues. See the wayfinder map (issue #1), [docs/adr](docs/adr/), and [.scratch/v1-loader-spec/research](.scratch/v1-loader-spec/research/).
 
@@ -73,19 +73,19 @@ Development is tracked in GitHub issues. See the wayfinder map (issue #1), [docs
 
 **Warning: make a backup of your saves before you install or remove mods.**
 
-Install h2macos and mods with [h2macmods](https://github.com/The-Black-Lodge/h2macmods). Do not install Hell2Modding as a mod. h2macos takes its place.
+Install Hell2Pomegranate and mods with [h2macmods](https://github.com/The-Black-Lodge/h2macmods). Do not install Hell2Modding as a mod. Hell2Pomegranate takes its place.
 
 1. Open **Browse mods**.
 2. Select a mod.
 3. Choose **Install this mod**. Cancel is selected first.
 
-Mods go in `~/Library/Application Support/h2macos/plugins/` ([ADR 0004](docs/adr/0004-mod-root-in-application-support.md)). In Finder, use Go → Go to Folder… and paste that path.
+Mods go in `~/Library/Application Support/Hell2Pomegranate/plugins/` ([ADR 0004](docs/adr/0004-mod-root-in-application-support.md)). In Finder, use Go → Go to Folder… and paste that path.
 
 Then launch Hades II from Steam.
 
 ## What changes in the game
 
-h2macos replaces one bundled library with a proxy library. The original is kept as a backup. Steam verify restores the original if needed.
+Hell2Pomegranate replaces one bundled library with a proxy library. The original is kept as a backup. Steam verify restores the original if needed.
 
 The build does not upload a game library. It does not change mods or saves by itself.
 
@@ -93,10 +93,10 @@ The build does not upload a game library. It does not change mods or saves by it
 
 - Overlay: nothing shows at the main menu. After a save loads, F10 (or Fn+F10) or Insert opens the overlay.
 - While the overlay is open, clicks and typing on ImGui windows do not reach the game.
-- Console: a Terminal titled "h2macos console" shows the log. It closes when the game quits. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/h2macos/config/h2macos-General.cfg`.
+- Console: a Terminal titled "Hell2Pomegranate console" shows the log. It closes when the game quits. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg`.
 - Long paths: a replacement game file path has a maximum of 511 bytes. Longer paths are skipped. The log gives the reason.
 - Special characters: if the log folder path has a control character, the console does not open. The game still starts.
-- Logs: each start writes `~/Library/Logs/h2macos/probe-YYYYMMDD-HHMMSS-<pid>.log`. `probe.log` links to the current file. h2macos keeps the 10 newest starts. `~/Library/Application Support/h2macos/LogOutput.log` is the mod loader log. Lovely uses `lovely.log` and `lovely_dump/` in the same folder.
+- Logs: each start writes `~/Library/Logs/Hell2Pomegranate/probe-YYYYMMDD-HHMMSS-<pid>.log`. `probe.log` links to the current file. Hell2Pomegranate keeps the 10 newest starts. `~/Library/Application Support/Hell2Pomegranate/LogOutput.log` is the mod loader log. Lovely uses `lovely.log` and `lovely_dump/` in the same folder.
 
 ## Build from source (development)
 
@@ -130,7 +130,25 @@ This uses a clean copy in a temporary folder. It stops if a tool differs from `c
 scripts/make-release.sh COMMIT OUTPUT-FOLDER --key /path/to/ed25519-key
 ```
 
-This runs notices and tests, builds or accepts a test dylib, checks the dylib, writes memory-support JSON, and can sign with namespace `h2macos-release`. Use a temporary Ed25519 key only in automatic tests. The script never publishes. Test the exact dylib in the game on a separate Mac before any share. Pass `--skip-tests` only when `./run-tests` already ran.
+This runs notices and tests, builds or accepts a test dylib, checks the dylib, writes memory-support JSON, and can sign with namespace `hell2pomegranate-release`. Use a temporary Ed25519 key only in automatic tests. The script never publishes. Test the exact dylib in the game on a separate Mac before any share. Pass `--skip-tests` only when `./run-tests` already ran.
+
+### Thunderstore package
+
+Hell2Pomegranate uses the Thunderstore name `Jowday-Hell2Pomegranate`. h2macmods installs it when a mod needs `Hell2Modding-Hell2Modding`.
+
+```sh
+scripts/make-thunderstore-package.sh RELEASE-FOLDER OUTPUT.zip
+```
+
+RELEASE-FOLDER is the output folder of `scripts/make-release.sh`. The script does these steps:
+
+1. It checks the version, the dylib checksum, the notices, and the icon.
+2. It writes `manifest.json` and `NOTICE.txt`.
+3. It makes a zip with the files at the top level.
+
+The package name, description, and categories are in `thunderstore/thunderstore.toml`. The page text is in `thunderstore/README.md`. Before each release, set `versionNumber` in `thunderstore/thunderstore.toml` to the release version. Before each release, add a heading for the version to `thunderstore/CHANGELOG.md`. Replace the placeholder `thunderstore/icon.png` before the first release.
+
+The script does not publish. Upload the zip on thunderstore.io as the Jowday team, in the Hades II community. Put the LGPL source package on the GitHub release first, because `LGPL-SOURCE.txt` links to it.
 
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](tests/README.md).
 
@@ -138,12 +156,12 @@ Before you commit a code change, run `./run-tests`. The automatic tests do not u
 
 `install.sh` and `uninstall.sh` are only for development. They find the right original for the installed game version. If Steam is not ready or a file is not clear, they stop.
 
-To remove h2macos after a development install:
+To remove Hell2Pomegranate after a development install:
 
 1. Close the game.
 2. Run `scripts/uninstall.sh`.
 
-This restores the right original library. It does not delete a game file, so `libsdkencryptedappticket.orig.dylib` stays. If the script stops, use *Verify integrity of game files* in Steam. Originals are also in `~/Library/Application Support/h2macos/backup/originals`.
+This restores the right original library. It does not delete a game file, so `libsdkencryptedappticket.orig.dylib` stays. If the script stops, use *Verify integrity of game files* in Steam. Originals are also in `~/Library/Application Support/Hell2Pomegranate/backup/originals`.
 
 ## Repository layout
 
@@ -154,6 +172,7 @@ This restores the right original library. It does not delete a game file, so `li
 | `src/seams/` | macOS versions of Windows parts |
 | `src/lua/` | Lua API functions missing from the game binary |
 | `scripts/` | Development install, uninstall, and release scripts |
+| `thunderstore/` | Thunderstore package settings, page text, changelog, and icon |
 | `cmake/` | Third-party dependencies at pinned versions |
 | `tests/` | Automatic tests and test mods |
 | `run-tests` | Builds and runs the automatic tests |
@@ -186,7 +205,7 @@ frida-gum uses the wxWindows Library Licence (LGPL 2 with exception). For each r
 scripts/make-lgpl-package.sh COMMIT OUTPUT-FOLDER
 ```
 
-That package includes the exact frida-gum source pin from `cmake/lgpl-sources.txt`, the h2macos tree for that commit, license texts, and `REBUILD.md`. It does not include game or Valve files. Users rebuild with their own Hades II.app. `scripts/make-release.sh` writes the same package under `OUTPUT/lgpl-package/` and puts `LGPL-SOURCE.txt` next to the dylib notices.
+That package includes the exact frida-gum source pin from `cmake/lgpl-sources.txt`, the Hell2Pomegranate tree for that commit, license texts, and `REBUILD.md`. It does not include game or Valve files. Users rebuild with their own Hades II.app. `scripts/make-release.sh` writes the same package under `OUTPUT/lgpl-package/` and puts `LGPL-SOURCE.txt` next to the dylib notices.
 
 **Do not share the LGPL package before Jowday approves the test builds.** A change-and-run check of each LGPL part is a separate ticket.
 

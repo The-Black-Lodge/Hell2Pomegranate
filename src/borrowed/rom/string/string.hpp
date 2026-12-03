@@ -1,4 +1,4 @@
-// h2macos string helpers. Lives under borrowed/rom so existing includes keep working.
+// Hell2Pomegranate string helpers. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 #include <cctype>

@@ -1,4 +1,4 @@
-// h2macos ImGui hotkey widgets. Lives under borrowed/rom so existing includes keep working.
+// Hell2Pomegranate ImGui hotkey widgets. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 #include "input/hotkey.hpp"

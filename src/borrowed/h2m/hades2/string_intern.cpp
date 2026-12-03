@@ -1,4 +1,4 @@
-// h2macos: the Mac counterpart of Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE),
+// Hell2Pomegranate: the Mac counterpart of Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE),
 // lines 46-80 and 757-900: sgg::HashGuid::StringIntern and sgg::HashGuid::Lookup replaced wholesale by versions
 // backed by tables 8x larger, because big mods (Zagreus Journey) intern more strings than the game's tables hold.
 // When the game's table is full its StringIntern probe loop never ends and loading hangs (#15).
@@ -9,7 +9,7 @@
 //   HashGuid id; gStringBuffer points at sBuffer, so HashGuid -> string is gStringBuffer + id everywhere (295
 //   inlined readers). Lookup (0x1002b0b5c) probes the same way and returns 0 for a miss or before sInitialized.
 // - Static initialisers intern strings before main(), and App::App only (re)initialises the tables while
-//   sInitialized is 0 (0x10030b544). h2macos boots on entry to main(), so it migrates what's there: the buffer is
+//   sInitialized is 0 (0x10030b544). Hell2Pomegranate boots on entry to main(), so it migrates what's there: the buffer is
 //   copied to the same offsets (every id handed out stays valid), the index is rebuilt, and gStringBuffer is
 //   re-pointed. Research: .scratch/v1-loader-spec/research/mac-symbol-map.md section 5.
 #include <hades2/pdb_symbol_map.hpp>
@@ -88,7 +88,7 @@ namespace
 		}
 		if ((uint64_t)g_len + len + 1 > extended_sBuffer_size || g_count + 1 > extended_max_item_count)
 		{
-			LOG(ERROR) << "String intern table out of space (h2macos extended table): " << g_len + len + 1 << " / "
+			LOG(ERROR) << "String intern table out of space (Hell2Pomegranate extended table): " << g_len + len + 1 << " / "
 			           << extended_sBuffer_size << " bytes, " << g_count + 1 << " / " << extended_max_item_count << " strings";
 			return 0;
 		}

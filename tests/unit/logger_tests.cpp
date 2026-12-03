@@ -21,7 +21,7 @@ TEST("a successful start moves the old log into backup")
 	write(root / "LogOutput.log", "previous run");
 
 	{
-		big::logger log("h2macos", big::g_file_manager.get_project_file("./LogOutput.log"));
+		big::logger log("hell2pomegranate", big::g_file_manager.get_project_file("./LogOutput.log"));
 		LOG(INFO) << "logger smoke line\n";
 		Logger::FlushQueue();
 		log.destroy();

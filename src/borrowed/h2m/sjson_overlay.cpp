@@ -1,4 +1,4 @@
-// h2macos: borrowed from Hell2Modding src/sjson_overlay.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/sjson_overlay.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "sjson_overlay.hpp"
 
 #include <lua_extensions/bindings/paths_ext.hpp>

@@ -83,7 +83,7 @@ int main()
 	const char* home        = std::getenv("HOME");
 	const std::string start = run ? run : "";
 	std::error_code ec;
-	if (start.find("/h2macos-tests-") == std::string::npos || std::filesystem::canonical(start, ec) != start || !home
+	if (start.find("/hell2pomegranate-tests-") == std::string::npos || std::filesystem::canonical(start, ec) != start || !home
 	    || std::filesystem::canonical(home, ec) != start + "/home")
 	{
 		std::fprintf(stderr, "The test folder is not safe. Use ./run-tests.\n");

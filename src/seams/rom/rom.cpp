@@ -1,4 +1,4 @@
-// h2macos platform seam for ReturnOfModdingBase src/rom/rom.cpp @ 693360501a.
+// Hell2Pomegranate platform seam for ReturnOfModdingBase src/rom/rom.cpp @ 693360501a.
 //
 // Upstream decides from the rom_enabled environment variable or command-line argument (rom.cpp:59-150) and
 // numbers concurrent game instances with named mutexes (rom.cpp:183-185). On macOS: the same environment
@@ -63,7 +63,7 @@ namespace rom
 			const char* home = std::getenv("HOME");
 			for (int32_t i = 0; i < 64; i++)
 			{
-				auto path = std::format("{}/Library/Caches/h2macos-instance{}.lock", home ? home : "/tmp", i);
+				auto path = std::format("{}/Library/Caches/hell2pomegranate-instance{}.lock", home ? home : "/tmp", i);
 				int fd    = open(path.c_str(), O_CREAT | O_RDWR, 0644);
 				if (fd < 0)
 				{

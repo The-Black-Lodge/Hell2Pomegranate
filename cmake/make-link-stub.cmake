@@ -1,5 +1,5 @@
 # cmake -DLIST=game-libraries.txt -DCANDIDATES=a|b -DOUTPUT=file -DNAME=install-name -P make-link-stub.cmake
-# Makes the link stub from a known original library. It only reads the game's files. If h2macos is installed, the
+# Makes the link stub from a known original library. It only reads the game's files. If hell2pomegranate is installed, the
 # original is the renamed one, so this checks each candidate instead of trusting its name.
 # Only ever delete or replace the stub itself.
 if(NOT IS_ABSOLUTE "${OUTPUT}" OR NOT "${OUTPUT}" MATCHES "/link-stub[.]dylib$" OR IS_DIRECTORY "${OUTPUT}")

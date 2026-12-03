@@ -24,7 +24,7 @@ bool h2_overlay_hide_mouse_buttons(void);
 
 // rom_glue.cpp: start the borrowed Lua layer (config, logger, Lua hooks). Called once from the dylib constructor.
 void h2_rom_boot(void);
-// Borrowed inputs.cpp (h2macos divergence): a key press the game will see, for rom.inputs.on_key_pressed.
+// Borrowed inputs.cpp (Hell2Pomegranate divergence): a key press the game will see, for rom.inputs.on_key_pressed.
 void h2_inputs_key_down(int sdl_keycode, int sdl_mod);
 
 #ifdef __cplusplus

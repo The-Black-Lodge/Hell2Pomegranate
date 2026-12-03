@@ -1,10 +1,10 @@
-// h2macos: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE).
-// Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE).
+// Divergences are marked "Hell2Pomegranate:".
 //
-// h2macos: upstream's plugin-file redirection: the plugins_data scan at startup, the fsAppendPathComponent redirect,
+// Hell2Pomegranate: upstream's plugin-file redirection: the plugins_data scan at startup, the fsAppendPathComponent redirect,
 // the fsGetFilesWithExtension listing hook and the BinkOpen hook, for packages (.pkg / .pkg_manifest), granny (.gpk),
 // maps (.map_text / .thing_bin), voice-over (.fsb / .txt), movies (.bik / .bik_atlas) and the SJSON overlay.
-#include "h2macos/game_path.hpp" // h2macos
+#include "hell2pomegranate/game_path.hpp" // Hell2Pomegranate
 #include "hades2/plugin_file_registry.hpp"
 #include "sjson_overlay.hpp"
 
@@ -19,7 +19,7 @@
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
 
-using namespace big; // h2macos: main.cpp is inside "using namespace big" upstream
+using namespace big; // Hell2Pomegranate: main.cpp is inside "using namespace big" upstream
 
 int ends_with(const char *str, const char *suffix)
 {
@@ -105,7 +105,7 @@ static bool glob_match(const std::string& pattern, const std::string& str)
 // BinkOpen may receive truncated or mixed-separator paths.
 // We extract the filename, look it up in additional_bik_files, and use
 // SetCurrentDirectoryW + BinkOpen(filename_only) which works reliably on all platforms.
-// h2macos: BinkOpen is exported by the game's libBink2MacArm64.dylib (found with dlsym), and chdir/getcwd stand in
+// Hell2Pomegranate: BinkOpen is exported by the game's libBink2MacArm64.dylib (found with dlsym), and chdir/getcwd stand in
 // for SetCurrentDirectoryW/GetCurrentDirectoryW.
 static std::mutex g_bik_cwd_mutex;
 
@@ -162,7 +162,7 @@ static void* hook_BinkOpen(const char* filename, unsigned int flags)
 	return big::g_hooking->get_original<hook_BinkOpen>()(filename, flags);
 }
 
-// h2macos: upstream copies the path without checking its length. If it doesn't fit, this keeps the game's own path.
+// Hell2Pomegranate: upstream copies the path without checking its length. If it doesn't fit, this keeps the game's own path.
 static bool use_mod_path(char *output, const std::string& path)
 {
 	if (h2_copy_game_path(output, path))
@@ -180,7 +180,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 
 	big::g_hooking->get_original<hook_fsAppendPathComponent>()(basePath, pathComponent, output);
 
-	// h2macos: an absolute path into the mod root is used as is (#33). The game keeps a path this redirect handed it
+	// Hell2Pomegranate: an absolute path into the mod root is used as is (#33). The game keeps a path this redirect handed it
 	// (ReadAllGrannyFilePaths stores AspectYoungMel's .../plugins_data/.../Axe.gpk) and later joins it to a base
 	// folder again; The Forge on Mac appends it ("GR2/_Optimized//Users/..."), so the open fails with "Could not open
 	// Granny Packfile". Package and bank loads by absolute path hit the same join.
@@ -300,7 +300,7 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 	}
 }
 
-// h2macos: the game's eastl::vector<eastl::basic_string<char, eastl::allocator_forge>> (The Forge's EASTL), read and
+// Hell2Pomegranate: the game's eastl::vector<eastl::basic_string<char, eastl::allocator_forge>> (The Forge's EASTL), read and
 // appended to without EASTL headers. Layout checked in the Mac fsGetFilesWithExtension (0x1002013d4-0x1002014f0):
 // a string is 24 bytes, inline (up to 23 chars, byte 0x17 = 23 - size) or, when byte 0x17 has its sign bit set, on
 // the heap as {char* data, size, capacity | 1<<63}. Appending calls the game's own
@@ -351,7 +351,7 @@ namespace eastl
 	};
 } // namespace eastl
 
-// h2macos: ResourceDirectory is an enum passed in w0 (upstream: PVOID). fsGetResourceDirectory is inlined on Mac:
+// Hell2Pomegranate: ResourceDirectory is an enum passed in w0 (upstream: PVOID). fsGetResourceDirectory is inlined on Mac:
 // fsGetFilesWithExtension reads gResourceDirectories[dir], 0x210-byte entries with the path at +0x8 (0x100200f38).
 static const char *h2_get_resource_directory(int resourceDir)
 {
@@ -370,7 +370,7 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 	// Resolve the ResourceDirectory to its physical path so we can match the correct sjson files (and not include those that belong to a different group)
 	std::string resolved_base_dir;
 	{
-		// h2macos: h2_get_resource_directory in place of fsGetResourceDirectory (inlined on Mac).
+		// Hell2Pomegranate: h2_get_resource_directory in place of fsGetResourceDirectory (inlined on Mac).
 		const char* base = h2_get_resource_directory(resourceDir);
 		if (base)
 		{
@@ -472,7 +472,7 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 		{
 
 			// Build entry with subdir prefix if present (engine expects "VO\\filename.fsb")
-			// h2macos: joined with '/', as the Mac engine joins its own entries (fsAppendPathComponent).
+			// Hell2Pomegranate: joined with '/', as the Mac engine joins its own entries (fsAppendPathComponent).
 			std::string entry = subdir_str.empty() ? filename : subdir_str + "/" + filename;
 
 			if (existing.find(entry) == existing.end())
@@ -608,7 +608,7 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 				}
 
 				// Build the entry in the format the engine expects
-				// h2macos: joined with '/', as the Mac engine joins its own entries (fsAppendPathComponent); upstream
+				// Hell2Pomegranate: joined with '/', as the Mac engine joins its own entries (fsAppendPathComponent); upstream
 				// uses "\\", the Windows engine's separator.
 				std::string entry_to_inject;
 				if (!normalized_subdir.empty())
@@ -624,7 +624,7 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 				{
 					out->push_back(entry_to_inject.c_str());
 					existing.insert(entry_to_inject);
-					// h2macos: logged so the injection is visible (upstream logs nothing here).
+					// Hell2Pomegranate: logged so the injection is visible (upstream logs nothing here).
 					LOG(DEBUG) << "[SJSON] Added '" << entry_to_inject << "' to the listing of '" << full_engine_subdir << "' (" << abspath << ")";
 				}
 				else
@@ -638,7 +638,7 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 	}
 }
 
-// h2macos: upstream runs this inline in its startup (main.cpp:3330-3360) and installs the hook at main.cpp:3207.
+// Hell2Pomegranate: upstream runs this inline in its startup (main.cpp:3330-3360) and installs the hook at main.cpp:3207.
 void h2_init_plugin_files()
 {
 		auto scan_path = g_file_manager.get_project_folder("plugins_data").get_path();
@@ -719,17 +719,17 @@ void h2_init_plugin_files()
 		const auto& error = exception.code();
 		const auto message = std::format(
 		    "Hell2Modding could not scan mod files at:\n{}\n\n{} ({}:{}){}"
-		    "\n\nSee ~/Library/Application Support/h2macos/LogOutput.log for details.", // h2macos: mod root (ADR 0004)
+		    "\n\nSee ~/Library/Application Support/Hell2Pomegranate/LogOutput.log for details.", // Hell2Pomegranate: mod root (ADR 0004)
 		    (const char*)path.u8string().c_str(),
 		    error.message(),
 		    error.category().name(),
 		    error.value(),
-		    path.native().size() >= PATH_MAX ? "\n\nThe path may be too long. Try moving your profile folder elsewhere." : ""); // h2macos: PATH_MAX
+		    path.native().size() >= PATH_MAX ? "\n\nThe path may be too long. Try moving your profile folder elsewhere." : ""); // Hell2Pomegranate: PATH_MAX
 
 		LOG(ERROR) << message;
 		Logger::FlushQueue();
 
-		// h2macos: no MessageBoxW/TerminateProcess; the message is logged and flushed above, then abort.
+		// Hell2Pomegranate: no MessageBoxW/TerminateProcess; the message is logged and flushed above, then abort.
 		std::abort();
 	}
 
@@ -790,7 +790,7 @@ void h2_init_plugin_files()
 	validate_file_pairs(additional_vo_files.fsb_files, ".fsb", additional_vo_files.txt_files, ".txt");
 	validate_file_pairs(additional_bik_files, ".bik", additional_bik_files, ".bik_atlas");
 
-	// h2macos: the BinkOpen hook (upstream main.cpp:3166-3181 finds it in bink2w64.dll with GetProcAddress).
+	// Hell2Pomegranate: the BinkOpen hook (upstream main.cpp:3166-3181 finds it in bink2w64.dll with GetProcAddress).
 	if (void* bink_open = dlsym(RTLD_DEFAULT, "BinkOpen"))
 	{
 		static auto hook_ = big::hooking::detour_hook_helper::add_queue<hook_BinkOpen>("BinkOpen", bink_open);

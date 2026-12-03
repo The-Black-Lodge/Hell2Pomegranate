@@ -5,14 +5,14 @@ Each game start writes machine-readable state lines so h2macmods can tell whethe
 ## Line shape
 
 ```
-h2macos-state pid=12345 start_unix=1700000000 version=0.1.0-dev mods=off
+hell2pomegranate-state pid=12345 start_unix=1700000000 version=0.1.0-dev mods=off
 ```
 
 | Field | Meaning |
 |---|---|
 | `pid` | Process ID of that game start |
 | `start_unix` | Unix time when boot began |
-| `version` | `H2MACOS_VERSION` |
+| `version` | `HELL2POMEGRANATE_VERSION` |
 | `mods` | `unknown`, `on`, `off`, or `failed` |
 
 ## Order

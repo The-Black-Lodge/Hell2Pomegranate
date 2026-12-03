@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
-project(h2macos LANGUAGES C CXX OBJC OBJCXX)
+project(hell2pomegranate LANGUAGES C CXX OBJC OBJCXX)
 
-# h2macos builds one dylib that replaces the game's libsdkencryptedappticket.dylib and re-exports the
+# hell2pomegranate builds one dylib that replaces the game's libsdkencryptedappticket.dylib and re-exports the
 # renamed original (ADR 0001). Apple Silicon only; macOS 13.3+ for libc++ floating-point std::format (ADR 0003).
 set(CMAKE_OSX_ARCHITECTURES arm64)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3)
@@ -22,7 +22,7 @@ option(H2_RELEASE "Stop if a build tool is different from cmake/release-tools.cm
 foreach(lang C CXX OBJC OBJCXX)
 	add_compile_options(
 		"$<$<COMPILE_LANGUAGE:${lang}>:-ffile-prefix-map=$ENV{HOME}=home>"
-		"$<$<COMPILE_LANGUAGE:${lang}>:-ffile-prefix-map=${CMAKE_SOURCE_DIR}=h2macos>"
+		"$<$<COMPILE_LANGUAGE:${lang}>:-ffile-prefix-map=${CMAKE_SOURCE_DIR}=Hell2Pomegranate>"
 		"$<$<COMPILE_LANGUAGE:${lang}>:-ffile-prefix-map=${CMAKE_BINARY_DIR}=build>")
 endforeach()
 
@@ -111,7 +111,7 @@ endif()
 set_source_files_properties(src/core/rom_glue.cpp src/core/loader.c PROPERTIES COMPILE_DEFINITIONS "H2_GIT_COMMIT=\"${H2_GIT_COMMIT}\"")
 target_compile_options(h2rom PRIVATE -Wno-pragma-once-outside-header $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
 
-add_library(h2macos SHARED
+add_library(hell2pomegranate SHARED
 	src/core/loader.c
 	src/core/console.c
 	src/core/mod_state.c
@@ -119,24 +119,24 @@ add_library(h2macos SHARED
 	src/core/frame.mm
 	src/core/render.mm
 	src/core/input.mm)
-add_dependencies(h2macos link_stub)
-set_target_properties(h2macos PROPERTIES
+add_dependencies(hell2pomegranate link_stub)
+set_target_properties(hell2pomegranate PROPERTIES
 	OUTPUT_NAME sdkencryptedappticket
 	PREFIX lib
 	INSTALL_NAME_DIR @rpath
 	BUILD_WITH_INSTALL_NAME_DIR ON
 	LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-target_include_directories(h2macos PRIVATE src/core)
-target_compile_options(h2macos PRIVATE -Wall $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
-target_link_libraries(h2macos PRIVATE h2rom h2lua sol2 frida_gum imgui sdl2_headers ${H2_GAME_LUA_LINK_FLAGS}
+target_include_directories(hell2pomegranate PRIVATE src/core)
+target_compile_options(hell2pomegranate PRIVATE -Wall $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+target_link_libraries(hell2pomegranate PRIVATE h2rom h2lua sol2 frida_gum imgui sdl2_headers ${H2_GAME_LUA_LINK_FLAGS}
 	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit" "-framework AVFoundation"
 	"-Wl,-reexport_library,${H2_STUB}" -Wl,-dead_strip
 	-Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0)
 # Debug information has the full paths of the build's files, so remove it. This keeps the names of functions, and
 # has to be before signing. The game requires a valid (ad-hoc) signature on every loaded dylib.
-add_custom_command(TARGET h2macos POST_BUILD
-	COMMAND strip -S $<TARGET_FILE:h2macos>
-	COMMAND codesign -f -s - $<TARGET_FILE:h2macos>
+add_custom_command(TARGET hell2pomegranate POST_BUILD
+	COMMAND strip -S $<TARGET_FILE:hell2pomegranate>
+	COMMAND codesign -f -s - $<TARGET_FILE:hell2pomegranate>
 	COMMENT "Ad-hoc signing")
 
 # The tests have no game, so they use their own copy of Lua. It's never part of the dylib.
@@ -171,7 +171,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	src/borrowed/rom/file_manager/folder.cpp
 	src/borrowed/rom/logger/logger.cpp
 	src/borrowed/rom/lua/bindings/toml/utilities/utilities.cpp
-	src/seams/h2macos/mod_patches.cpp
+	src/seams/hell2pomegranate/mod_patches.cpp
 	src/seams/hooks/hooking.cpp
 	src/seams/lua/bindings/memory_known_patterns.cpp
 	src/seams/paths/paths.cpp

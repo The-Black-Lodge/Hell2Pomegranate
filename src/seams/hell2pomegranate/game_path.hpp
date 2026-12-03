@@ -1,4 +1,4 @@
-// h2macos: copies a path into one of the game's fixed-size path buffers, only if all of it fits.
+// Hell2Pomegranate: copies a path into one of the game's fixed-size path buffers, only if all of it fits.
 #pragma once
 
 #include <cstddef>

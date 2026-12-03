@@ -1,6 +1,6 @@
 # Writing style
 
-Use this guide for all text in h2macos. This includes README files, wiki pages, app text, installer text, forms, release notes, issues, and commit messages.
+Use this guide for all text in Hell2Pomegranate. This includes README files, wiki pages, app text, installer text, forms, release notes, issues, and commit messages.
 
 Use the rules of ASD-STE100 Simplified Technical English, Issue 9. Keep the text as simple as possible.
 

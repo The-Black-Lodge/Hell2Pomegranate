@@ -3,7 +3,7 @@
 # has its own new folder, so this file never deletes anything. ./run-tests deletes the whole test folder at the end.
 set -euo pipefail
 case "${H2_TEST_RUN:-}" in
-	*/h2macos-tests-*/scripts) ;;
+	*/hell2pomegranate-tests-*/scripts) ;;
 	*) echo "Use ./run-tests." >&2; exit 1 ;;
 esac
 [ "$HOME" = "$H2_TEST_RUN/home" ] || { echo "The home folder is not safe." >&2; exit 1; }
@@ -63,7 +63,7 @@ fresh() {
 	FW="$GAME/Contents/Frameworks"
 	ACTIVE="$FW/libsdkencryptedappticket.dylib"
 	ORIG="$FW/libsdkencryptedappticket.orig.dylib"
-	BACKUP="$HOME/Library/Application Support/h2macos/backup"
+	BACKUP="$HOME/Library/Application Support/Hell2Pomegranate/backup"
 	mkdir -p "$CASE_STATE" "$HOME" "$FW" "$DIR/repo/build" "$DIR/repo/cmake" "$DIR/away"
 	echo closed > "$CASE_STATE/game"
 	echo 0 > "$CASE_STATE/count"
@@ -79,14 +79,14 @@ fresh() {
 	steam 1
 }
 away() { /bin/mv "$1" "$DIR/away/$(basename "$1")"; } # makes a file or folder missing, without deleting it
-build() { echo "h2macos-$1" > "$DIR/repo/build/libsdkencryptedappticket.dylib"; }
+build() { echo "hell2pomegranate-$1" > "$DIR/repo/build/libsdkencryptedappticket.dylib"; }
 update() { /bin/cp "$DIR/original-2" "$ACTIVE"; steam 2; } # Steam installs a new version
 run() { # run SCRIPT: sets STATUS
 	STATUS=0
 	"$DIR/repo/scripts/$1.sh" > "$CASE_STATE/out" 2>&1 || STATUS=$?
 	[ "$STATUS" -eq 0 ] || STATUS=1
 	! grep -q PRIVATE "$CASE_STATE/out" || check "no private data is shown" yes no
-	check "no temporary files are left" "" "$(ls -A "$FW" | grep '^\.h2macos-' || true)"
+	check "no temporary files are left" "" "$(ls -A "$FW" | grep '^\.hell2pomegranate-' || true)"
 }
 files() { echo "$(content "$ACTIVE") $(content "$ORIG")"; }
 saved() { content "$BACKUP/originals/$(sha "$DIR/$1").dylib"; }
@@ -103,25 +103,25 @@ refuses() { # refuses NAME SCRIPT TEXT: it stops, says why, and changes nothing 
 normal() {
 	fresh
 	run install
-	check "install" "0 h2macos-1 original-1" "$STATUS $(files)"
+	check "install" "0 hell2pomegranate-1 original-1" "$STATUS $(files)"
 	check "install saves the original" original-1 "$(saved original-1)"
 	build 2
 	run install
-	check "a second install only replaces h2macos" "0 h2macos-2 original-1" "$STATUS $(files)"
+	check "a second install only replaces Hell2Pomegranate" "0 hell2pomegranate-2 original-1" "$STATUS $(files)"
 	run uninstall
 	check "uninstall" "0 original-1 original-1" "$STATUS $(files)"
 	check "uninstall keeps the saved original" original-1 "$(saved original-1)"
 	run uninstall
 	check "a second uninstall changes nothing" "0 original-1 original-1" "$STATUS $(files)"
 
-	# Steam restores or updates the library after h2macos is installed.
+	# Steam restores or updates the library after Hell2Pomegranate is installed.
 	run install
 	update
 	check "before: an old renamed file" "original-2 original-1" "$(files)"
 	run uninstall
 	check "uninstall never replaces a newer original" "0 original-2 original-1" "$STATUS $(files)"
 	run install
-	check "install uses the newer original" "0 h2macos-2 original-2" "$STATUS $(files)"
+	check "install uses the newer original" "0 hell2pomegranate-2 original-2" "$STATUS $(files)"
 	check "install saves the newer original" original-2 "$(saved original-2)"
 	check "install keeps the older saved original" original-1 "$(saved original-1)"
 	run uninstall
@@ -143,15 +143,15 @@ for script in install uninstall; do
 	fresh; echo unknown > "$ACTIVE"
 	refuses "an unknown active library" $script "does not recognize"
 	fresh; run install; echo changed > "$ACTIVE"
-	refuses "a changed h2macos" $script "does not recognize"
+	refuses "a changed Hell2Pomegranate" $script "does not recognize"
 	fresh; steam 2
 	refuses "an original for a different version" $script "does not recognize"
 	fresh; steam 3
 	refuses "a version that is not listed" $script "does not recognize"
 	fresh; run install; away "$BACKUP/originals"; steam 2
-	refuses "h2macos with only an old original" $script "did not find the right original"
+	refuses "Hell2Pomegranate with only an old original" $script "did not find the right original"
 	fresh; run install; away "$ORIG"; away "$BACKUP/originals"
-	refuses "h2macos with no original" $script "did not find the right original"
+	refuses "Hell2Pomegranate with no original" $script "did not find the right original"
 	fresh; away "$ACTIVE"
 	refuses "a missing library" $script "missing"
 	fresh; away "$ACTIVE"; ln -s "$DIR/original-1" "$ACTIVE"
@@ -176,13 +176,13 @@ for script in install uninstall; do
 	refuses "pgrep fails" $script "cannot find if"
 done
 fresh; steam 1 4 ''; run install
-check "Steam can leave out the target" "0 h2macos-1 original-1" "$STATUS $(files)"
+check "Steam can leave out the target" "0 hell2pomegranate-1 original-1" "$STATUS $(files)"
 fresh; away "$DIR/repo/build/libsdkencryptedappticket.dylib"
 refuses "no build" install "There is no build"
 fresh; /bin/cp "$DIR/original-1" "$DIR/repo/build/libsdkencryptedappticket.dylib"
-refuses "a build that is the game's library" install "not h2macos"
+refuses "a build that is the game's library" install "not Hell2Pomegranate"
 fresh; run install; echo unknown > "$ORIG"; /bin/cp "$ORIG" "$DIR/unknown"; run install
-check "a wrong renamed file is replaced from the saved original" "0 h2macos-1 original-1" "$STATUS $(files)"
+check "a wrong renamed file is replaced from the saved original" "0 hell2pomegranate-1 original-1" "$STATUS $(files)"
 check "...and kept" unknown "$(saved unknown)"
 echo unknown > "$ORIG"; run uninstall
 check "uninstall uses the saved original, and leaves the other file" "0 original-1 unknown" "$STATUS $(files)"
@@ -212,8 +212,8 @@ for script in install update-install uninstall; do
 				now="$(content "$ACTIVE")"
 				case "$now" in
 					"original-$version") ;;
-					h2macos-*) check "h2macos has the right original" "original-$version" "$(content "$ORIG")" ;;
-					*) check "the game has a library it can use" "original or h2macos" "$now" ;;
+					hell2pomegranate-*) check "Hell2Pomegranate has the right original" "original-$version" "$(content "$ORIG")" ;;
+					*) check "the game has a library it can use" "original or Hell2Pomegranate" "$now" ;;
 				esac
 				[ $script != update-install ] || check "the old original isn't lost" original-1 "$(saved original-1)"
 				# It can always be put right by running a script again.

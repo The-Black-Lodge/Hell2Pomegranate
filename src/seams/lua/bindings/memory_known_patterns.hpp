@@ -1,4 +1,4 @@
-// h2macos: the known-pattern table behind rom.memory on macOS (#22, ADR 0003 as amended).
+// Hell2Pomegranate: the known-pattern table behind rom.memory on macOS (#22, ADR 0003 as amended).
 //
 // Mods find game code with Windows x86 byte patterns, which can never match the arm64 binary. This table maps
 // specific patterns that mods use to the same function in the Mac binary, found by symbol name, and holds
@@ -54,5 +54,5 @@ namespace lua::memory::known_patterns
 
 	// JSON support document for this release (#44). Built from the same pattern and mid-hook tables the loader uses,
 	// plus the rom.memory function matrix. format is always 1.
-	std::string support_document_json(const char* h2macos_version, const char* commit);
+	std::string support_document_json(const char* hell2pomegranate_version, const char* commit);
 } // namespace lua::memory::known_patterns

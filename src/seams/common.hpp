@@ -1,4 +1,4 @@
-// h2macos platform seam: the forced-include prelude for borrowed code. Stands in for Hell2Modding's precompiled
+// Hell2Pomegranate platform seam: the forced-include prelude for borrowed code. Stands in for Hell2Modding's precompiled
 // header (Hell2Modding src/common.hpp, applied with target_precompile_headers), minus the Windows headers.
 // Borrowed upstream files were written against MSVC's transitive includes plus that PCH.
 #ifndef COMMON_INC

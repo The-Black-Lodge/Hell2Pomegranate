@@ -5,7 +5,7 @@ use warnings;
 use JSON::PP ();
 
 my $repo = $ENV{REPO} // die "REPO is not set\n";
-my $path = "$repo/data/h2macos-memory-support.sample.json";
+my $path = "$repo/data/hell2pomegranate-memory-support.sample.json";
 open my $fh, '<:raw', $path or die "cannot read $path: $!\n";
 local $/;
 my $text = <$fh>;
@@ -13,7 +13,7 @@ close $fh;
 
 my $json = JSON::PP->new->utf8->decode($text);
 die "format must be 1\n" unless defined $json->{format} && $json->{format} == 1;
-die "h2macos missing\n" unless $json->{h2macos};
+die "Hell2Pomegranate missing\n" unless $json->{hell2pomegranate};
 die "commit missing\n" unless defined $json->{commit};
 die "functions missing\n" unless ref $json->{functions} eq 'ARRAY' && @{$json->{functions}};
 die "patterns missing\n" unless ref $json->{patterns} eq 'ARRAY' && @{$json->{patterns}};
@@ -35,5 +35,5 @@ for my $h (@{$json->{mid_hooks}}) {
 # Damaged and unsupported formats
 eval { JSON::PP->new->utf8->decode('{') };
 die "damaged JSON should fail\n" unless $@;
-my $bad = JSON::PP->new->utf8->decode('{"format":2,"h2macos":"x","commit":"","functions":[],"patterns":[],"mid_hooks":[]}');
+my $bad = JSON::PP->new->utf8->decode('{"format":2,"hell2pomegranate":"x","commit":"","functions":[],"patterns":[],"mid_hooks":[]}');
 die "unsupported format should be rejected by callers\n" if $bad->{format} == 1;

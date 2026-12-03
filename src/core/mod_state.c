@@ -21,7 +21,7 @@ int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix
 	{
 		return -1;
 	}
-	const int n = snprintf(buf, buf_size, "h2macos-state pid=%d start_unix=%lld version=%s mods=%s", (int)pid,
+	const int n = snprintf(buf, buf_size, "hell2pomegranate-state pid=%d start_unix=%lld version=%s mods=%s", (int)pid,
 	                       (long long)start_unix, version, mods);
 	if (n < 0 || (size_t)n >= buf_size)
 	{

@@ -141,7 +141,7 @@ else()
 	set(H2_CARGO_HOME "$ENV{HOME}/.cargo")
 endif()
 set(H2_RUST_FLAGS "")
-foreach(pair "${lovely_lib_SOURCE_DIR}=lovely-lib" "${CMAKE_BINARY_DIR}=build" "${CMAKE_SOURCE_DIR}=h2macos" "${H2_CARGO_HOME}=cargo" "$ENV{HOME}=home")
+foreach(pair "${lovely_lib_SOURCE_DIR}=lovely-lib" "${CMAKE_BINARY_DIR}=build" "${CMAKE_SOURCE_DIR}=Hell2Pomegranate" "${H2_CARGO_HOME}=cargo" "$ENV{HOME}=home")
 	# Cargo separates these with this character, so folder names can have spaces.
 	string(ASCII 31 separator)
 	if(H2_RUST_FLAGS)

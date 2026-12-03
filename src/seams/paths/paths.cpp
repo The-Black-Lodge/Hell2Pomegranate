@@ -1,8 +1,8 @@
-// h2macos platform seam for ReturnOfModdingBase src/paths/paths.cpp @ 693360501a.
+// Hell2Pomegranate platform seam for ReturnOfModdingBase src/paths/paths.cpp @ 693360501a.
 //
 // Upstream: the main module's folder from GetModuleFileNameW, and the mod root from the rom_modding_root_folder
 // environment variable / argument, else <exe folder>/ReturnOfModding. On macOS the default mod root is
-// ~/Library/Application Support/h2macos (ADR 0004); the environment variable still overrides it.
+// ~/Library/Application Support/Hell2Pomegranate (ADR 0004); the environment variable still overrides it.
 #include "paths/paths.hpp"
 
 #include "file_manager/file_manager.hpp"
@@ -38,7 +38,7 @@ namespace big::paths
 		else
 		{
 			const char* home = std::getenv("HOME");
-			root_folder      = std::filesystem::path(home ? home : "/tmp") / "Library" / "Application Support" / "h2macos";
+			root_folder      = std::filesystem::path(home ? home : "/tmp") / "Library" / "Application Support" / "Hell2Pomegranate";
 		}
 
 		std::error_code ec;

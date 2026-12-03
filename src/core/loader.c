@@ -2,7 +2,7 @@
 // Grew out of prototypes/09-injection/probe.c.
 #include "frida-gum.h"
 #include "console.h"
-// Logs to ~/Library/Logs/h2macos/probe-*.log (probe.log points at the current file)
+// Logs to ~/Library/Logs/Hell2Pomegranate/probe-*.log (probe.log points at the current file)
 #include "probe_log.h"
 #include "version.h"
 #ifndef H2_GIT_COMMIT
@@ -11,7 +11,7 @@
 #include <dispatch/dispatch.h>
 
 // So `strings` can show the version without starting the game.
-__attribute__((used)) static const char h2macos_version_stamp[] = "h2macos-version:" H2MACOS_VERSION;
+__attribute__((used)) static const char hell2pomegranate_version_stamp[] = "hell2pomegranate-version:" HELL2POMEGRANATE_VERSION;
 #include <errno.h>
 #include <mach-o/dyld.h>
 #include <signal.h>
@@ -67,7 +67,7 @@ static void redirect_std_streams(const char *log_path) {
 // missing file or key means the default, true.
 static int console_enabled(void) {
 	const char *home = getenv("HOME");
-	char *cfg = h2_format("%s/Library/Application Support/h2macos/config/h2macos-General.cfg", home ? home : "/tmp");
+	char *cfg = h2_format("%s/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg", home ? home : "/tmp");
 	FILE *f = cfg ? fopen(cfg, "r") : NULL;
 	if (!f) {
 		logf_("config: cannot open %s (%s), Console Enabled = true", cfg ? cfg : "the settings file", strerror(errno));
@@ -107,7 +107,7 @@ static void open_console(const char *dir, const char *log_path) {
 	if (!console_enabled()) return;
 
 	char *script = h2_format("%s/console.command", dir);
-	char *settings = h2_format("%s/h2macos-console.terminal", dir);
+	char *settings = h2_format("%s/hell2pomegranate-console.terminal", dir);
 	char *script_text = h2_console_script(log_path, getpid());
 	char *settings_text = script ? h2_console_settings(script) : NULL;
 	if (!script || !settings || !script_text || !settings_text) {
@@ -151,8 +151,8 @@ static void **g_lua_interface; // &sgg::ScriptManager::LuaInterface
 static volatile long g_world_updates;
 
 // A replacement, not a call listener: frida guards a thread while it runs listener callbacks, and calls made there to
-// any function h2macos replaces go to the game's original instead. Mods' ImGui callbacks run in this frame, so as a
-// listener they'd miss every h2macos hook (rom.data.get_hash_guid_from_string answered from the game's small string
+// any function Hell2Pomegranate replaces go to the game's original instead. Mods' ImGui callbacks run in this frame, so as a
+// listener they'd miss every Hell2Pomegranate hook (rom.data.get_hash_guid_from_string answered from the game's small string
 // table, #30).
 typedef void (*World_Update_fn)(void *world, float elapsed);
 static World_Update_fn orig_World_Update;
@@ -260,22 +260,22 @@ static void install_hooks(void) {
 	logf_("hooks committed");
 }
 
-__attribute__((constructor)) static void h2macos_probe_init(void) {
+__attribute__((constructor)) static void hell2pomegranate_probe_init(void) {
 	const char *home = getenv("HOME");
 	// If the log can't be used, the game still starts, without the log and console. The standard error stream is the
 	// only place left to say so.
-	char *dir = h2_format("%s/Library/Logs/h2macos", home ? home : "/tmp");
+	char *dir = h2_format("%s/Library/Logs/Hell2Pomegranate", home ? home : "/tmp");
 	char *path = dir ? h2_probe_log_begin(dir, getpid(), time(NULL)) : NULL;
 	g_logfile = path ? fopen(path, "a") : NULL;
 	if (g_logfile) redirect_std_streams(path);
-	else fprintf(stderr, "h2macos: cannot open the log %s: %s\n", path ? path : "", strerror(errno));
+	else fprintf(stderr, "Hell2Pomegranate: cannot open the log %s: %s\n", path ? path : "", strerror(errno));
 
 	// The first call gives the size that the path needs.
 	uint32_t sz = 0;
 	_NSGetExecutablePath(NULL, &sz);
 	char *exe = malloc(sz + 1);
 	if (exe && _NSGetExecutablePath(exe, &sz) != 0) { free(exe); exe = NULL; }
-	logf_("==== h2macos loader %s (commit %s) ====", H2MACOS_VERSION, H2_GIT_COMMIT);
+	logf_("==== Hell2Pomegranate loader %s (commit %s) ====", HELL2POMEGRANATE_VERSION, H2_GIT_COMMIT);
 	logf_("executable: %s", exe ? exe : "cannot read the path");
 	free(exe);
 	logf_("arch: %s", 

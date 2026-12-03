@@ -1,7 +1,7 @@
-// h2macos: borrowed from ReturnOfModdingBase src/toml_v2/config_file.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/toml_v2/config_file.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 #include <cstdlib>
-#include <cxxabi.h> // h2macos: type names for the "# Setting type:" comment
+#include <cxxabi.h> // Hell2Pomegranate: type names for the "# Setting type:" comment
 #include "config_definition.hpp"
 #include "config_description.hpp"
 #include "toml_type_converter.hpp"
@@ -11,7 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gui/imgui_include.hpp>
-#include <h2macos/saved_logs.hpp> // h2macos
+#include <hell2pomegranate/saved_logs.hpp> // Hell2Pomegranate
 #include <map>
 #include <string/string.hpp>
 #include <string>
@@ -126,7 +126,7 @@ namespace toml_v2
 				}
 				else
 				{
-					// h2macos: demangled, so clang's "d" reads "double" as MSVC's type name does on Windows.
+					// Hell2Pomegranate: demangled, so clang's "d" reads "double" as MSVC's type name does on Windows.
 					int status      = 0;
 					char* demangled = abi::__cxa_demangle(type().name(), nullptr, nullptr, &status);
 					stream_ << "# Setting type: " << (status == 0 && demangled ? demangled : type().name()) << std::endl;
@@ -356,10 +356,10 @@ namespace toml_v2
 				return;
 			}
 
-			// h2macos: ofstream follows links, so refuse a path that is a link or not a regular file.
+			// Hell2Pomegranate: ofstream follows links, so refuse a path that is a link or not a regular file.
 			if (!h2_can_replace_file(m_config_file_path))
 			{
-				LOG(ERROR) << "h2macos will not replace a settings file that is a link or not a regular file: " << m_config_file_path;
+				LOG(ERROR) << "Hell2Pomegranate will not replace a settings file that is a link or not a regular file: " << m_config_file_path;
 				return;
 			}
 

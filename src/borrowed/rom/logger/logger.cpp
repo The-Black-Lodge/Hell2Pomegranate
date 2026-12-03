@@ -2,7 +2,7 @@
 
 #include "bits/bits.hpp"
 #include "config/config.hpp"
-#include "h2macos/saved_logs.hpp"
+#include "hell2pomegranate/saved_logs.hpp"
 #include "rom/rom.hpp"
 
 #include <mach-o/dyld.h>
@@ -272,7 +272,7 @@ namespace big
 		const auto path = h2_new_log_path(m_file.get_path());
 		if (path.empty())
 		{
-			LOG(ERROR) << "h2macos will not open the log file, so the old log is not lost: " << m_file.get_path();
+			LOG(ERROR) << "Hell2Pomegranate will not open the log file, so the old log is not lost: " << m_file.get_path();
 			return;
 		}
 		m_file = file{path};

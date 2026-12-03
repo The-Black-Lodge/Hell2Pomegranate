@@ -1,6 +1,6 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/lua_manager.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/lua_manager.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
-// h2macos: no bindings/runtime_func_t.hpp (rom.memory dynamic hooks are Unsupported, ADR 0003).
+// Hell2Pomegranate: no bindings/runtime_func_t.hpp (rom.memory dynamic hooks are Unsupported, ADR 0003).
 #include "load_module_result.hpp"
 #include "lua_module.hpp"
 #include "module_info.hpp"
@@ -50,7 +50,7 @@ namespace big
 		folder m_plugins_data_folder;
 		folder m_plugins_folder;
 
-		// h2macos: m_target_func_ptr_to_dynamic_hook cut (rom.memory dynamic hooks).
+		// Hell2Pomegranate: m_target_func_ptr_to_dynamic_hook cut (rom.memory dynamic hooks).
 
 	public:
 		using on_lua_state_init_t  = std::function<void(sol::state_view&, sol::table&)>;
@@ -344,7 +344,7 @@ namespace big
 		void always_draw_independent_gui();
 		void draw_independent_gui();
 
-		// h2macos: the dynamic-hook dispatch (get_existing_dynamic_hook, dynamic_hook_*_callbacks, to_lua) is cut.
+		// Hell2Pomegranate: the dynamic-hook dispatch (get_existing_dynamic_hook, dynamic_hook_*_callbacks, to_lua) is cut.
 
 		bool module_exists(const std::string& module_guid);
 

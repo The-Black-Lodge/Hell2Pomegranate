@@ -71,12 +71,12 @@ namespace big
 		}
 		if (ec || status.type() == std::filesystem::file_type::none)
 		{
-			throw std::runtime_error("h2macos cannot check this folder: " + folder_path.string());
+			throw std::runtime_error("Hell2Pomegranate cannot check this folder: " + folder_path.string());
 		}
 		if (status.type() != std::filesystem::file_type::directory)
 		{
-			LOG(ERROR) << "A file is in the location of a folder that h2macos needs. h2macos did not change it: " << folder_path;
-			throw std::runtime_error("A file is in the location of a folder that h2macos needs: " + folder_path.string());
+			LOG(ERROR) << "A file is in the location of a folder that Hell2Pomegranate needs. Hell2Pomegranate did not change it: " << folder_path;
+			throw std::runtime_error("A file is in the location of a folder that Hell2Pomegranate needs: " + folder_path.string());
 		}
 
 		return folder_path;

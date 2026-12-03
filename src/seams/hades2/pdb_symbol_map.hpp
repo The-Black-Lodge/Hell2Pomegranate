@@ -1,4 +1,4 @@
-// h2macos platform seam for Hell2Modding src/hades2/pdb_symbol_map.hpp @ a800697.
+// Hell2Pomegranate platform seam for Hell2Modding src/hades2/pdb_symbol_map.hpp @ a800697.
 //
 // Upstream fills hades2_symbol_to_address from the game's PDB: demangled names without parameter lists
 // ("sgg::ScriptManager::Load", "lua_pcallk"), with _2, _3... appended on collisions. The Mac executable

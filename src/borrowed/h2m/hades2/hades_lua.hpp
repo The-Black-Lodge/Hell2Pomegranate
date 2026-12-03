@@ -1,19 +1,19 @@
-// h2macos: borrowed from Hell2Modding src/hades2/hades_lua.hpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/hades2/hades_lua.hpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 
-// h2macos: no discord/discord_presence.hpp (Discord Rich Presence is outside the first slice).
+// Hell2Pomegranate: no discord/discord_presence.hpp (Discord Rich Presence is outside the first slice).
 #include "hooks/hooking.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
 
 #include <hades2/pdb_symbol_map.hpp>
 #include <lua_extensions/lua_module_ext.hpp>
-// h2macos: no version.hpp; the loader identity's version is the target upstream's release (ADR 0003).
+// Hell2Pomegranate: no version.hpp; the loader identity's version is the target upstream's release (ADR 0003).
 namespace big::version
 {
 	inline const char* VERSION_NUMBER = "1.0.125"; // Hell2Modding a800697 shipped as 1.0.125 on Thunderstore
 }
 
-// h2macos: no Lua internals here. There is one Lua in the process, the game's, so the luaO_nilobject /
+// Hell2Pomegranate: no Lua internals here. There is one Lua in the process, the game's, so the luaO_nilobject /
 // dummynode redirection below is not needed (#5).
 
 enum class lovely_PatchTableLoadResultEnum : int32_t
@@ -56,7 +56,7 @@ extern "C"
 
 extern "C"
 {
-	// h2macos: upstream logs a stack trace through its SEH exception handler; here the panic message is logged.
+	// Hell2Pomegranate: upstream logs a stack trace through its SEH exception handler; here the panic message is logged.
 	inline int lua_panic_debug(lua_State* L)
 	{
 		LOG(ERROR) << "Lua panic: " << (lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "(no message)");
@@ -77,7 +77,7 @@ namespace big::hades::lua
 			Sleep(1000);
 		}*/
 
-		// h2macos: no luaO_nilobject / dummynode redirection: there is no second Lua copy (#5).
+		// Hell2Pomegranate: no luaO_nilobject / dummynode redirection: there is no second Lua copy (#5).
 
 		lua_manager_extension::g_lua_manager_instance = std::make_unique<lua_manager>(
 		    L,
@@ -195,7 +195,7 @@ namespace big::hades::lua
 		return res;
 	}
 
-	// h2macos: no MainMenuScreen hook (it only resets Discord Rich Presence).
+	// Hell2Pomegranate: no MainMenuScreen hook (it only resets Discord Rich Presence).
 
 	inline void init_hooks()
 	{

@@ -1,4 +1,4 @@
-// h2macos logger. Lives under borrowed/rom so existing includes keep working. Uses AsyncLogger (MIT).
+// Hell2Pomegranate logger. Lives under borrowed/rom so existing includes keep working. Uses AsyncLogger (MIT).
 #pragma once
 #include "file_manager/file_manager.hpp"
 

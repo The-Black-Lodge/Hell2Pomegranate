@@ -1,5 +1,5 @@
 # Lua symbols exported by the Hades II executable (Steam build 1.143476, dyld_info -exports).
-# h2macos binds to these at load time instead of linking its own Lua (#5, ADR 0003). One per line.
+# Hell2Pomegranate binds to these at load time instead of linking its own Lua (#5, ADR 0003). One per line.
 _luaL_addlstring
 _luaL_addstring
 _luaL_addvalue

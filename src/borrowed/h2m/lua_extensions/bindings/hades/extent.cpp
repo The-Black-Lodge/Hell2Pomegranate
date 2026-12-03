@@ -1,8 +1,8 @@
-// h2macos: borrowed in part from Hell2Modding src/lua_extensions/bindings/hades/extent.cpp @ a800697 (MIT, see
+// Hell2Pomegranate: borrowed in part from Hell2Modding src/lua_extensions/bindings/hades/extent.cpp @ a800697 (MIT, see
 // src/borrowed/h2m/LICENSE): rom.extent.toggle / are_drawn, the ConfigOptions flags and the SubmitDraw hook that
-// draws each Thing's extents with the game's own DrawExtents functions. Divergences are marked "h2macos:".
+// draws each Thing's extents with the game's own DrawExtents functions. Divergences are marked "Hell2Pomegranate:".
 //
-// h2macos: what's drawn differs from upstream (#31):
+// Hell2Pomegranate: what's drawn differs from upstream (#31):
 // - The game's extents (Thing, Unit, Projectile, BeamProjectile and Obstacle::DrawExtents, which draw collision
 //   shapes, circles and arcs) are drawn for every Thing, through virtual slot 9 (vtable for sgg::Thing,
 //   0x100492290). Upstream picks Projectile/Unit/Thing::DrawExtents by Rtti type, so its obstacles get
@@ -21,7 +21,7 @@ namespace lua::hades::extent
 {
 	bool g_draw_extents = false;
 
-	// h2macos: virtual void DrawExtents() is slot 9 of every Thing vtable (Thing, Unit, Projectile, BeamProjectile,
+	// Hell2Pomegranate: virtual void DrawExtents() is slot 9 of every Thing vtable (Thing, Unit, Projectile, BeamProjectile,
 	// Obstacle, checked in the Mac binary).
 	constexpr size_t kDrawExtentsSlot = 9;
 
@@ -44,7 +44,7 @@ namespace lua::hades::extent
 		}
 	}
 
-	// h2macos: see the note at the top.
+	// Hell2Pomegranate: see the note at the top.
 	static void hook_Unit_SubmitDraw(void* thing, float w)
 	{
 		big::g_hooking->get_original<hook_Unit_SubmitDraw>()(thing, w);
@@ -67,7 +67,7 @@ namespace lua::hades::extent
 	{
 		auto DrawExtentsForPassable = big::hades2_symbol_to_address["sgg::ConfigOptions::DrawExtentsForPassable"].as<bool*>();
 		auto DrawExtents            = big::hades2_symbol_to_address["sgg::ConfigOptions::DrawExtents"].as<bool*>();
-		// h2macos: null checks (upstream writes unconditionally)
+		// Hell2Pomegranate: null checks (upstream writes unconditionally)
 		if (DrawExtentsForPassable)
 		{
 			*DrawExtentsForPassable = g_draw_extents;
@@ -100,7 +100,7 @@ namespace lua::hades::extent
 
 	void bind(sol::state_view& state, sol::table& lua_ext)
 	{
-		// Register debug draw hooks (h2macos: once, since bind runs again for every new Lua state)
+		// Register debug draw hooks (Hell2Pomegranate: once, since bind runs again for every new Lua state)
 		static const bool hooked = []
 		{
 			auto& map = big::hades2_symbol_to_address;

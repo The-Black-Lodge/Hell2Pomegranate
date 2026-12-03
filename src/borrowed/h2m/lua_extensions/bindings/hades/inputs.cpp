@@ -1,7 +1,7 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/hades/inputs.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/inputs.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "inputs.hpp"
 
-// h2macos: no hades_ida.hpp (EASTL game types) or tolk.hpp: keybinds don't go through the game's RegisterDebugKey.
+// Hell2Pomegranate: no hades_ida.hpp (EASTL game types) or tolk.hpp: keybinds don't go through the game's RegisterDebugKey.
 #include "string/string.hpp"
 #include "SDL_keycode.h"
 
@@ -310,9 +310,9 @@ namespace lua::hades::inputs
 	bool let_game_input_go_through_gui_layer = false;
 
 	std::map<std::string, std::vector<keybind_callback>> vanilla_key_callbacks;
-	// h2macos: no RegisterDebugKey address (see parse_and_register_keybind).
+	// Hell2Pomegranate: no RegisterDebugKey address (see parse_and_register_keybind).
 
-	// h2macos: called with the keybind string directly. Upstream receives the game's DebugAction and reads mName
+	// Hell2Pomegranate: called with the keybind string directly. Upstream receives the game's DebugAction and reads mName
 	// at mCallback - 0x18; the callback dispatch below is unchanged.
 	static void invoke_debug_key_callback(const std::string &mName)
 	{
@@ -354,7 +354,7 @@ namespace lua::hades::inputs
 		}
 	}
 
-	// h2macos: the keybind is recorded (below) and matched against SDL key presses in h2_inputs_key_down, instead of
+	// Hell2Pomegranate: the keybind is recorded (below) and matched against SDL key presses in h2_inputs_key_down, instead of
 	// registering an eastl::function with the game's sgg::Debug::RegisterDebugKey (whose Mac ABI is unverified).
 	static void parse_and_register_keybind(std::string &keybind, const sol::coroutine &callback, const std::string &name, bool is_vanilla, big::lua_module_ext *mod)
 	{
@@ -432,7 +432,7 @@ namespace lua::hades::inputs
 		auto mod = (big::lua_module_ext *)big::lua_module::this_from(env);
 		if (mod)
 		{
-			{ // h2macos: no RegisterDebugKey availability check
+			{ // Hell2Pomegranate: no RegisterDebugKey availability check
 				auto keybind_opt       = args[1].get<std::optional<std::string>>();
 				auto callback_opt      = args[2].get<std::optional<sol::coroutine>>();
 				auto callback_name_opt = args["Name"].get<std::optional<std::string>>();
@@ -478,7 +478,7 @@ namespace lua::hades::inputs
 	{
 		state["OnKeyPressed"] = [](sol::table args)
 		{
-			{ // h2macos: no RegisterDebugKey availability check
+			{ // Hell2Pomegranate: no RegisterDebugKey availability check
 				auto keybind_opt       = args[1].get<std::optional<std::string>>();
 				auto callback_opt      = args[2].get<std::optional<sol::coroutine>>();
 				auto callback_name_opt = args["Name"].get<std::optional<std::string>>();
@@ -526,7 +526,7 @@ namespace lua::hades::inputs
 		    });
 	}
 
-	// h2macos: the key-name half of key_map for SDL keys, so a press can be matched to keybind strings by name.
+	// Hell2Pomegranate: the key-name half of key_map for SDL keys, so a press can be matched to keybind strings by name.
 	static const char *sdl_key_name(SDL_Keycode k)
 	{
 		static const std::unordered_map<SDL_Keycode, const char *> names = {
@@ -553,7 +553,7 @@ namespace lua::hades::inputs
 		return it == names.end() ? nullptr : it->second;
 	}
 
-	// h2macos: does a registered keybind string ("Ctrl Y", "None F5", ...) match this press exactly?
+	// Hell2Pomegranate: does a registered keybind string ("Ctrl Y", "None F5", ...) match this press exactly?
 	static bool keybind_matches(const std::string &keybind, const char *key_name, int modifiers)
 	{
 		int wanted = 0;
@@ -574,7 +574,7 @@ namespace lua::hades::inputs
 	}
 } // namespace lua::hades::inputs
 
-// h2macos: called on the main thread from the SDL_PollEvent hook for each key press the game will see.
+// Hell2Pomegranate: called on the main thread from the SDL_PollEvent hook for each key press the game will see.
 extern "C" void h2_inputs_key_down(int sdl_keycode, int sdl_mod)
 {
 	const char *key_name = lua::hades::inputs::sdl_key_name(sdl_keycode);

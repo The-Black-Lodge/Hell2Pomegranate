@@ -1,4 +1,4 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/luasocket/luasocket.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/luasocket/luasocket.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "luasocket.hpp"
 
 extern "C"

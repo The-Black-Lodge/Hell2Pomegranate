@@ -1,8 +1,8 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/hades/tethers.cpp @ a800697 (MIT, see
-// src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/tethers.cpp @ a800697 (MIT, see
+// src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "tethers.hpp"
 
-// h2macos: the few hades_ida.hpp types tethers.cpp uses, not the whole header. Offsets checked in the Mac binary:
+// Hell2Pomegranate: the few hades_ida.hpp types tethers.cpp uses, not the whole header. Offsets checked in the Mac binary:
 // Thing::SetLocation reads/writes mLocation at 0x70; PhysicsSystem::OfInterest reads pPhysics at 0xB8 and the
 // physics component's velocity at +0x48.
 namespace Vectormath
@@ -79,7 +79,7 @@ namespace lua::hades::tethers
 	using ShiftLocationFn = void (*)(void *thing, Vectormath::Vector2 delta);
 	static ShiftLocationFn g_shift_location = nullptr;
 
-	// h2macos: see the ShiftLocation resolution in bind().
+	// Hell2Pomegranate: see the ShiftLocation resolution in bind().
 	using SetLocationFn = void (*)(void *thing, Vectormath::Vector2 location);
 	static SetLocationFn g_set_location = nullptr;
 
@@ -437,7 +437,7 @@ namespace lua::hades::tethers
 	static void hook_World_Reset(void *this_, bool resetTime)
 	{
 		clear_all_tether_data();
-		// h2macos: no extent overlay (lua::hades::extent::clear_unit_move_data) yet.
+		// Hell2Pomegranate: no extent overlay (lua::hades::extent::clear_unit_move_data) yet.
 		big::g_hooking->get_original<hook_World_Reset>()(this_, resetTime);
 	}
 
@@ -785,7 +785,7 @@ namespace lua::hades::tethers
 			return;
 		}
 
-		// h2macos: Thing::ShiftLocation is inlined on Mac (#4); shift_location_via_set_location rebuilds it from
+		// Hell2Pomegranate: Thing::ShiftLocation is inlined on Mac (#4); shift_location_via_set_location rebuilds it from
 		// Thing::SetLocation(location + delta).
 		auto set_location_addr = big::hades2_symbol_to_address["sgg::Thing::SetLocation"];
 		if (set_location_addr)

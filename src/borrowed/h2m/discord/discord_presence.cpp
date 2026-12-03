@@ -1,7 +1,7 @@
-// h2macos: borrowed from Hell2Modding src/discord/discord_presence.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/discord/discord_presence.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "discord_presence.hpp"
 
-#include <discord/discord_ipc.hpp> // h2macos: the Unix-socket Platform seam
+#include <discord/discord_ipc.hpp> // Hell2Pomegranate: the Unix-socket Platform seam
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <stdexcept>
-#include <unistd.h> // h2macos: getpid
+#include <unistd.h> // Hell2Pomegranate: getpid
 
 namespace big::discord
 {
@@ -37,7 +37,7 @@ namespace big::discord
 		std::scoped_lock lock(m_mutex);
 		if (!m_started)
 		{
-			// h2macos: a pipe-backed cancel_signal (upstream: CreateEventW)
+			// Hell2Pomegranate: a pipe-backed cancel_signal (upstream: CreateEventW)
 			m_cancel = new cancel_signal;
 			if (!m_cancel->valid())
 			{
@@ -62,7 +62,7 @@ namespace big::discord
 			}
 			catch (...)
 			{
-				delete m_cancel; // h2macos: upstream CloseHandle
+				delete m_cancel; // Hell2Pomegranate: upstream CloseHandle
 				m_cancel = nullptr;
 				m_application_id.clear();
 				throw;
@@ -83,7 +83,7 @@ namespace big::discord
 		m_stopped = true;
 		if (m_cancel)
 		{
-			m_cancel->set(); // h2macos: upstream SetEvent
+			m_cancel->set(); // Hell2Pomegranate: upstream SetEvent
 		}
 		if (m_worker.joinable())
 		{
@@ -91,7 +91,7 @@ namespace big::discord
 		}
 		if (m_cancel)
 		{
-			delete m_cancel; // h2macos: upstream CloseHandle
+			delete m_cancel; // Hell2Pomegranate: upstream CloseHandle
 			m_cancel = nullptr;
 		}
 	}
@@ -170,11 +170,11 @@ namespace big::discord
 	{
 		ipc_connection connection;
 		std::size_t retry                      = 0;
-		constexpr std::array<std::uint32_t, 6> backoff = {1000, 2000, 4000, 8000, 16'000, 30'000}; // h2macos: upstream DWORD
+		constexpr std::array<std::uint32_t, 6> backoff = {1000, 2000, 4000, 8000, 16'000, 30'000}; // Hell2Pomegranate: upstream DWORD
 		std::uint64_t nonce                    = 0;
 		auto cancelled                         = [this]
 		{
-			return m_cancel->is_set(); // h2macos: upstream WaitForSingleObject(m_cancel, 0)
+			return m_cancel->is_set(); // Hell2Pomegranate: upstream WaitForSingleObject(m_cancel, 0)
 		};
 		while (!cancelled())
 		{
@@ -330,7 +330,7 @@ namespace big::discord
 			connection.close();
 			const bool unavailable = !opened && error.empty();
 			update_connection(false, unavailable ? "Discord client not found" : error.empty() ? "Discord connection ended" : error, unavailable);
-			m_cancel->wait(backoff[std::min(retry++, backoff.size() - 1)]); // h2macos: upstream WaitForSingleObject
+			m_cancel->wait(backoff[std::min(retry++, backoff.size() - 1)]); // Hell2Pomegranate: upstream WaitForSingleObject
 		}
 		connection.close();
 		update_connection(false);

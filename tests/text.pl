@@ -68,6 +68,10 @@ my %warnings = (
 		'Warning: make a backup of your saves before you install or remove mods.',
 		'Do not share a build from scripts/make-release.sh or scripts/build-clean.sh.',
 	],
+	'thunderstore/README.md' => [
+		'**This package is for macOS only.**',
+		'Warning: make a backup of your saves before you install or remove mods.',
+	],
 );
 my %allowed = (
 	'docs/writing-style.md' => [q{not "don't"}],
@@ -82,6 +86,8 @@ my @paths = (
 	'docs/mod-state.md',
 	'docs/rom-memory-support.md',
 	'docs/tested-versions.md',
+	'thunderstore/README.md',
+	'thunderstore/CHANGELOG.md',
 	glob("$repo/docs/agents/*.md"),
 	glob("$repo/docs/adr/*.md"),
 );

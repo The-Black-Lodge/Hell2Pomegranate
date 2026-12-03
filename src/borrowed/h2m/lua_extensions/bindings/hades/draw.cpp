@@ -1,7 +1,7 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/hades/draw.cpp @ a800697 (MIT, see
-// src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/draw.cpp @ a800697 (MIT, see
+// src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 //
-// h2macos: on Mac, DoDraw3D, DoDrawShadow3D and DoDraw3DThumbnail are inlined into sgg::RenderCommands::Run (only
+// Hell2Pomegranate: on Mac, DoDraw3D, DoDrawShadow3D and DoDraw3DThumbnail are inlined into sgg::RenderCommands::Run (only
 // their function-local statics keep symbols), so upstream's three detours have no target, and
 // GameAssetManager::GetTexture is inlined too. Ported: draw_set_mesh_visible (#21), and (#30) draw_set_visible (every
 // mesh of the entry, through the same mesh_type toggle), draw_populate_entry_textures (through the inlined texture
@@ -9,7 +9,7 @@
 // stay "not yet supported" (data.cpp). The model-data layout below was checked against the Mac RenderCommands::Run
 // (bucket walk at 0x100125c60, mesh loops at 0x1001263d8, 0x100127a2c, 0x100128b84): identical to Windows.
 //
-// h2macos: cast shadows (#34). The shadow-cast branch of RenderCommands::Run (0x1001254a4, taken when the draw item's
+// Hell2Pomegranate: cast shadows (#34). The shadow-cast branch of RenderCommands::Run (0x1001254a4, taken when the draw item's
 // flag at +0x2d is 1, the site of upstream's x86 code cave) draws one RenderMesh per item and doesn't read mesh_type,
 // so a mesh hidden here keeps its cast shadow. Upstream's cave skips cast shadows only for whole hidden entries
 // (draw_set_visible), so draw_set_mesh_visible leaves them on Windows too; on Mac draw_set_visible leaves them as well.
@@ -37,7 +37,7 @@ extern "C"
 
 namespace sgg
 {
-	// h2macos: from Hell2Modding hades_ida.hpp:105-108 (not borrowed whole).
+	// Hell2Pomegranate: from Hell2Modding hades_ida.hpp:105-108 (not borrowed whole).
 	struct HashGuid
 	{
 		unsigned int mId;
@@ -116,7 +116,7 @@ namespace lua::hades::draw
 	// The mModelData walk touches pointers that can be null or
 	// half-initialized during load/unload.
 	//
-	// h2macos: no SEH; mach_vm_read_overwrite copies through the kernel and fails instead of faulting.
+	// Hell2Pomegranate: no SEH; mach_vm_read_overwrite copies through the kernel and fails instead of faulting.
 
 	static int safe_read(const void* addr, void* out_val, size_t size)
 	{
@@ -140,7 +140,7 @@ namespace lua::hades::draw
 		return safe_read(addr, out_val, sizeof(*out_val));
 	}
 
-	// h2macos: Mac sgg::HashGuid::Lookup is `static HashGuid Lookup(const char*, size_t)`, with the result in w0;
+	// Hell2Pomegranate: Mac sgg::HashGuid::Lookup is `static HashGuid Lookup(const char*, size_t)`, with the result in w0;
 	// upstream calls it as Lookup(&out, str, len), the MSVC hidden-return-pointer form (#4, mac-symbol-map.md §4).
 	static sgg::HashGuid lookup_hash_guid(const std::string& str)
 	{
@@ -232,7 +232,7 @@ namespace lua::hades::draw
 	};
 	static std::unordered_set<MeshKey, MeshKeyHash> g_hidden_meshes;
 
-	// h2macos: the shadow pass. Upstream detours DoDrawShadow3D and, for each hidden mesh of the entry being drawn,
+	// Hell2Pomegranate: the shadow pass. Upstream detours DoDrawShadow3D and, for each hidden mesh of the entry being drawn,
 	// sets mesh_type to kMeshTypeShadowSkip around the call. On Mac that function is inlined into
 	// RenderCommands::Run, so a frida probe sits on its per-mesh check instead:
 	//     ldrb w9, [x8, #0x4c]   ; mesh_type of the GrannyMeshData at x8
@@ -301,7 +301,7 @@ namespace lua::hades::draw
 		LOG(INFO) << "draw: shadow-pass probe at " << (void*)site;
 	}
 
-	// h2macos: the mesh_type toggle draw_set_mesh_visible does, shared with draw_set_visible (which hides a whole
+	// Hell2Pomegranate: the mesh_type toggle draw_set_mesh_visible does, shared with draw_set_visible (which hides a whole
 	// entry: every mesh in it, in place of upstream's DoDraw3D detour). mesh_hash 0 means every mesh of the entry.
 	// Returns the number of meshes matched, or -1 if the entry's meshes can't be read.
 	static int set_entry_meshes_visible(uint32_t entry_hash, uint32_t mesh_hash, bool visible)
@@ -342,7 +342,7 @@ namespace lua::hades::draw
 			if (mesh_hash && gmd_mesh_hash != mesh_hash) continue;
 
 			uint8_t current_type = gmd.mesh_type;
-			// h2macos: keyed by the mesh's own hash, so hiding an entry and one of its meshes share the saved type.
+			// Hell2Pomegranate: keyed by the mesh's own hash, so hiding an entry and one of its meshes share the saved type.
 			SavedKey key{entry_hash, gmd_mesh_hash, i};
 			if (visible)
 			{
@@ -351,7 +351,7 @@ namespace lua::hades::draw
 				{
 					gmd.mesh_type = it->second;
 					g_saved_mesh_type.erase(it);
-					// h2macos: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
+					// Hell2Pomegranate: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
 					std::unique_lock l(g_mutex);
 					g_hidden_mesh_ptrs.erase((uintptr_t)&gmd);
 				}
@@ -363,7 +363,7 @@ namespace lua::hades::draw
 				{
 					g_saved_mesh_type[key] = current_type;
 					gmd.mesh_type = kMeshTypeHidden;
-					// h2macos: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
+					// Hell2Pomegranate: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
 					std::unique_lock l(g_mutex);
 					g_hidden_mesh_ptrs.insert((uintptr_t)&gmd);
 				}
@@ -380,7 +380,7 @@ namespace lua::hades::draw
 		return matched;
 	}
 
-	// h2macos: GameAssetManager::GetTexture is inlined on Mac. Its lookup (ModelAnimation::PrepDraw, 0x1000810b0) reads
+	// Hell2Pomegranate: GameAssetManager::GetTexture is inlined on Mac. Its lookup (ModelAnimation::PrepDraw, 0x1000810b0) reads
 	// the eastl::hash_map<HashGuid, TextureHandle> at sgg::AssetManager::INSTANCE + 0x280: buckets at +0x288, bucket
 	// count at +0x290, nodes {u32 key, u32 handle, node* next}, the same hash mix as mModelData. On a miss the game
 	// falls back to MISSING_TEXTURE_GUID and queues the texture; this only reports the miss.
@@ -430,7 +430,7 @@ namespace lua::hades::draw
 		// Param: visible: boolean: true to show, false to hide.
 		// Toggles visibility of a model entry.  Takes effect immediately.
 		//
-		// h2macos: hides every mesh of the entry (and its shadow) through the mesh_type toggle; upstream skips the
+		// Hell2Pomegranate: hides every mesh of the entry (and its shadow) through the mesh_type toggle; upstream skips the
 		// entry's DoDraw3D / DoDrawShadow3D / DoDraw3DThumbnail calls, which are inlined on Mac.
 		ns.set_function("draw_set_visible", [](const std::string& entry_name, bool visible) {
 			sgg::HashGuid guid = lookup_hash_guid(entry_name);
@@ -459,7 +459,7 @@ namespace lua::hades::draw
 		// Diagnostic only: useful when tuning the pool size config
 		// against a mod load-out.
 		//
-		// h2macos: every field is read with safe_read (the 72-byte ForgeGeometryBuffers stride is checked in
+		// Hell2Pomegranate: every field is read with safe_read (the 72-byte ForgeGeometryBuffers stride is checked in
 		// addStaticVertexBuffers, 0x1000cfb70; the Forge Buffer size word, see kForgeBufferSizeOffset).
 		ns.set_function("draw_dump_pool_stats", []() -> int {
 			constexpr size_t kCharacterVertexStride = 40;
@@ -485,7 +485,7 @@ namespace lua::hades::draw
 				return 0;
 			}
 			constexpr size_t kGeoStride = 72; // sizeof(ForgeGeometryBuffers)
-			// h2macos: the Forge Buffer's {mSize:32, mDescriptors:20, mMemoryUsage:3, mNodeIndex:4} word is at +0x30 in
+			// Hell2Pomegranate: the Forge Buffer's {mSize:32, mDescriptors:20, mMemoryUsage:3, mNodeIndex:4} word is at +0x30 in
 			// the Metal build (addBuffer, 0x1002fb3cc-0x1002fb3fc); upstream (Windows) reads +0x38.
 			constexpr size_t kForgeBufferSizeOffset = 0x30;
 			const size_t count = (size_t)(end - begin) / kGeoStride;
@@ -529,7 +529,7 @@ namespace lua::hades::draw
 		// entries that aren't in the active scene (loaded-but-not-drawn
 		// variants) so their first drawn frame doesn't render white.
 		//
-		// h2macos: through lookup_texture_handle (GetTexture is inlined); textures that aren't loaded yet are skipped and
+		// Hell2Pomegranate: through lookup_texture_handle (GetTexture is inlined); textures that aren't loaded yet are skipped and
 		// logged instead of being queued.
 		ns.set_function("draw_populate_entry_textures", [](const std::string& entry) -> int {
 			sgg::HashGuid guid = lookup_hash_guid(entry);
@@ -593,7 +593,7 @@ namespace lua::hades::draw
 		ns.set_function("draw_set_mesh_visible", [](const std::string& entry,
 		                                             const std::string& mesh_name,
 		                                             bool visible) -> bool {
-			// h2macos: Lookup through lookup_hash_guid (arm64 return convention).
+			// Hell2Pomegranate: Lookup through lookup_hash_guid (arm64 return convention).
 			if (!big::hades2_symbol_to_address["sgg::HashGuid::Lookup"])
 			{
 				LOG(ERROR) << "draw_set_mesh_visible: Lookup missing";
@@ -631,7 +631,7 @@ namespace lua::hades::draw
 			return true;
 		});
 
-		// h2macos: in place of upstream's DoDraw3D / DoDrawShadow3D / DoDraw3DThumbnail detours and the
+		// Hell2Pomegranate: in place of upstream's DoDraw3D / DoDrawShadow3D / DoDraw3DThumbnail detours and the
 		// DoDrawShadowCast3D code cave.
 		install_shadow_mesh_probe();
 	}

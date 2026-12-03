@@ -30,13 +30,13 @@ need LICENSE
 need notices/LGPL-SOURCE.txt
 need notices/frida-COPYING.txt
 need notices/THIRD_PARTY.md
-need h2macos/CMakeLists.txt
-need h2macos/src/core/version.h
+need hell2pomegranate/CMakeLists.txt
+need hell2pomegranate/src/core/version.h
 need tools/lgpl-sources.txt
 need tools/deps.cmake
 need tools/release-tools.cmake
 
-VERSION="$(/usr/bin/sed -n 's/^h2macos_version=//p' "$PKG/VERSION.txt")"
+VERSION="$(/usr/bin/sed -n 's/^hell2pomegranate_version=//p' "$PKG/VERSION.txt")"
 COMMIT="$(/usr/bin/sed -n 's/^commit=//p' "$PKG/VERSION.txt")"
 FRIDA_VER="$(/usr/bin/sed -n 's/^frida_gum_version=//p' "$PKG/VERSION.txt")"
 if [ -z "$VERSION" ] || [ -z "$COMMIT" ] || [ -z "$FRIDA_VER" ]; then
@@ -58,8 +58,8 @@ if ! /usr/bin/grep -qF 'Source: https://' "$PKG/LGPL-SOURCE.txt"; then
 	echo "LGPL-SOURCE.txt needs an https Source line." >&2
 	exit 1
 fi
-if ! /usr/bin/grep -qF "h2macos: $VERSION" "$PKG/LGPL-SOURCE.txt"; then
-	echo "LGPL-SOURCE.txt must name the h2macos version." >&2
+if ! /usr/bin/grep -qF "Hell2Pomegranate: $VERSION" "$PKG/LGPL-SOURCE.txt"; then
+	echo "LGPL-SOURCE.txt must name the Hell2Pomegranate version." >&2
 	exit 1
 fi
 

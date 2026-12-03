@@ -1,11 +1,11 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/lua_manager.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/lua_manager.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "lua_manager.hpp"
 
 #include "bindings/gui.hpp"
 #include "bindings/imgui.hpp"
 #include "bindings/log.hpp"
-#include "lua/bindings/memory.hpp" // h2macos: rom.memory comes from a platform seam (Unsupported API)
-#include <spawn.h> // h2macos: for "Open Mod Folder"
+#include "lua/bindings/memory.hpp" // Hell2Pomegranate: rom.memory comes from a platform seam (Unsupported API)
+#include <spawn.h> // Hell2Pomegranate: for "Open Mod Folder"
 #include "bindings/path.hpp"
 #include "threads/util.hpp"
 #include "bindings/paths.hpp"
@@ -519,7 +519,7 @@ namespace big
 
 				if (ImGui::Button("Open Mod Folder"))
 				{
-					// h2macos: Finder via `open <folder>` (posix_spawn, no shell) instead of _wsystem("explorer ...").
+					// Hell2Pomegranate: Finder via `open <folder>` (posix_spawn, no shell) instead of _wsystem("explorer ...").
 					const std::string folder = module->path().parent_path().string();
 					const char* argv[]       = {"/usr/bin/open", folder.c_str(), nullptr};
 					pid_t pid;
@@ -566,7 +566,7 @@ namespace big
 		}
 	}
 
-	// h2macos: the dynamic-hook dispatch functions (dynamic_hook_*_callbacks, to_lua, get_existing_dynamic_hook)
+	// Hell2Pomegranate: the dynamic-hook dispatch functions (dynamic_hook_*_callbacks, to_lua, get_existing_dynamic_hook)
 	// are cut: rom.memory dynamic hooks are an Unsupported API on macOS (ADR 0003).
 
 	void lua_manager::unload_module(const std::string& module_guid)

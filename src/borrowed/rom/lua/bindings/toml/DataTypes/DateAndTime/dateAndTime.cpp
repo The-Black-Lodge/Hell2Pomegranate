@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/toml/DataTypes/DateAndTime/dateAndTime.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/toml/DataTypes/DateAndTime/dateAndTime.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include <lua/bindings/toml/DataTypes/DateAndTime/dateAndTime.hpp>
 
 std::ostream& operator<<(std::ostream& os, const TOMLDate& date)

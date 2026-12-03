@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/raw_imgui_callback.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/raw_imgui_callback.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "raw_imgui_callback.hpp"
 
 namespace lua::gui

@@ -1,4 +1,4 @@
-// h2macos platform seam for Hell2Modding src/discord/discord_ipc.hpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE):
+// Hell2Pomegranate platform seam for Hell2Modding src/discord/discord_ipc.hpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE):
 // the Discord IPC connection over the Unix-domain socket Discord opens on macOS (discord-ipc-0..9 in $TMPDIR, as
 // discord-rpc's connection_unix.cpp looks for it), instead of the Windows named pipe. Same class and framing
 // (opcode, length, JSON, little-endian); Windows' cancel event (HANDLE) becomes a cancel_signal and DWORD timeouts

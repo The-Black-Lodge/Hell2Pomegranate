@@ -9,7 +9,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
 # This makes the build folder, and deletes it afterward. This script never deletes anything.
 if [ -z "${H2_TEMP:-}" ]; then
-	exec /usr/bin/perl "$REPO/scripts/with-temp-folder.pl" h2macos-build "$REPO/scripts/build-clean.sh" "$@"
+	exec /usr/bin/perl "$REPO/scripts/with-temp-folder.pl" hell2pomegranate-build "$REPO/scripts/build-clean.sh" "$@"
 fi
 COMMIT="$(git -C "$REPO" rev-parse --verify --end-of-options "$1^{commit}")"
 OUTPUT="$2"
@@ -19,7 +19,7 @@ APP="${GAME:-$REAL_HOME/Library/Application Support/Steam/steamapps/common/Hades
 
 WORK="$H2_TEMP"
 case "$WORK" in
-	*/h2macos-build-*) ;;
+	*/hell2pomegranate-build-*) ;;
 	*) echo "The build folder is not safe." >&2; exit 1 ;;
 esac
 
@@ -28,7 +28,7 @@ git -C "$WORK/source" checkout --quiet --detach "$COMMIT"
 [ -z "$(git -C "$WORK/source" status --porcelain)" ] || { echo "The copy is not clean." >&2; exit 1; }
 
 cmake -S "$WORK/source" -B "$WORK/build" -DH2_RELEASE=ON -DH2_GAME_APP="$APP"
-cmake --build "$WORK/build" --target h2macos -j "$(/usr/sbin/sysctl -n hw.ncpu)"
+cmake --build "$WORK/build" --target hell2pomegranate -j "$(/usr/sbin/sysctl -n hw.ncpu)"
 
 DYLIB="$WORK/build/libsdkencryptedappticket.dylib"
 H2_BUILD_PATHS="$WORK

@@ -1,6 +1,6 @@
-// h2macos: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE): the
+// Hell2Pomegranate: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE): the
 // ParseLuaErrorMessageAndAssert hook that logs a Lua traceback when a game script fails. Divergences are marked
-// "h2macos:".
+// "Hell2Pomegranate:".
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
 #include <lua/lua_manager.hpp>
@@ -16,7 +16,7 @@ static void lua_print_traceback()
 	}
 }
 
-// h2macos: on Mac the function is static (_ZL...) and the compiler dropped its unused lua_State* parameter, whatever
+// Hell2Pomegranate: on Mac the function is static (_ZL...) and the compiler dropped its unused lua_State* parameter, whatever
 // the demangled name says: its three callers (ScriptManager::Load, l_msghandler, Lua::DoString) pass the message in
 // x0 and its length in x1, and the function reads only those. (Upstream's own parameter names, msg and len, match
 // this order.) x2 is passed through untouched. The message is logged too; upstream relies on the game's own Windows

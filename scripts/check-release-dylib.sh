@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks a built h2macos dylib before signing. Does not start the game or Steam.
+# Checks a built Hell2Pomegranate dylib before signing. Does not start the game or Steam.
 # Usage: scripts/check-release-dylib.sh DYLIB [EXPECTED_VERSION]
 set -euo pipefail
 [ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: $0 DYLIB [EXPECTED_VERSION]" >&2; exit 2; }
@@ -24,7 +24,7 @@ base="$(basename "$DYLIB")"
 case "$base" in
 	libsdkencryptedappticket.dylib) ;;
 	*)
-		echo "The file name is not the h2macos library." >&2
+		echo "The file name is not the Hell2Pomegranate library." >&2
 		exit 1
 		;;
 esac

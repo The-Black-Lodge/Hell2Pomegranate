@@ -1,29 +1,29 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/paths_ext.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
-// h2macos: no #pragma once in a .cpp.
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/paths_ext.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
+// Hell2Pomegranate: no #pragma once in a .cpp.
 #include "paths_ext.hpp"
 
 #include "lua/lua_manager.hpp"
 #include "string/string.hpp"
-#include <paths/paths.hpp> // h2macos: get_main_module_folder
+#include <paths/paths.hpp> // Hell2Pomegranate: get_main_module_folder
 
 #include <array>
 #include <cstring>
 
 namespace lua::paths_ext
 {
-	// h2macos: no Microsoft Store detection (.GamingRoot / MicrosoftGame.Config): v1 targets the Steam Mac build.
+	// Hell2Pomegranate: no Microsoft Store detection (.GamingRoot / MicrosoftGame.Config): v1 targets the Steam Mac build.
 	bool is_microsoft_store_install(const std::filesystem::path& install_folder)
 	{
 		return false;
 	}
 
-	// h2macos: the executable's folder (Hades II.app/Contents/MacOS) via the main-module seam, not GetModuleFileNameW.
+	// Hell2Pomegranate: the executable's folder (Hades II.app/Contents/MacOS) via the main-module seam, not GetModuleFileNameW.
 	std::filesystem::path get_game_executable_folder()
 	{
 		return big::paths::get_main_module_folder();
 	}
 
-	// h2macos: Steam only, so the physical install folder is the executable's folder.
+	// Hell2Pomegranate: Steam only, so the physical install folder is the executable's folder.
 	std::filesystem::path get_game_install_folder()
 	{
 		return get_game_executable_folder();
@@ -42,7 +42,7 @@ namespace lua::paths_ext
 		{
 			folder = executable_folder.parent_path() / "Content";
 		}
-		// h2macos: the Mac bundle keeps it in Contents/Resources/Content (neither fallback above finds it).
+		// Hell2Pomegranate: the Mac bundle keeps it in Contents/Resources/Content (neither fallback above finds it).
 		if (!std::filesystem::is_directory(folder / "Game", ec))
 		{
 			folder = executable_folder.parent_path() / "Resources" / "Content";

@@ -1,6 +1,6 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/luasocket/luasocket_scripts.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/luasocket/luasocket_scripts.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 
-// h2macos: the header is luasocket_scripts.hpp (upstream includes .h, which Windows' case-insensitive lookup of a
+// Hell2Pomegranate: the header is luasocket_scripts.hpp (upstream includes .h, which Windows' case-insensitive lookup of a
 // missing file doesn't explain; the .hpp is the one in the tree).
 #include "luasocket_scripts.hpp"
 

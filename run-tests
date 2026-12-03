@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 REPO="$(pwd -P)"
 # This makes the test folder, and deletes it afterward. This script never deletes anything.
 if [ -z "${H2_TEMP:-}" ]; then
-	exec /usr/bin/perl "$REPO/scripts/with-temp-folder.pl" h2macos-tests "$REPO/run-tests" "$@"
+	exec /usr/bin/perl "$REPO/scripts/with-temp-folder.pl" hell2pomegranate-tests "$REPO/run-tests" "$@"
 fi
 REAL_HOME="$(/usr/bin/perl -e 'print +(getpwuid $<)[7]')"
 
@@ -21,7 +21,7 @@ cmake --build build --target h2_tests
 RUN="$H2_TEMP"
 case "$RUN" in
 	"$REAL_HOME/Library/"*) echo "The test folder is not safe." >&2; exit 1 ;;
-	*/h2macos-tests-*) ;;
+	*/hell2pomegranate-tests-*) ;;
 	*) echo "The test folder is not safe." >&2; exit 1 ;;
 esac
 

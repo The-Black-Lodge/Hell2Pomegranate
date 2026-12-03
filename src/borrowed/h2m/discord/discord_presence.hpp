@@ -1,4 +1,4 @@
-// h2macos: borrowed from Hell2Modding src/discord/discord_presence.hpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/discord/discord_presence.hpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 
 #include <chrono>
@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 #include <thread>
-#include <discord/discord_ipc.hpp> // h2macos: cancel_signal (upstream: a Windows event HANDLE)
+#include <discord/discord_ipc.hpp> // Hell2Pomegranate: cancel_signal (upstream: a Windows event HANDLE)
 
 namespace big::discord
 {
@@ -42,7 +42,7 @@ namespace big::discord
 		std::optional<activity> m_activity;
 		std::optional<activity> m_menu_activity;
 		std::string m_application_id;
-		cancel_signal* m_cancel = nullptr; // h2macos: upstream HANDLE
+		cancel_signal* m_cancel = nullptr; // Hell2Pomegranate: upstream HANDLE
 		std::thread m_worker;
 		bool m_started   = false;
 		bool m_stopped   = false;

@@ -9,9 +9,9 @@ APP="${GAME:-$HOME/Library/Application Support/Steam/steamapps/common/Hades II/H
 FW="$APP/Contents/Frameworks"
 ACTIVE="$FW/$NAME.dylib"
 ORIG="$FW/$NAME.orig.dylib"
-BACKUP="$HOME/Library/Application Support/h2macos/backup"
+BACKUP="$HOME/Library/Application Support/Hell2Pomegranate/backup"
 SAVED="$BACKUP/originals"           # each original, named by its SHA-256
-BUILDS="$BACKUP/installed-builds"   # the SHA-256 of each h2macos build that install.sh used
+BUILDS="$BACKUP/installed-builds"   # the SHA-256 of each Hell2Pomegranate build that install.sh used
 LIBRARIES="$PWD/cmake/game-libraries.txt"
 # Each temporary copy is "inode path". The inode is recorded when the file is made.
 TEMP=()
@@ -29,7 +29,7 @@ remove_temp() {
 		inode="${entry%% *}"
 		file="${entry#* }"
 		case "$file" in
-			"$FW"/.h2macos-???????? | "$SAVED"/.h2macos-????????)
+			"$FW"/.hell2pomegranate-???????? | "$SAVED"/.hell2pomegranate-????????)
 				is_file "$file" || continue
 				now="$(/usr/bin/stat -f %i "$file" 2>/dev/null)" || continue
 				[ "$now" = "$inode" ] || continue
@@ -81,12 +81,12 @@ is_right() {
 	/usr/bin/grep -qxF "$(sha "$1") $(/usr/bin/stat -f %z "$1") $VERSION" "$LIBRARIES"
 }
 
-# Whether a file is an h2macos build that install.sh put there.
+# Whether a file is an Hell2Pomegranate build that install.sh put there.
 is_build() { is_file "$1" && is_file "$BUILDS" && /usr/bin/grep -qxF "$(sha "$1")" "$BUILDS"; }
 
 # Copies a file to a new name in the same folder as $2, and checks the copy. Sets COPY to its path.
 copy_beside() {
-	COPY="$(mktemp "$(dirname "$2")/.h2macos-XXXXXXXX")"
+	COPY="$(mktemp "$(dirname "$2")/.hell2pomegranate-XXXXXXXX")"
 	is_file "$COPY" || stop "The temporary copy is not a file: $COPY"
 	TEMP+=("$(/usr/bin/stat -f %i "$COPY") $COPY")
 	cp -p "$1" "$COPY"

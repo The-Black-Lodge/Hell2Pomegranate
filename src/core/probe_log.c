@@ -282,7 +282,7 @@ int h2_probe_log_trim(const char *log_path, size_t max_bytes, size_t head_bytes,
 		free(tail);
 		return -1;
 	}
-	const char *mark = "\n... h2macos left out log lines here to keep the size limit ...\n";
+	const char *mark = "\n... Hell2Pomegranate left out log lines here to keep the size limit ...\n";
 	int ok = write(out, head, (size_t)head_got) == head_got
 		&& write(out, mark, strlen(mark)) == (ssize_t)strlen(mark)
 		&& write(out, tail, (size_t)tail_got) == tail_got;

@@ -1,10 +1,10 @@
-// h2macos: borrowed from ReturnOfModdingBase src/input/hotkey.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/input/hotkey.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "hotkey.hpp"
 
 #include <file_manager/file_manager.hpp>
-#include <h2macos/saved_logs.hpp> // h2macos
+#include <hell2pomegranate/saved_logs.hpp> // Hell2Pomegranate
 #include <rom/rom.hpp>
-#include "input/win32_keys.hpp" // h2macos: VK_* codes from a seam instead of <windows.h>
+#include "input/win32_keys.hpp" // Hell2Pomegranate: VK_* codes from a seam instead of <windows.h>
 
 // clang-format off
 #include <AsyncLogger/Logger.hpp>
@@ -491,10 +491,10 @@ namespace big
 
 	void hotkey::save_hotkeys()
 	{
-		// h2macos: ofstream follows links, so refuse a path that is a link or not a regular file.
+		// Hell2Pomegranate: ofstream follows links, so refuse a path that is a link or not a regular file.
 		if (!h2_can_replace_file(m_file_path))
 		{
-			LOG(WARNING) << "h2macos will not replace a hotkey file that is a link or not a regular file.";
+			LOG(WARNING) << "Hell2Pomegranate will not replace a hotkey file that is a link or not a regular file.";
 			return;
 		}
 

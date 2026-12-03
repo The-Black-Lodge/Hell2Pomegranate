@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/toml/toml_lua.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/toml/toml_lua.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 /*
 https://github.com/LebJe/toml.lua/releases/tag/0.4.0
 
@@ -20,8 +20,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 */
 
 #include "sol/forward.hpp"
-#include "h2macos/lua_error.hpp" // h2macos: Lua errors raised outside C++ catch handlers (#19)
-#include "h2macos/mod_path.hpp" // h2macos: Mod path normalisation
+#include "hell2pomegranate/lua_error.hpp" // Hell2Pomegranate: Lua errors raised outside C++ catch handlers (#19)
+#include "hell2pomegranate/mod_path.hpp" // Hell2Pomegranate: Mod path normalisation
 
 #include <cstddef>
 #include <exception>
@@ -51,7 +51,7 @@ inline int tomlTo(sol::state_view state, toml::format_flags flags)
 	}
 	else if (auto s = sol::stack::get<std::optional<std::string>>(L, 1))
 	{
-		bool h2_raise_8 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+		bool h2_raise_8 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 		try
 		{
 			table = new toml::table(toml::parse(*s));
@@ -61,7 +61,7 @@ inline int tomlTo(sol::state_view state, toml::format_flags flags)
 			auto table = state.create_table();
 			parseErrorToTable(e, table);
 			sol::stack::push(state.lua_state(), table);
-			h2_raise_8 = true; // h2macos: error value pushed above; raised after the handler (#19)
+			h2_raise_8 = true; // Hell2Pomegranate: error value pushed above; raised after the handler (#19)
 		}
 		if (h2_raise_8)
 		{
@@ -90,9 +90,9 @@ extern "C"
 {
 #endif
 
-	static int encode(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
+	static int encode(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
-		bool h2_raise_7 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+		bool h2_raise_7 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 		try
 		{
 			sol::state_view state(L);
@@ -103,14 +103,14 @@ extern "C"
 
 				toml::table* tomlTable;
 
-				bool h2_raise_6 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+				bool h2_raise_6 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 				try
 				{
 					tomlTable = tomlTableFromLuaTable(*table);
 				}
 				catch (std::exception& e)
 				{
-					h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_6 = true; // h2macos: raised after the handler (#19)
+					h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_6 = true; // Hell2Pomegranate: raised after the handler (#19)
 				}
 				if (h2_raise_6)
 				{
@@ -134,11 +134,11 @@ extern "C"
 		}
 		catch (const std::exception& e)
 		{
-			h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_7 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_7 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			h2_push_lua_error(L, "An unknown error occurred during encoding."); h2_raise_7 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, "An unknown error occurred during encoding."); h2_raise_7 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		if (h2_raise_7)
 		{
@@ -146,9 +146,9 @@ extern "C"
 		}
 	}
 
-	static int encodeToFile(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
+	static int encodeToFile(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
-		bool h2_raise_5 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+		bool h2_raise_5 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 		try
 		{
 			sol::state_view state(L);
@@ -160,13 +160,13 @@ extern "C"
 
 				if (auto fp = sol::stack::get<std::optional<std::string>>(L, 2))
 				{
-					filePath = h2_mod_path(*fp); // h2macos: Mod path
+					filePath = h2_mod_path(*fp); // Hell2Pomegranate: Mod path
 				}
 				else if (auto fileAndOptions = sol::stack::get<std::optional<sol::table>>(L, 2))
 				{
 					if ((*fileAndOptions)["file"].get_type() == sol::type::string)
 					{
-						filePath = h2_mod_path((*fileAndOptions)["file"].get<std::string>()); // h2macos: Mod path
+						filePath = h2_mod_path((*fileAndOptions)["file"].get<std::string>()); // Hell2Pomegranate: Mod path
 					}
 					else
 					{
@@ -191,14 +191,14 @@ extern "C"
 
 				toml::table* tomlTable;
 
-				bool h2_raise_4 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+				bool h2_raise_4 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 				try
 				{
 					tomlTable = tomlTableFromLuaTable(*table);
 				}
 				catch (std::exception& e)
 				{
-					h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_4 = true; // h2macos: raised after the handler (#19)
+					h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_4 = true; // Hell2Pomegranate: raised after the handler (#19)
 				}
 				if (h2_raise_4)
 				{
@@ -219,7 +219,7 @@ extern "C"
 
 				std::filesystem::path filePathPath(filePath);
 				std::filesystem::file_time_type ftime = std::filesystem::last_write_time(filePathPath);
-				auto systemTime                       = std::chrono::time_point_cast<std::chrono::system_clock::duration>(std::chrono::file_clock::to_sys(ftime)); // h2macos: libc++ has no clock_cast
+				auto systemTime                       = std::chrono::time_point_cast<std::chrono::system_clock::duration>(std::chrono::file_clock::to_sys(ftime)); // Hell2Pomegranate: libc++ has no clock_cast
 				std::time_t timestamp                 = std::chrono::system_clock::to_time_t(systemTime);
 				return sol::stack::push(state.lua_state(), timestamp);
 			}
@@ -234,11 +234,11 @@ extern "C"
 		}
 		catch (const std::exception& e)
 		{
-			h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_5 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, (std::string("An error occurred during encoding: ") + e.what()).c_str()); h2_raise_5 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			h2_push_lua_error(L, "An unknown error occurred during encoding."); h2_raise_5 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, "An unknown error occurred during encoding."); h2_raise_5 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		if (h2_raise_5)
 		{
@@ -248,12 +248,12 @@ extern "C"
 		return 0;
 	}
 
-	static int decode(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
+	static int decode(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		sol::state_view state(L);
 		auto res = getTableFromStringInState(state);
 
-		bool h2_raise_3 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+		bool h2_raise_3 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 		try
 		{
 			try
@@ -274,11 +274,11 @@ extern "C"
 		}
 		catch (std::exception& e)
 		{
-			h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_3 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_3 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			h2_push_lua_error(L, "An unknown error occurred during decoding."); h2_raise_3 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, "An unknown error occurred during decoding."); h2_raise_3 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		if (h2_raise_3)
 		{
@@ -286,9 +286,9 @@ extern "C"
 		}
 	}
 
-	static int decodeFromFile(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
+	static int decodeFromFile(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
-		bool h2_raise_2 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+		bool h2_raise_2 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 		try
 		{
 			sol::state_view state(L);
@@ -297,10 +297,10 @@ extern "C"
 			{
 				auto options = tableToOptions(sol::stack::check_get<sol::table>(L, 2));
 
-				bool h2_raise_1 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+				bool h2_raise_1 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 				try
 				{
-					toml::table tomlTable = toml::parse_file(h2_mod_path(*filePath)); // h2macos: Mod path
+					toml::table tomlTable = toml::parse_file(h2_mod_path(*filePath)); // Hell2Pomegranate: Mod path
 					auto luaTable         = state.create_table();
 					tomlToLuaTable(&tomlTable, luaTable, options);
 
@@ -315,11 +315,11 @@ extern "C"
 					parseErrorToTable(e, table);
 
 					sol::stack::push(state.lua_state(), table);
-					h2_raise_1 = true; // h2macos: error value pushed above; raised after the handler (#19)
+					h2_raise_1 = true; // Hell2Pomegranate: error value pushed above; raised after the handler (#19)
 				}
 				catch (std::exception& e)
 				{
-					h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_1 = true; // h2macos: raised after the handler (#19)
+					h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_1 = true; // Hell2Pomegranate: raised after the handler (#19)
 				}
 				if (h2_raise_1)
 				{
@@ -336,11 +336,11 @@ extern "C"
 		}
 		catch (const std::exception& e)
 		{
-			h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_2 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, (std::string("An error occurred during decoding: ") + e.what()).c_str()); h2_raise_2 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		catch (...)
 		{
-			h2_push_lua_error(L, "An unknown error occurred during decoding."); h2_raise_2 = true; // h2macos: raised after the handler (#19)
+			h2_push_lua_error(L, "An unknown error occurred during decoding."); h2_raise_2 = true; // Hell2Pomegranate: raised after the handler (#19)
 		}
 		if (h2_raise_2)
 		{
@@ -348,13 +348,13 @@ extern "C"
 		}
 	}
 
-	static int toJSON(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
+	static int toJSON(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		auto flags = tableToFormatFlags(sol::stack::check_get<sol::table>(L, 2));
 		return tomlTo<toml::json_formatter>(sol::state_view(L), flags);
 	}
 
-	static int toYAML(lua_State* L) // h2macos: static, so the C name can't collide (frida-gum bundles a C "decode")
+	static int toYAML(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
 	{
 		auto flags = tableToFormatFlags(sol::stack::check_get<sol::table>(L, 2));
 		return tomlTo<toml::yaml_formatter>(sol::state_view(L), flags);

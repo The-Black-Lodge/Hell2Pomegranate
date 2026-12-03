@@ -1,4 +1,4 @@
-// h2macos project file and folder layout. Lives under borrowed/rom so existing includes keep working.
+// Hell2Pomegranate project file and folder layout. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 #include "file_manager/file.hpp"

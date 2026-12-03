@@ -1,4 +1,4 @@
-// h2macos file path helper. Lives under borrowed/rom so existing includes keep working.
+// Hell2Pomegranate file path helper. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
 #include <filesystem>

@@ -1,12 +1,12 @@
-// h2macos: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE), lines
-// 3226-3316: the static vertex/index pool enlargement. Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed in part from Hell2Modding src/main.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE), lines
+// 3226-3316: the static vertex/index pool enlargement. Divergences are marked "Hell2Pomegranate:".
 //
 // Mods that add many character meshes blow through the default budgets, causing RequestBufferUpdate to fail on
 // later-loaded meshes (weapons, enemies): they fall back to the placeholder "blank mesh" prop.
 // Must run before ForgeRenderer init fires at game startup (DrawManager::Load). The config values are read here
 // once; changing them requires a game restart.
 //
-// h2macos: on arm64 each pool size is one `movz wN, #imm16, lsl #16` instruction:
+// Hell2Pomegranate: on arm64 each pool size is one `movz wN, #imm16, lsl #16` instruction:
 // - vertex pool, 64 MB: `mov w2, #0x4000000` in sgg::DrawManager::Load (+0x100c), the size it passes to
 //   sgg::addStaticVertexBuffers for the 3D shader effect (upstream: in sgg::addShaderEffect);
 // - index pool, 32 MB: `mov w8, #0x2000000` in sgg::addStaticVertexBuffers (+0x328).

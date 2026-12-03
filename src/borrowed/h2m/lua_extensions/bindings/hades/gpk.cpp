@@ -1,7 +1,7 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/hades/gpk.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
-#include "gpk.hpp" // h2macos: upstream includes audio.hpp, which only works through its precompiled header
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/gpk.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
+#include "gpk.hpp" // Hell2Pomegranate: upstream includes audio.hpp, which only works through its precompiled header
 
-#include <h2macos/mod_path.hpp>
+#include <hell2pomegranate/mod_path.hpp>
 #include <dlfcn.h>
 #include <filesystem>
 #include <fstream>
@@ -28,12 +28,12 @@ namespace lua::hades::gpk
 			return {};
 		}
 
-		// h2macos: the game exports LZ4_decompress_safe, so it's found with dlsym (the symbol map has no entry for it);
+		// Hell2Pomegranate: the game exports LZ4_decompress_safe, so it's found with dlsym (the symbol map has no entry for it);
 		// LZ4 returns int (upstream __int64)
 		static auto LZ4_decompress_safe = reinterpret_cast<int (*)(const char *, char *, int, int)>(dlsym(RTLD_DEFAULT, "LZ4_decompress_safe"));
 
 		std::vector<gpk_pack_entry> entries;
-		// h2macos: fail cleanly if the game stops exporting it
+		// Hell2Pomegranate: fail cleanly if the game stops exporting it
 		if (!LZ4_decompress_safe)
 		{
 			LOG(ERROR) << "rom.gpk: LZ4_decompress_safe not found in the game";
@@ -152,7 +152,7 @@ namespace lua::hades::gpk
 	// Param: output_folder_path: string: Path to the folder where the decompressed files will be placed. The folder is created if needed.
 	static void decompress_folder(const std::string &input_folder_path_in, const std::string &output_folder_path_in)
 	{
-		// h2macos: Mod paths may use '\' (ADR 0005)
+		// Hell2Pomegranate: Mod paths may use '\' (ADR 0005)
 		const std::filesystem::path input_folder_path  = h2_mod_path(input_folder_path_in);
 		const std::filesystem::path output_folder_path = h2_mod_path(output_folder_path_in);
 		for (const auto &entry : std::filesystem::recursive_directory_iterator(input_folder_path, std::filesystem::directory_options::skip_permission_denied | std::filesystem::directory_options::follow_directory_symlink))
@@ -173,7 +173,7 @@ namespace lua::hades::gpk
 	// Param: output_folder_path: string: Path to the folder where the decompressed files will be placed. The folder is created if needed.
 	static void decompress_file(const std::string &input_file_path_in, const std::string &output_folder_path_in)
 	{
-		// h2macos: Mod paths may use '\' (ADR 0005)
+		// Hell2Pomegranate: Mod paths may use '\' (ADR 0005)
 		const std::filesystem::path input_file_path    = h2_mod_path(input_file_path_in);
 		const std::filesystem::path output_folder_path = h2_mod_path(output_folder_path_in);
 		if (!std::filesystem::exists(input_file_path))

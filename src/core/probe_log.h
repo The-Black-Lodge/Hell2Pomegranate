@@ -1,4 +1,4 @@
-// Startup logs under ~/Library/Logs/h2macos. Each game start gets its own file.
+// Startup logs under ~/Library/Logs/Hell2Pomegranate. Each game start gets its own file.
 // Automatic tests call these functions with temporary folders.
 #pragma once
 

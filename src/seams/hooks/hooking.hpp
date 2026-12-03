@@ -1,4 +1,4 @@
-// h2macos-owned hooking seam. Public shape matches the loader API mods and seams expect:
+// hell2pomegranate-owned hooking seam. Public shape matches the loader API mods and seams expect:
 // detour_hook_helper::add / add_now / add_queue / execute_queue, and hooking::get_original<detour>().
 // Every detour is a frida-gum replacement (ADR for #3), which patches safely without suspending threads.
 // add and add_queue install when hooking is enabled (or at execute_queue), add_now installs immediately.

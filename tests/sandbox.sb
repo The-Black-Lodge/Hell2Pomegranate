@@ -8,7 +8,7 @@
 (deny file-read* file-write*
 	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/Steam"))
 	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/Supergiant Games"))
-	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/h2macos"))
+	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/Hell2Pomegranate"))
 	(subpath (string-append (param "REAL_HOME") "/Library/Application Support/h2macmods"))
-	(subpath (string-append (param "REAL_HOME") "/Library/Logs/h2macos")))
+	(subpath (string-append (param "REAL_HOME") "/Library/Logs/Hell2Pomegranate")))
 (deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))

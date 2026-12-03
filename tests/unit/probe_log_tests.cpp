@@ -156,9 +156,9 @@ TEST("a folder that cannot be used still lets begin fail without crashing")
 	CHECK(h2_probe_log_begin(nullptr, 1, time(nullptr)) == nullptr);
 }
 
-TEST("h2macos has one SemVer version constant")
+TEST("Hell2Pomegranate has one SemVer version constant")
 {
-	const std::string version = H2MACOS_VERSION;
+	const std::string version = HELL2POMEGRANATE_VERSION;
 	CHECK(version.find('.') != std::string::npos);
 	CHECK(version.rfind("0.", 0) == 0 || version.rfind("1.", 0) == 0);
 	CHECK(version.find('+') == std::string::npos);

@@ -1,13 +1,13 @@
 # rom.memory support file
 
-Each h2macos release can publish a JSON file that lists which `rom.memory` functions and Windows patterns that build supports. h2macmods uses it for compatibility checks. It never assigns a whole mod a Works status.
+Each Hell2Pomegranate release can publish a JSON file that lists which `rom.memory` functions and Windows patterns that build supports. h2macmods uses it for compatibility checks. It never assigns a whole mod a Works status.
 
 ## Format
 
 | Field | Contents |
 |---|---|
 | `format` | Always `1` for this shape |
-| `h2macos` | SemVer version of the build |
+| `Hell2Pomegranate` | SemVer version of the build |
 | `commit` | Git commit of the build |
 | `functions` | Support rows for `rom.memory` APIs |
 | `patterns` | Known Windows patterns and the Mac symbols they resolve to |
@@ -45,7 +45,7 @@ Matching rules match the loader: patterns compare after normalisation; mid-hooks
 
 ## Sample
 
-See [data/h2macos-memory-support.sample.json](../data/h2macos-memory-support.sample.json). It is not a signed release file. The loader builds the same JSON from its tables (`known_patterns::support_document_json`).
+See [data/hell2pomegranate-memory-support.sample.json](../data/hell2pomegranate-memory-support.sample.json). It is not a signed release file. The loader builds the same JSON from its tables (`known_patterns::support_document_json`).
 
 ## Signed release data
 

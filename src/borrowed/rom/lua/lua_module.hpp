@@ -1,8 +1,8 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/lua_module.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/lua_module.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 #include "load_module_result.hpp"
 #include "lua/bindings/gui_element.hpp"
-// h2macos: no runtime_func_t.hpp / type_info_t.hpp / lua_patch.hpp: rom.memory is an Unsupported API on macOS
+// Hell2Pomegranate: no runtime_func_t.hpp / type_info_t.hpp / lua_patch.hpp: rom.memory is an Unsupported API on macOS
 // (x86-only code generation and patching), so its per-module state below is cut too (ADR 0003).
 #include "lua/sol_include.hpp"
 #include "module_info.hpp"
@@ -33,7 +33,7 @@ namespace big
 			std::vector<std::unique_ptr<lua::gui::gui_element>> m_always_draw_independent_gui;
 			std::vector<std::unique_ptr<lua::gui::gui_element>> m_independent_gui;
 
-			// h2macos: m_registered_patches, m_allocated_memory and the m_dynamic_hook*/m_dynamic_call_jit_functions
+			// Hell2Pomegranate: m_registered_patches, m_allocated_memory and the m_dynamic_hook*/m_dynamic_call_jit_functions
 			// members (rom.memory state) are cut.
 
 			ankerl::unordered_dense::map<std::string, std::vector<sol::protected_function>> m_file_watchers;

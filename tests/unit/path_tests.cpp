@@ -4,8 +4,8 @@
 
 #include "console.h"
 #include "file_manager/file_manager.hpp"
-#include "h2macos/game_path.hpp"
-#include "h2macos/saved_logs.hpp"
+#include "hell2pomegranate/game_path.hpp"
+#include "hell2pomegranate/saved_logs.hpp"
 
 #include <array>
 #include <cstdlib>

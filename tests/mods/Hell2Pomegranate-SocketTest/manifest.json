@@ -2,6 +2,6 @@
   "name": "SocketTest",
   "version_number": "1.0.0",
   "website_url": "",
-  "description": "h2macos test mod: LuaSocket, require('socket') (#25).",
+  "description": "Hell2Pomegranate test mod: LuaSocket, require('socket') (#25).",
   "dependencies": []
 }

@@ -1,4 +1,4 @@
-// h2macos platform seam for Hell2Modding src/discord/discord_ipc.cpp @ a800697: see the header. The frame handling
+// Hell2Pomegranate platform seam for Hell2Modding src/discord/discord_ipc.cpp @ a800697: see the header. The frame handling
 // (header/payload reassembly, limits, partial writes) follows upstream; only the I/O primitives differ.
 #include "discord/discord_ipc.hpp"
 

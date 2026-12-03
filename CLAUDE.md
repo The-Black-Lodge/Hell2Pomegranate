@@ -1,4 +1,4 @@
-# h2macos
+# Hell2Pomegranate
 
 A fully independent project to build a macOS mod loader for Hades II. It is not a fork of Hell2Modding and shares no code history with it. Agent config, skill config, and tickets all live here.
 

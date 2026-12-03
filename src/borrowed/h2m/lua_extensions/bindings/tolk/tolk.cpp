@@ -1,6 +1,6 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/tolk/tolk.cpp @ a800697 (MIT, see
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/tolk/tolk.cpp @ a800697 (MIT, see
 // src/borrowed/h2m/LICENSE), with the text box and button hooks from src/main.cpp (lines 1277-1302, 1424-1452,
-// 2936-2975 and 3028-3038). Tolk itself is a Platform seam (src/seams/tolk). Divergences are marked "h2macos:".
+// 2936-2975 and 3028-3038). Tolk itself is a Platform seam (src/seams/tolk). Divergences are marked "Hell2Pomegranate:".
 #include "tolk.hpp"
 
 #include "tolk/Tolk.h"
@@ -15,7 +15,7 @@
 #include <sstream>
 #include <vector>
 
-// h2macos: UTF-8 <-> wchar_t (UTF-32 on macOS) by hand; upstream uses Windows' MultiByteToWideChar (UTF-16).
+// Hell2Pomegranate: UTF-8 <-> wchar_t (UTF-32 on macOS) by hand; upstream uses Windows' MultiByteToWideChar (UTF-16).
 static std::wstring utf8_to_wstring(const std::string& utf8_str)
 {
 	std::wstring out;
@@ -79,7 +79,7 @@ static std::string wstring_to_utf8(const std::wstring& wstr)
 	return out;
 }
 
-// h2macos: upstream main.cpp:1277-1302. The Mac constructor takes the Vector2 in s0/s1 (an HFA), so it's declared as
+// Hell2Pomegranate: upstream main.cpp:1277-1302. The Mac constructor takes the Vector2 in s0/s1 (an HFA), so it's declared as
 // two floats. Apple's arm64 C++ ABI returns `this` from constructors and non-deleting destructors, and the game uses
 // it (MenuScreen::CreateTitleText stores the constructor's x0 as mTitleText), so these hooks pass it through.
 static GUIComponentTextBox* sgg__GUIComponentTextBox__GUIComponentTextBox(GUIComponentTextBox* this_, float x, float y)
@@ -91,7 +91,7 @@ static GUIComponentTextBox* sgg__GUIComponentTextBox__GUIComponentTextBox(GUICom
 	return result;
 }
 
-// h2macos: Mac Update(float) (upstream declares no argument; it is passed through either way).
+// Hell2Pomegranate: Mac Update(float) (upstream declares no argument; it is passed through either way).
 static void sgg__GUIComponentTextBox__Update(GUIComponentTextBox* this_, float dt)
 {
 	big::g_hooking->get_original<sgg__GUIComponentTextBox__Update>()(this_, dt);
@@ -100,7 +100,7 @@ static void sgg__GUIComponentTextBox__Update(GUIComponentTextBox* this_, float d
 	g_GUIComponentTextBoxes.insert(this_);
 }
 
-// h2macos: D2 returns `this` (D0 passes it straight on to operator delete).
+// Hell2Pomegranate: D2 returns `this` (D0 passes it straight on to operator delete).
 static GUIComponentTextBox* sgg__GUIComponentTextBox__GUIComponentTextBox_dctor(GUIComponentTextBox* this_)
 {
 	{
@@ -122,7 +122,7 @@ static void hook_GUIComponentButton_OnSelected(GUIComponentButton* this_, GUICom
 
 	auto gui_button = g_currently_selected_gui_comp;
 	auto gui_text   = gui_button->mTextBox;
-	// h2macos: a button without a text box (upstream dereferences it unconditionally).
+	// Hell2Pomegranate: a button without a text box (upstream dereferences it unconditionally).
 	if (!gui_text || !big::g_lua_manager)
 	{
 		return;
@@ -149,10 +149,10 @@ static void hook_GUIComponentButton_OnSelected(GUIComponentButton* this_, GUICom
 
 namespace lua::tolk
 {
-	// h2macos: screen_read only reads the text box set when the destructor hook keeps it free of deleted boxes.
+	// Hell2Pomegranate: screen_read only reads the text box set when the destructor hook keeps it free of deleted boxes.
 	static bool g_text_box_tracking = false;
 
-	// h2macos: upstream installs these in main.cpp (2936-2975, 3028-3038).
+	// Hell2Pomegranate: upstream installs these in main.cpp (2936-2975, 3028-3038).
 	void init()
 	{
 		auto& map = big::hades2_symbol_to_address;
@@ -166,7 +166,7 @@ namespace lua::tolk
 			big::hooking::detour_hook_helper::add_queue<sgg__GUIComponentTextBox__Update>("sgg__GUIComponentTextBox__Update", update);
 		}
 
-		// h2macos: the Mac binary has three destructors under this name (D1, D0, D2), told apart only by order in the
+		// Hell2Pomegranate: the Mac binary has three destructors under this name (D1, D0, D2), told apart only by order in the
 		// symbol map. D1 is a single `b D2`, and D0 calls D2, so D2 is found by following D1's branch.
 		void* d2 = nullptr;
 		for (const char* name : {"sgg::GUIComponentTextBox::~GUIComponentTextBox",
@@ -227,7 +227,7 @@ namespace lua::tolk
 		}
 	}
 
-	// h2macos: Mac GUIComponent::GetLocation returns the Vector2 in s0/s1 (upstream: through an out pointer).
+	// Hell2Pomegranate: Mac GUIComponent::GetLocation returns the Vector2 in s0/s1 (upstream: through an out pointer).
 	struct location
 	{
 		float mX;
@@ -248,7 +248,7 @@ namespace lua::tolk
 			return;
 		}
 
-		// h2macos: held for the whole read; text boxes are created and destroyed on other threads too.
+		// Hell2Pomegranate: held for the whole read; text boxes are created and destroyed on other threads too.
 		std::scoped_lock l(g_GUIComponentTextBoxes_mutex);
 		for (auto* gui_comp : g_GUIComponentTextBoxes)
 		{
@@ -299,7 +299,7 @@ namespace lua::tolk
 
 	namespace sgg
 	{
-		// h2macos: same offsets on Mac: TextComponent::Reset reads mTextBoxes at 0x28, ScriptAction::ModifyTextBox
+		// Hell2Pomegranate: same offsets on Mac: TextComponent::Reset reads mTextBoxes at 0x28, ScriptAction::ModifyTextBox
 		// reads the Thing's text component at 0xF8 (0x100282300).
 		struct TextComponent
 		{

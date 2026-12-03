@@ -1,5 +1,5 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/hades/extent.hpp @ a800697 (MIT, see
-// src/borrowed/h2m/LICENSE). h2macos: only what extent.cpp ports (the per-type flags, colours and unit move data
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/extent.hpp @ a800697 (MIT, see
+// src/borrowed/h2m/LICENSE). Hell2Pomegranate: only what extent.cpp ports (the per-type flags, colours and unit move data
 // aren't, see extent.cpp).
 #pragma once
 

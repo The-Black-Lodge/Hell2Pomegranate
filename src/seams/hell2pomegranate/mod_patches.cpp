@@ -1,12 +1,12 @@
-// h2macos: see mod_patches.hpp. Each entry names the mod version it was written against and why it exists.
-#include "h2macos/mod_patches.hpp"
+// Hell2Pomegranate: see mod_patches.hpp. Each entry names the mod version it was written against and why it exists.
+#include "hell2pomegranate/mod_patches.hpp"
 
 #include "logger/logger.hpp"
 
 #include <fstream>
 #include <sstream>
 
-namespace h2macos::mod_patches
+namespace hell2pomegranate::mod_patches
 {
 	namespace
 	{
@@ -25,19 +25,19 @@ namespace h2macos::mod_patches
 		// the content folder the mod reads under Contents/Resources and the executable at Contents/MacOS/Game.macOS.
 		// This inserts a Mac search before the Windows one: common/Hades/Game.macOS.app/Contents/Resources, and the
 		// Mac app inside any folder the mod already tries (so a hadesGameFolder setting works too).
-		constexpr const char* kZagreusJourneyMacHades = R"LUA(	-- h2macos (known mod patch, #15): find Steam's Mac Hades 1 (Hades/Game.macOS.app/Contents/Resources).
+		constexpr const char* kZagreusJourneyMacHades = R"LUA(	-- Hell2Pomegranate (known mod patch, #15): find Steam's Mac Hades 1 (Hades/Game.macOS.app/Contents/Resources).
 	do
-		local h2macosCommon = rom.paths.Content()
+		local hell2pomegranateCommon = rom.paths.Content()
 		for _ = 1, 5 do
-			h2macosCommon = rom.path.get_parent(h2macosCommon)
+			hell2pomegranateCommon = rom.path.get_parent(hell2pomegranateCommon)
 		end
-		local h2macosCandidates = { rom.path.combine(h2macosCommon, "Hades\\Game.macOS.app\\Contents\\Resources") }
+		local hell2pomegranateCandidates = { rom.path.combine(hell2pomegranateCommon, "Hades\\Game.macOS.app\\Contents\\Resources") }
 		for _, candidateFolder in ipairs(candidateFolders) do
-			table.insert(h2macosCandidates, rom.path.combine(candidateFolder, "Game.macOS.app\\Contents\\Resources"))
-			table.insert(h2macosCandidates, rom.path.combine(candidateFolder, "Contents\\Resources"))
-			table.insert(h2macosCandidates, candidateFolder)
+			table.insert(hell2pomegranateCandidates, rom.path.combine(candidateFolder, "Game.macOS.app\\Contents\\Resources"))
+			table.insert(hell2pomegranateCandidates, rom.path.combine(candidateFolder, "Contents\\Resources"))
+			table.insert(hell2pomegranateCandidates, candidateFolder)
 		end
-		for _, candidateFolder in ipairs(h2macosCandidates) do
+		for _, candidateFolder in ipairs(hell2pomegranateCandidates) do
 			if rom.path.exists(rom.path.combine(rom.path.get_parent(candidateFolder), "MacOS\\Game.macOS"))
 				and rom.path.exists(rom.path.combine(candidateFolder, "Content")) then
 				mod.hadesGameFolder = candidateFolder
@@ -98,4 +98,4 @@ namespace h2macos::mod_patches
 		}
 		return patched;
 	}
-} // namespace h2macos::mod_patches
+} // namespace hell2pomegranate::mod_patches

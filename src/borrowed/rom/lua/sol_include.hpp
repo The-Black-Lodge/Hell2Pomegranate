@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/sol_include.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/sol_include.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 
 #define SOL_ALL_SAFETIES_ON           1

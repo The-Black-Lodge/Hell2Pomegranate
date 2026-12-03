@@ -1,6 +1,6 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/toml/utilities/utilities.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/toml/utilities/utilities.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "utilities.hpp"
-#include "h2macos/lua_error.hpp" // h2macos: Lua errors raised outside C++ catch handlers (#19)
+#include "hell2pomegranate/lua_error.hpp" // Hell2Pomegranate: Lua errors raised outside C++ catch handlers (#19)
 
 #include "lua/bindings/toml/Options.hpp"
 #include "toml.hpp"
@@ -12,7 +12,7 @@ using toml::format_flags;
 
 static std::map<format_flags, bool> defaultFlags = std::map<toml::format_flags, bool>{{format_flags::quote_dates_and_times, false}, {format_flags::quote_infinities_and_nans, false}, {format_flags::allow_literal_strings, false}, {format_flags::allow_multi_line_strings, false}, {format_flags::allow_real_tabs_in_strings, false}, {format_flags::allow_unicode_strings, true}, {format_flags::allow_binary_integers, true}, {format_flags::allow_hexadecimal_integers, true}, {format_flags::allow_octal_integers, true}, {format_flags::indent_sub_tables, false}, {format_flags::indentation, true}, {format_flags::relaxed_float_precision, false}, {format_flags::terse_key_value_pairs, false}};
 
-// h2macos: upstream makes the Lua names from the C++ names. This is a list of the options that mods can use, with
+// Hell2Pomegranate: upstream makes the Lua names from the C++ names. This is a list of the options that mods can use, with
 // their Lua names. Other options aren't here because upstream can't find their names, so they've never had any
 // effect. Adding one would change the files that mods save. The name for indentation is empty for the same reason.
 struct format_flag_name
@@ -81,9 +81,9 @@ inline toml::format_flags defaultFormatFlags()
 	return flags;
 }
 
-void addFlag(toml::format_flags &flags, sol::table &flagsTable, toml::format_flags flagToAdd, const char* luaName) // h2macos: luaName
+void addFlag(toml::format_flags &flags, sol::table &flagsTable, toml::format_flags flagToAdd, const char* luaName) // Hell2Pomegranate: luaName
 {
-	auto tableFlag = flagsTable[luaName] /* h2macos */;
+	auto tableFlag = flagsTable[luaName] /* Hell2Pomegranate */;
 
 	if (tableFlag.valid())
 	{
@@ -115,7 +115,7 @@ toml::format_flags tableToFormatFlags(sol::optional<sol::table> t)
 		return flags;
 	}
 
-	// h2macos: the table above
+	// Hell2Pomegranate: the table above
 	for (const auto &[flag, luaName] : k_format_flag_names)
 	{
 		addFlag(flags, table, flag, luaName);
@@ -180,7 +180,7 @@ std::string solLuaDataTypeToString(sol::type type, bool withPrefix)
 std::variant<int, toml::table *> getTableFromStringInState(sol::state_view state, int index)
 {
 	auto L = state.lua_state();
-	bool h2_raise_9 = false; // h2macos: see h2macos/lua_error.hpp (#19)
+	bool h2_raise_9 = false; // Hell2Pomegranate: see hell2pomegranate/lua_error.hpp (#19)
 	try
 	{
 		if (auto toml = sol::stack::get<std::optional<std::string>>(L, 1))
@@ -200,11 +200,11 @@ std::variant<int, toml::table *> getTableFromStringInState(sol::state_view state
 		auto table = state.create_table();
 		parseErrorToTable(e, table);
 		sol::stack::push(state.lua_state(), table);
-		h2_raise_9 = true; // h2macos: error value pushed above; raised after the handler (#19)
+		h2_raise_9 = true; // Hell2Pomegranate: error value pushed above; raised after the handler (#19)
 	}
 	catch (std::exception &e)
 	{
-		h2_push_lua_error(state.lua_state(), (std::string("An error occurred during conversion: ") + e.what()).c_str()); h2_raise_9 = true; // h2macos: raised after the handler (#19)
+		h2_push_lua_error(state.lua_state(), (std::string("An error occurred during conversion: ") + e.what()).c_str()); h2_raise_9 = true; // Hell2Pomegranate: raised after the handler (#19)
 	}
 	if (h2_raise_9)
 	{

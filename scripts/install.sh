@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 . scripts/game-files.sh
 
 BUILD="$PWD/build/$NAME.dylib"
-is_file "$BUILD" || stop "There is no build. Build h2macos first."
+is_file "$BUILD" || stop "There is no build. Build Hell2Pomegranate first."
 check_start
-! is_right "$BUILD" || stop "The build is the game library, not h2macos."
+! is_right "$BUILD" || stop "The build is the game library, not Hell2Pomegranate."
 
 # Keep the right original, and whatever the renamed file is now. Neither one is ever replaced in the backup.
 save_original "$RIGHT"
@@ -36,4 +36,4 @@ if [ "$(sha "$ACTIVE")" != "$BUILD_SHA" ] || ! is_right "$ORIG"; then
 	echo "The installation is not correct. Do not start the game. Use the Steam file check." >&2
 	exit 1
 fi
-echo "Installed h2macos. The original is $ORIG. There is also a copy in $SAVED."
+echo "Installed Hell2Pomegranate. The original is $ORIG. There is also a copy in $SAVED."

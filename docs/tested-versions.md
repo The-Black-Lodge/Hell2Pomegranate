@@ -1,21 +1,21 @@
 # Signed list of tested game versions
 
-h2macmods downloads this list for h2macos. The maintainer can update it without a new h2macos release. The file uses the [signed release data](https://github.com/The-Black-Lodge/h2macmods/blob/main/docs/release-data.md) format with `project` set to `h2macos` and the signature namespace `h2macos-release`.
+h2macmods downloads this list for Hell2Pomegranate. The maintainer can update it without a new Hell2Pomegranate release. The file uses the [signed release data](https://github.com/The-Black-Lodge/h2macmods/blob/main/docs/release-data.md) format with `project` set to `Hell2Pomegranate` and the signature namespace `hell2pomegranate-release`.
 
-## Extra JSON fields for h2macos
+## Extra JSON fields for Hell2Pomegranate
 
 In addition to the usual `releases` list, the JSON can include:
 
 | Field | Contents |
 |---|---|
-| `games` | Tested game files for each h2macos version |
-| `originals` | Right original libraries by exact game IDs, even when h2macos was not tested with that game |
+| `games` | Tested game files for each Hell2Pomegranate version |
+| `originals` | Right original libraries by exact game IDs, even when Hell2Pomegranate was not tested with that game |
 
 ### `games` entries
 
 | Field | Contents |
 |---|---|
-| `h2macos` | SemVer version of h2macos |
+| `Hell2Pomegranate` | SemVer version of Hell2Pomegranate |
 | `depot` | Mac depot ID, such as `1145355` |
 | `manifest` | Manifest ID for those exact files |
 | `build` | Steam build ID, for reference only |
@@ -37,7 +37,7 @@ A game version that is not listed is not tested.
 
 Never invent data for an unknown game.
 
-### `releases` extra fields for h2macos
+### `releases` extra fields for Hell2Pomegranate
 
 | Field | Contents |
 |---|---|

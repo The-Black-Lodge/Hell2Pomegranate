@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "h2macos": "0.1.0-dev",
+  "hell2pomegranate": "0.1.0-dev",
   "commit": "sample",
   "functions": [
     {"name": "scan_pattern", "status": "fully_supported", "limits": "Known Windows patterns return the Mac function address. Unknown patterns return a null pointer.", "errors": "No error. Unknown patterns behave like a failed scan."},

@@ -1,4 +1,4 @@
-// h2macos platform seam for ReturnOfModdingBase src/rom/rom.hpp @ 693360501a: same interface, no <windows.h>.
+// Hell2Pomegranate platform seam for ReturnOfModdingBase src/rom/rom.hpp @ 693360501a: same interface, no <windows.h>.
 #pragma once
 
 #include <cstdint>

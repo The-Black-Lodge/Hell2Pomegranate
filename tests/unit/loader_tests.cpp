@@ -3,8 +3,8 @@
 
 #include "config/config.hpp"
 #include "file_manager/file_manager.hpp"
-#include "h2macos/mod_patches.hpp"
-#include "h2macos/mod_path.hpp"
+#include "hell2pomegranate/mod_patches.hpp"
+#include "hell2pomegranate/mod_path.hpp"
 #include "hades2/pdb_symbol_map.hpp"
 #include "lua/bindings/memory_known_patterns.hpp"
 #include "paths/paths.hpp"
@@ -68,8 +68,8 @@ TEST("the mod folder is in Application Support, unless it is set")
 {
 	unsetenv("rom_modding_root_folder");
 	const auto home = std::filesystem::path(std::getenv("HOME"));
-	CHECK(big::paths::get_project_root_folder() == home / "Library" / "Application Support" / "h2macos");
-	CHECK(std::filesystem::is_directory(home / "Library" / "Application Support" / "h2macos"));
+	CHECK(big::paths::get_project_root_folder() == home / "Library" / "Application Support" / "Hell2Pomegranate");
+	CHECK(std::filesystem::is_directory(home / "Library" / "Application Support" / "Hell2Pomegranate"));
 
 	for (const auto& name : special_names())
 	{
@@ -80,7 +80,7 @@ TEST("the mod folder is in Application Support, unless it is set")
 
 		setenv("HOME", folder.c_str(), 1);
 		const auto root = big::paths::get_project_root_folder();
-		CHECK_FOR(root == folder / "Library" / "Application Support" / "h2macos" && std::filesystem::is_directory(root), name);
+		CHECK_FOR(root == folder / "Library" / "Application Support" / "Hell2Pomegranate" && std::filesystem::is_directory(root), name);
 		setenv("HOME", home.c_str(), 1);
 	}
 }
@@ -234,9 +234,9 @@ TEST("the real table refuses other mods and never changes their game code")
 TEST("the memory support document matches the loader tables")
 {
 	namespace patterns = lua::memory::known_patterns;
-	const auto json = patterns::support_document_json(H2MACOS_VERSION, "sample");
+	const auto json = patterns::support_document_json(HELL2POMEGRANATE_VERSION, "sample");
 	CHECK(json.find("\"format\": 1") != std::string::npos);
-	CHECK(json.find(std::string("\"h2macos\": \"") + H2MACOS_VERSION + "\"") != std::string::npos);
+	CHECK(json.find(std::string("\"hell2pomegranate\": \"") + HELL2POMEGRANATE_VERSION + "\"") != std::string::npos);
 	CHECK(json.find("\"commit\": \"sample\"") != std::string::npos);
 	CHECK(json.find("\"status\": \"fully_supported\"") != std::string::npos);
 	CHECK(json.find("\"status\": \"partly_supported\"") != std::string::npos);
@@ -253,8 +253,8 @@ TEST("the memory support document matches the loader tables")
 	CHECK(json.find("skip_returning_to_owner") != std::string::npos);
 	CHECK(json.find("Works") == std::string::npos);
 
-	const auto sample = std::filesystem::path(std::getenv("REPO") ? std::getenv("REPO") : ".") / "data" / "h2macos-memory-support.sample.json";
-	CHECK(patterns::support_document_json(H2MACOS_VERSION, "sample") == read(sample));
+	const auto sample = std::filesystem::path(std::getenv("REPO") ? std::getenv("REPO") : ".") / "data" / "hell2pomegranate-memory-support.sample.json";
+	CHECK(patterns::support_document_json(HELL2POMEGRANATE_VERSION, "sample") == read(sample));
 }
 
 // ---- Known mod patches ----
@@ -270,14 +270,14 @@ TEST("a mod patch needs its exact file and text")
 		std::string out;
 
 		write(file, "start\n" + anchor + "\nend\n");
-		CHECK_FOR(h2macos::mod_patches::apply(file.string(), out), name);
+		CHECK_FOR(hell2pomegranate::mod_patches::apply(file.string(), out), name);
 		CHECK_FOR(out.starts_with("start\n") && out.ends_with(anchor + "\nend\n") && out.find("Game.macOS.app") != std::string::npos, name);
 		CHECK_FOR(read(file) == "start\n" + anchor + "\nend\n", name); // the mod's own file never changes
 
 		write(file, "a different version");
-		CHECK_FOR(!h2macos::mod_patches::apply(file.string(), out), name);
+		CHECK_FOR(!hell2pomegranate::mod_patches::apply(file.string(), out), name);
 		write(file, anchor + "\n" + anchor);
-		CHECK_FOR(!h2macos::mod_patches::apply(file.string(), out), name);
-		CHECK_FOR(!h2macos::mod_patches::apply((mod / "main.lua").string(), out), name);
+		CHECK_FOR(!hell2pomegranate::mod_patches::apply(file.string(), out), name);
+		CHECK_FOR(!hell2pomegranate::mod_patches::apply((mod / "main.lua").string(), out), name);
 	}
 }

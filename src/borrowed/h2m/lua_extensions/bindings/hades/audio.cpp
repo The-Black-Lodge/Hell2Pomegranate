@@ -1,8 +1,8 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/bindings/hades/audio.cpp @ a800697 (MIT, see
-// src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/audio.cpp @ a800697 (MIT, see
+// src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "audio.hpp"
 
-#include "h2macos/game_path.hpp" // h2macos
+#include "hell2pomegranate/game_path.hpp" // Hell2Pomegranate
 
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
@@ -21,7 +21,7 @@ namespace lua::hades::audio
 	// is used after the check, and invalid bank names fail gracefully at the FMOD
 	// file-loading stage (FMOD_ERR_FILE_NOTFOUND is silently ignored).
 	//
-	// h2macos: the arm64 equivalent. In the Mac LoadVoiceBank (0x1001096d8) the mActors search loop (0x30-byte
+	// Hell2Pomegranate: the arm64 equivalent. In the Mac LoadVoiceBank (0x1001096d8) the mActors search loop (0x30-byte
 	// entries) has two exits that skip loading: +0x134 "b.eq exit" when the loop reaches the end without a match, and
 	// +0x16c "b.eq exit" when the vector is empty. The first is redirected to the loading path at +0x170, the second
 	// becomes a nop. Both are checked against their expected instruction words first.
@@ -65,7 +65,7 @@ namespace lua::hades::audio
 		LOG(INFO) << "Patched LoadVoiceBank actor check - custom voice banks enabled";
 	}
 
-	// h2macos: thread_local, and the original runs for every other path (upstream leaves `output` untouched for
+	// Hell2Pomegranate: thread_local, and the original runs for every other path (upstream leaves `output` untouched for
 	// non-matching components while a bank loads, and its TODO notes fsAppendPathComponent runs on several threads).
 	static thread_local std::string g_fixed_path_fsAppendPathComponent;
 
@@ -75,7 +75,7 @@ namespace lua::hades::audio
 		{
 			LOG(INFO) << "setting path to " << g_fixed_path_fsAppendPathComponent.c_str() << " basePath: " << (basePath ? basePath :
 			"<None>") << " | pathComponent: " << (pathComponent ? pathComponent : "<None>");
-			// h2macos: upstream doesn't check the length. If the path doesn't fit, use the game's own path.
+			// Hell2Pomegranate: upstream doesn't check the length. If the path doesn't fit, use the game's own path.
 			if (!h2_copy_game_path(output, g_fixed_path_fsAppendPathComponent))
 			{
 				LOG(ERROR) << "This sound file was not used because its path is too long (the maximum is " << k_game_path_size - 1
@@ -99,19 +99,19 @@ namespace lua::hades::audio
 	// You'll want to string replace the guids in the (at minimum 2) .xml files Master, Mixer, and any Metadata/Event events files that were made before the guid setup change
 	static bool load_bank(const std::string& file_path_in, sol::this_environment env)
 	{
-		// h2macos: a Mod path (may use '\\').
+		// Hell2Pomegranate: a Mod path (may use '\\').
 		std::string file_path = file_path_in;
 		std::replace(file_path.begin(), file_path.end(), '\\', '/');
 
 		enum class sgg__PackageGroup : uint8_t
 		{
-			Base = 2 // h2macos: the value the Mac game passes for its own banks too (0x100077864)
+			Base = 2 // Hell2Pomegranate: the value the Mac game passes for its own banks too (0x100077864)
 		};
 
 		static auto LoadBank_ptr = big::hades2_symbol_to_address["sgg::AudioManager::LoadBank"];
 		if (LoadBank_ptr)
 		{
-			// h2macos: Mac LoadBank(eastl::string_view, PackageGroup) takes the trivially copyable 16-byte string_view
+			// Hell2Pomegranate: Mac LoadBank(eastl::string_view, PackageGroup) takes the trivially copyable 16-byte string_view
 			// by value in x0/x1 (data, size) and the group in w2; upstream passes an eastl::string_view* (MSVC x64).
 			static auto LoadBank = LoadBank_ptr.as_func<void(const char*, size_t, sgg__PackageGroup)>();
 

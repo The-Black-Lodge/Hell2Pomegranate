@@ -1,4 +1,4 @@
-// h2macos platform seam for ReturnOfModdingBase src/threads/util.hpp @ 693360501a.
+// Hell2Pomegranate platform seam for ReturnOfModdingBase src/threads/util.hpp @ 693360501a.
 // Upstream records its own threads' IDs so it can suspend every other thread while hooking (Windows). frida-gum
 // patches safely without that, so only the ID set (and a GetCurrentThreadId that borrowed code calls) remains.
 #pragma once

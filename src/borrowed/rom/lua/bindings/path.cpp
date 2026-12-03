@@ -1,7 +1,7 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/path.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/path.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 #include "path.hpp"
-#include "h2macos/mod_path.hpp" // h2macos: Mod path normalisation
+#include "hell2pomegranate/mod_path.hpp" // Hell2Pomegranate: Mod path normalisation
 
 #include "directory_watcher/directory_watcher.hpp"
 #include "lua/lua_manager.hpp"
@@ -17,7 +17,7 @@ using namespace al;
 
 namespace lua::path
 {
-	// h2macos: NTFS lists a directory's entries in case-insensitive name order, so on Windows recursive listings come
+	// Hell2Pomegranate: NTFS lists a directory's entries in case-insensitive name order, so on Windows recursive listings come
 	// out as a pre-order walk with sorted children. APFS order is arbitrary, so sort the result into that order
 	// (a Platform accident, ADR 0003): component by component, case-folded, parents before their children.
 	static std::vector<std::string> h2_ntfs_order(std::vector<std::string> paths)
@@ -64,11 +64,11 @@ namespace lua::path
 				{
 					if (res.empty())
 					{
-						res = h2_mod_path(arg.as<std::string>()); // h2macos: Mod path
+						res = h2_mod_path(arg.as<std::string>()); // Hell2Pomegranate: Mod path
 					}
 					else
 					{
-						res /= h2_mod_path(arg.as<std::string>()); // h2macos: Mod path
+						res /= h2_mod_path(arg.as<std::string>()); // Hell2Pomegranate: Mod path
 					}
 				}
 			}
@@ -359,7 +359,7 @@ namespace lua::path
 								    std::string file_name = file_path.string().substr(directory.size() + 1);
 
 								    std::filesystem::file_time_type ftime = std::filesystem::last_write_time(file_path);
-								    auto systemTime       = std::chrono::time_point_cast<std::chrono::system_clock::duration>(std::chrono::file_clock::to_sys(ftime)); // h2macos: libc++ has no clock_cast
+								    auto systemTime       = std::chrono::time_point_cast<std::chrono::system_clock::duration>(std::chrono::file_clock::to_sys(ftime)); // Hell2Pomegranate: libc++ has no clock_cast
 								    std::time_t timestamp = std::chrono::system_clock::to_time_t(systemTime);
 								    big::g_lua_manager->m_to_do_file_callback_queue.push(std::make_tuple(mdl, directory, file_name, timestamp));
 							    }
@@ -377,7 +377,7 @@ namespace lua::path
 	{
 		auto ns = state.create_named("path");
 
-		// h2macos: every path argument goes through h2_mod_path, and listings through h2_ntfs_order.
+		// Hell2Pomegranate: every path argument goes through h2_mod_path, and listings through h2_ntfs_order.
 		ns["combine"]          = combine;
 		ns["get_parent"]       = [](const std::string& path) { return get_parent(h2_mod_path(path)); };
 		ns["get_directories"]  = [](const std::string& root_path) -> get_directories_and_files_ret_type { return h2_ntfs_order(get_directories(h2_mod_path(root_path))); };

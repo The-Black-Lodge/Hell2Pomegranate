@@ -8,23 +8,23 @@ Before you commit a code change, run this command from the main folder:
 ./run-tests
 ```
 
-The command builds and runs all automatic tests. It fails if a test fails. It does not build or change the h2macos library. The first build can download the dependencies. The tests do not use the internet.
+The command builds and runs all automatic tests. It fails if a test fails. It does not build or change the Hell2Pomegranate library. The first build can download the dependencies. The tests do not use the internet.
 
 | File | Tests |
 |---|---|
 | `safety.pl` | The safety rules |
 | `unit/` | Start options, paths, settings, known patterns, mod state, mod patches, TOML options, probe logs, and the text of the console files |
 | `memory_support.pl` | The `rom.memory` support JSON sample (core Perl only) |
-| `text_core.pl` | Em dashes and contractions in `src/core` and `src/seams/h2macos` string literals; protected log markers |
+| `text_core.pl` | Em dashes and contractions in `src/core` and `src/seams/hell2pomegranate` string literals; protected log markers |
 | `text.pl` | Writing-style checks on README, glossary, ADRs, and agent docs (em dashes, contractions, long sentences, links, warnings) |
 | `scripts.sh` | `install.sh` and `uninstall.sh`, with invented files |
-| `build.sh` | The checks of build inputs, tools, the game library, private paths, notices, release package scripts, and the LGPL source package |
+| `build.sh` | The checks of build inputs, tools, the game library, private paths, notices, release package scripts, the Thunderstore package, and the LGPL source package |
 
 Each group of tests uses new temporary folders, which include its home folder. macOS uses the rules in `sandbox.sb` to stop these actions:
 
 - Use of the network
 - Changes to files out of the test folder
-- Access to the usual folders for Steam, saves, mods, and h2macos logs
+- Access to the usual folders for Steam, saves, mods, and Hell2Pomegranate logs
 - Use of `open`
 
 Do not use recursive deletion in a script. Use `scripts/with-temp-folder.pl` for temporary folders. It deletes only the folder that it made. If that folder changed, it does not delete it. Do not delete or replace a file unless the code can identify it. Do not follow links. `build.sh` examines the scripts and the loader code for unsafe deletion.
@@ -33,7 +33,7 @@ Add tests for each code change. If the code needs the game or Steam, test it man
 
 ## Manual tests
 
-- `mods/`: test mods. Copy one into `~/Library/Application Support/h2macos/plugins/` and check the log.
-  - `h2macos-LuaErrorTest`: Lua errors from the `rom.toml` binding (#19). Every call fails with a normal Lua error, and once a save is loaded the log must not contain the warning about a C++ exception still marked as caught.
-  - `h2macos-DrawTest`: the `rom.data` draw functions and `rom.gpk` (#21, #30, #32). Its "DrawTest" overlay window works on Melinoe's staff by default. With the staff equipped: Hide/Show mesh (`draw_set_mesh_visible`) and Hide/Show entry (`draw_set_visible`) must remove and restore it; Pool stats (`draw_dump_pool_stats`) and Populate textures (`draw_populate_entry_textures`) log their results; Decompress gpk (`rom.gpk.decompress_file`) writes the game's DiscoBall model as `.gr2` files under `plugins_data/h2macos-DrawTest/gpk`.
-  - `h2macos-SocketTest`: LuaSocket (#25). Start `nc -l 127.0.0.1 47123` before launching the game; once the mods load, nc prints "h2macos SocketTest: LuaSocket 3.1.0, time ...", and the log shows each `require` succeeding.
+- `mods/`: test mods. Copy one into `~/Library/Application Support/Hell2Pomegranate/plugins/` and check the log.
+  - `Hell2Pomegranate-LuaErrorTest`: Lua errors from the `rom.toml` binding (#19). Every call fails with a normal Lua error, and once a save is loaded the log must not contain the warning about a C++ exception still marked as caught.
+  - `Hell2Pomegranate-DrawTest`: the `rom.data` draw functions and `rom.gpk` (#21, #30, #32). Its "DrawTest" overlay window works on Melinoe's staff by default. With the staff equipped: Hide/Show mesh (`draw_set_mesh_visible`) and Hide/Show entry (`draw_set_visible`) must remove and restore it; Pool stats (`draw_dump_pool_stats`) and Populate textures (`draw_populate_entry_textures`) log their results; Decompress gpk (`rom.gpk.decompress_file`) writes the game's DiscoBall model as `.gr2` files under `plugins_data/Hell2Pomegranate-DrawTest/gpk`.
+  - `Hell2Pomegranate-SocketTest`: LuaSocket (#25). Start `nc -l 127.0.0.1 47123` before launching the game; once the mods load, nc prints "Hell2Pomegranate SocketTest: LuaSocket 3.1.0, time ...", and the log shows each `require` succeeding.

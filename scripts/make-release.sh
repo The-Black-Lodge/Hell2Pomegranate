@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build, check, and optionally sign one h2macos release package. Never publishes.
+# Build, check, and optionally sign one Hell2Pomegranate release package. Never publishes.
 # Never changes the game, mods, or this checkout (except reading). Automatic tests
 # use --from-dylib, --frida-source, and a temporary key.
 #
@@ -79,9 +79,9 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
 fi
 
 FULL_COMMIT="$(git -C "$REPO" rev-parse --verify --end-of-options "$COMMIT^{commit}")"
-VERSION="$(/usr/bin/sed -n 's/^#define H2MACOS_VERSION "\(.*\)"$/\1/p' "$REPO/src/core/version.h")"
+VERSION="$(/usr/bin/sed -n 's/^#define HELL2POMEGRANATE_VERSION "\(.*\)"$/\1/p' "$REPO/src/core/version.h")"
 if [ -z "$VERSION" ]; then
-	echo "Cannot read H2MACOS_VERSION from version.h." >&2
+	echo "Cannot read HELL2POMEGRANATE_VERSION from version.h." >&2
 	exit 1
 fi
 
@@ -115,7 +115,7 @@ SIZE="$(/usr/bin/stat -f%z "$DYLIB")"
 
 # Memory support JSON: same tables as the loader (sample kept equal by unit tests).
 # Substitute version and commit. Ticket #50 covers the LGPL source package.
-SAMPLE="$REPO/data/h2macos-memory-support.sample.json"
+SAMPLE="$REPO/data/hell2pomegranate-memory-support.sample.json"
 if [ ! -f "$SAMPLE" ] || [ -L "$SAMPLE" ]; then
 	echo "The memory support sample is missing." >&2
 	exit 1
@@ -125,15 +125,15 @@ fi
 	my ($sample, $out, $version, $commit) = @ARGV;
 	open my $in, "<:raw", $sample or die "Cannot read sample: $!\n";
 	local $/; my $json = <$in>; close $in;
-	$json =~ s/"h2macos":\s*"[^"]*"/"h2macos": "$version"/ or die "Cannot set h2macos version\n";
+	$json =~ s/"hell2pomegranate":\s*"[^"]*"/"hell2pomegranate": "$version"/ or die "Cannot set Hell2Pomegranate version\n";
 	$json =~ s/"commit":\s*"[^"]*"/"commit": "$commit"/ or die "Cannot set commit\n";
 	open my $fh, ">:raw", $out or die "Cannot write memory support: $!\n";
 	print {$fh} $json; close $fh or die "Cannot write memory support: $!\n";
-' "$SAMPLE" "$OUTPUT/h2macos-memory-support.json" "$VERSION" "$FULL_COMMIT"
-MEM_SHA="$(/usr/bin/shasum -a 256 "$OUTPUT/h2macos-memory-support.json" | /usr/bin/awk '{print $1}')"
+' "$SAMPLE" "$OUTPUT/hell2pomegranate-memory-support.json" "$VERSION" "$FULL_COMMIT"
+MEM_SHA="$(/usr/bin/shasum -a 256 "$OUTPUT/hell2pomegranate-memory-support.json" | /usr/bin/awk '{print $1}')"
 
 DATE="$(/bin/date -u +%Y-%m-%d)"
-BASE_URL="https://github.com/The-Black-Lodge/h2macos/releases/download/v${VERSION}"
+BASE_URL="https://github.com/The-Black-Lodge/hell2pomegranate/releases/download/v${VERSION}"
 
 # Canonical JSON for signed release data (one-entry list for this build).
 /usr/bin/perl -e '
@@ -141,7 +141,7 @@ BASE_URL="https://github.com/The-Black-Lodge/h2macos/releases/download/v${VERSIO
 	use JSON::PP;
 	my ($out, $version, $type, $commit, $sha, $size, $url, $number, $date, $min, $mem) = @ARGV;
 	my $data = {
-		project => "h2macos",
+		project => "hell2pomegranate",
 		format  => 1,
 		number  => 0 + $number,
 		date    => $date,
@@ -176,14 +176,14 @@ cp "$OUTPUT/lgpl-package/LGPL-SOURCE.txt" "$OUTPUT/notices/LGPL-SOURCE.txt"
 
 "$REPO/scripts/check-private-paths.sh" \
 	"$OUTPUT/release-data.json" \
-	"$OUTPUT/h2macos-memory-support.json" \
+	"$OUTPUT/hell2pomegranate-memory-support.json" \
 	"$OUTPUT/libsdkencryptedappticket.dylib.sha256" \
 	"$OUTPUT/LGPL-SOURCE.txt"
 
 if [ -n "$KEY" ]; then
-	# Sign with namespace h2macos-release (see h2macmods docs/release-data.md).
+	# Sign with namespace hell2pomegranate-release (see h2macmods docs/release-data.md).
 	# ssh-keygen writes release-data.json.sig next to the JSON; keep it in the package.
-	if ! /usr/bin/ssh-keygen -q -Y sign -f "$KEY" -n h2macos-release "$OUTPUT/release-data.json"; then
+	if ! /usr/bin/ssh-keygen -q -Y sign -f "$KEY" -n hell2pomegranate-release "$OUTPUT/release-data.json"; then
 		echo "ssh-keygen could not sign the release data." >&2
 		exit 1
 	fi

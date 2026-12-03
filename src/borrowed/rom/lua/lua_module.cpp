@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/lua_module.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/lua_module.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "lua_module.hpp"
 
 #include "file_manager/file_manager.hpp"
@@ -110,7 +110,7 @@ namespace big
 
 	void lua_module::cleanup()
 	{
-		// h2macos: no m_allocated_memory to free (rom.memory.allocate is Unsupported).
+		// Hell2Pomegranate: no m_allocated_memory to free (rom.memory.allocate is Unsupported).
 
 		std::unique_lock lock(m_file_watcher_mutex);
 		m_data = {};

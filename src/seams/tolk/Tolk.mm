@@ -1,4 +1,4 @@
-// h2macos platform seam for Tolk: see Tolk.h.
+// Hell2Pomegranate platform seam for Tolk: see Tolk.h.
 #include "tolk/Tolk.h"
 
 #import <AVFoundation/AVFoundation.h>

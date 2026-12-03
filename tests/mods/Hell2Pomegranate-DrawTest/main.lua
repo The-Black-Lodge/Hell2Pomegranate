@@ -1,4 +1,4 @@
--- h2macos test mod (#21, #30, #32): rom.data draw functions and rom.gpk. Open the overlay (F10) with a save loaded.
+-- Hell2Pomegranate test mod (#21, #30, #32): rom.data draw functions and rom.gpk. Open the overlay (F10) with a save loaded.
 -- The "DrawTest" window:
 -- - Hide / Show mesh: rom.data.draw_set_mesh_visible on one mesh of a model entry. The defaults are Melinoe's staff
 --   (names from zerp-WeaponFusion screen.lua). With the Witch's Staff equipped, Hide must make the staff disappear in
@@ -7,7 +7,7 @@
 -- - Hide / Show entry: rom.data.draw_set_visible on the whole entry (the staff again by default).
 -- - Pool stats: rom.data.draw_dump_pool_stats (writes the vertex and index pool usage to the log).
 -- - Populate textures: rom.data.draw_populate_entry_textures on the entry.
--- - Decompress gpk: rom.gpk.decompress_file on the game's DiscoBall.gpk, into plugins_data/h2macos-DrawTest/gpk.
+-- - Decompress gpk: rom.gpk.decompress_file on the game's DiscoBall.gpk, into plugins_data/Hell2Pomegranate-DrawTest/gpk.
 -- Results go to LogOutput.log.
 local entry = "WeaponStaff_Mesh"
 local mesh = "WeaponStaff_Rig:WeaponStaff_MeshShapeDeformed"

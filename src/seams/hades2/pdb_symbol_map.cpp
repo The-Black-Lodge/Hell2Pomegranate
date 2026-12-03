@@ -1,4 +1,4 @@
-// h2macos platform seam for Hell2Modding src/hades2/pdb_symbol_map.hpp @ a800697: see the header.
+// Hell2Pomegranate platform seam for Hell2Modding src/hades2/pdb_symbol_map.hpp @ a800697: see the header.
 #include "hades2/pdb_symbol_map.hpp"
 
 #include "logger/logger.hpp"

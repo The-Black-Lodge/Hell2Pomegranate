@@ -1,4 +1,4 @@
-// h2macos: borrowed from ReturnOfModdingBase src/thunderstore/v1/manifest.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/thunderstore/v1/manifest.hpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 
 #include "nlohmann/json.hpp"

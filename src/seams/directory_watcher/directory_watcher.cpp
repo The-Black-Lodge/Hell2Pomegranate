@@ -1,4 +1,4 @@
-// h2macos platform seam for ReturnOfModdingBase src/directory_watcher/directory_watcher.cpp @ 693360501a.
+// Hell2Pomegranate platform seam for ReturnOfModdingBase src/directory_watcher/directory_watcher.cpp @ 693360501a.
 #include "directory_watcher/directory_watcher.hpp"
 
 namespace big

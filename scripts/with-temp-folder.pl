@@ -9,7 +9,7 @@ use Cwd ();
 use File::Temp ();
 
 my ($prefix, @command) = @ARGV;
-die "usage: $0 PREFIX COMMAND [ARGUMENT...]\n" unless @command && $prefix =~ /\Ah2macos-[a-z]+\z/;
+die "usage: $0 PREFIX COMMAND [ARGUMENT...]\n" unless @command && $prefix =~ /\Ahell2pomegranate-[a-z]+\z/;
 
 # File::Temp makes the folder. Cleanup is off: this script deletes it only after its own checks.
 my $folder = File::Temp->newdir("$prefix-XXXXXXXX", TMPDIR => 1, CLEANUP => 0);

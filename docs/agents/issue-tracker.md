@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for h2macos live as GitHub issues on the **private** repo `The-Black-Lodge/h2macos`. Use the `gh` CLI; it infers the repo from `git remote -v`. Never file anything in the SGG-Modding/Hell2Modding tracker. Do not reference this private repo from public places.
+Issues and specs for Hell2Pomegranate live as GitHub issues on the **private** repo `The-Black-Lodge/h2macos`. Use the `gh` CLI; it infers the repo from `git remote -v`. Never file anything in the SGG-Modding/Hell2Modding tracker. Do not reference this private repo from public places.
 
 History before 2026-11-28 was migrated from `.scratch/v1-loader-spec/` markdown files into issues #1 through #15. Research notes stay in `.scratch/v1-loader-spec/research/` and are linked from the issues.
 

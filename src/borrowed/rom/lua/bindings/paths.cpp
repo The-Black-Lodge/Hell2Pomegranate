@@ -1,10 +1,10 @@
-// h2macos: borrowed from ReturnOfModdingBase src/lua/bindings/paths.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/paths.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 #include "paths.hpp"
 
 #include "lua/lua_manager.hpp"
 
-// h2macos: stray <windows.h> include removed (unused).
+// Hell2Pomegranate: stray <windows.h> include removed (unused).
 
 namespace lua::paths
 {

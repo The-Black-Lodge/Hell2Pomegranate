@@ -1,4 +1,4 @@
-// h2macos platform seam for ReturnOfModdingBase src/directory_watcher/directory_watcher.hpp @ 693360501a.
+// Hell2Pomegranate platform seam for ReturnOfModdingBase src/directory_watcher/directory_watcher.hpp @ 693360501a.
 // Same interface. Upstream uses ReadDirectoryChangesW on one directory (no subtree) for last-write changes;
 // here check() compares last-write times of the directory's files against the previous call. Callers already
 // poll every 500 ms (lua_manager.cpp init_file_watcher, path.cpp add_file_watcher).

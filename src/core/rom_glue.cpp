@@ -1,4 +1,4 @@
-// Glue between h2macos's core (proxy loader, overlay) and the borrowed ReturnOfModdingBase / Hell2Modding Lua layer
+// Glue between Hell2Pomegranate's core (proxy loader, overlay) and the borrowed ReturnOfModdingBase / Hell2Modding Lua layer
 // (ADR 0003). Compiled with the borrowed code's settings (prelude, include paths), so it can use their headers.
 //
 // Startup follows Hell2Modding's order (src/main.cpp:2795, 3228-3232, 3316, 3080, 3511): rom::init, mod root and
@@ -36,7 +36,7 @@ void h2_init_string_intern(); // borrowed hades2/string_intern.cpp
 void h2_init_lua_error_hook(); // borrowed hades2/lua_errors.cpp
 void h2_patch_pool_sizes();   // borrowed hades2/pool_sizes.cpp
 void h2_init_fmod_event_hook(); // borrowed hades2/fmod_events.cpp
-void h2_init_audio_memory();    // seams h2macos/audio_memory.cpp
+void h2_init_audio_memory();    // seams hell2pomegranate/audio_memory.cpp
 
 namespace
 {
@@ -57,7 +57,7 @@ namespace
 	}
 } // namespace
 
-// Hell2Modding main.cpp:1491-1496: stop Discord presence (clearing the activity) when the game exits. h2macos: the
+// Hell2Modding main.cpp:1491-1496: stop Discord presence (clearing the activity) when the game exits. Hell2Pomegranate: the
 // game then exits normally (upstream calls TerminateProcess to speed it up).
 static void hook_sgg_IrisApp_Exit(void* this_)
 {
@@ -120,7 +120,7 @@ static time_t g_boot_start_unix = 0;
 
 static void log_mod_state(const char* mods)
 {
-	h2_log_mod_state(getpid(), g_boot_start_unix ? g_boot_start_unix : time(nullptr), H2MACOS_VERSION, mods);
+	h2_log_mod_state(getpid(), g_boot_start_unix ? g_boot_start_unix : time(nullptr), HELL2POMEGRANATE_VERSION, mods);
 }
 
 static void rom_boot()
@@ -143,7 +143,7 @@ static void rom_boot()
 	paths::init_dump_file_path();
 	config::init_general();
 
-	static auto logger_instance = std::make_unique<logger>("h2macos", g_file_manager.get_project_file("./LogOutput.log"));
+	static auto logger_instance = std::make_unique<logger>("hell2pomegranate", g_file_manager.get_project_file("./LogOutput.log"));
 
 	// Hell2Modding src/main.cpp:3318-3324: join AsyncLogger's worker before static destruction. Without it the
 	// singleton's joinable std::thread is destroyed at exit, which calls std::terminate (#17).
@@ -156,8 +156,8 @@ static void rom_boot()
 	} g_logger_cleanup;
 	// Hell2Modding main.cpp:3325-3326 logs the project name, then "Build v{} (Commit {})".
 	LOG(INFO) << rom::g_project_name;
-	LOGF(INFO, "h2macos {} (commit {}) - macOS loader for Hades II (Hell2Modding identity {})",
-		H2MACOS_VERSION, H2_GIT_COMMIT, big::version::VERSION_NUMBER);
+	LOGF(INFO, "Hell2Pomegranate {} (commit {}) - macOS loader for Hades II (Hell2Modding identity {})",
+		HELL2POMEGRANATE_VERSION, H2_GIT_COMMIT, big::version::VERSION_NUMBER);
 	Logger::FlushQueue();
 
 	static hooking hooking_instance;
@@ -179,7 +179,7 @@ static void rom_boot()
 	}
 	h2_patch_pool_sizes();     // bigger static vertex/index pools (Hell2Modding main.cpp:3226-3316)
 	h2_init_fmod_event_hook(); // "event:{guid}" names FMOD accepts (Hell2Modding main.cpp:1747-1794)
-	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (h2macos)
+	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (Hell2Pomegranate)
 	logf_("rom: installing hooks");
 	g_hooking->enable();
 	LOG(INFO) << "Lua hooks installed";

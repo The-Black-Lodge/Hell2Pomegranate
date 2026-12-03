@@ -1,4 +1,4 @@
-# Exact LGPL-related sources shipped with each h2macos release package (LEGAL-04).
+# Exact LGPL-related sources shipped with each Hell2Pomegranate release package (LEGAL-04).
 # Format: name version url sha256
 # Do not put game or Valve files here. Users supply their own game library to rebuild.
 frida-gum 17.28.1 https://github.com/frida/frida-gum/archive/refs/tags/17.28.1.tar.gz ffd14b045823d65308c0cddbdca854a981923b516fa6aeaa475fe0d1d0774f78

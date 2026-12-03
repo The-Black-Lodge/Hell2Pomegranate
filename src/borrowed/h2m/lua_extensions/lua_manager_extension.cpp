@@ -1,11 +1,11 @@
-// h2macos: borrowed from Hell2Modding src/lua_extensions/lua_manager_extension.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/lua_manager_extension.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "lua_manager_extension.hpp"
-#include "h2macos/mod_path.hpp" // h2macos: Mod path normalisation
+#include "hell2pomegranate/mod_path.hpp" // Hell2Pomegranate: Mod path normalisation
 
 #include "bindings/gui_ext.hpp"
 #include "bindings/hades/data.hpp"
 #include <lua/bindings/memory.hpp>
-#include <h2macos/mod_patches.hpp>
+#include <hell2pomegranate/mod_patches.hpp>
 #include "bindings/hades/draw.hpp"
 #include "bindings/hades/tethers.hpp"
 #include "bindings/hades/audio.hpp"
@@ -20,7 +20,7 @@
 #include "lua_module_ext.hpp"
 #include <hooks/hooking.hpp>
 #include <hades2/pdb_symbol_map.hpp>
-// h2macos: the rom.data functions not ported raise "not yet supported on macOS" (bindings/hades/data.cpp).
+// Hell2Pomegranate: the rom.data functions not ported raise "not yet supported on macOS" (bindings/hades/data.cpp).
 
 namespace big::lua_manager_extension
 {
@@ -29,7 +29,7 @@ namespace big::lua_manager_extension
 		std::scoped_lock l(g_manager_mutex);
 
 		lua::hades::inputs::vanilla_key_callbacks.clear();
-		// h2macos: rom.memory dynamic_hook callbacks live in this state too; upstream keeps them in module data (#22).
+		// Hell2Pomegranate: rom.memory dynamic_hook callbacks live in this state too; upstream keeps them in module data (#22).
 		lua::memory::release_dynamic_hook_callbacks();
 
 		g_is_lua_state_valid = false;
@@ -170,7 +170,7 @@ namespace big::lua_manager_extension
 		}
 	}
 
-	// h2macos: upstream replaces io.open and luaL_loadfilex with _wfopen versions so UTF-8 paths work on Windows.
+	// Hell2Pomegranate: upstream replaces io.open and luaL_loadfilex with _wfopen versions so UTF-8 paths work on Windows.
 	// macOS paths are UTF-8 already. What Mac needs instead is Mod path handling (ADR 0003): mods are written on
 	// Windows and pass paths with '\\' separators, so path arguments are normalised to '/' before the original runs.
 
@@ -194,7 +194,7 @@ namespace big::lua_manager_extension
 		return lua_gettop(L);
 	}
 
-	// h2macos: loadfile with Mod path normalisation, plus Known mod patches (h2macos/mod_patches.hpp): a listed mod
+	// Hell2Pomegranate: loadfile with Mod path normalisation, plus Known mod patches (hell2pomegranate/mod_patches.hpp): a listed mod
 	// file is read, patched and compiled here with luaL_loadbufferx, keeping loadfile's chunk name, mode and env.
 	// Upvalue 1: the original loadfile.
 	static int h2_loadfile_wrapper(lua_State* L)
@@ -206,7 +206,7 @@ namespace big::lua_manager_extension
 			lua_replace(L, 1);
 
 			std::string patched;
-			if (h2macos::mod_patches::apply(path, patched))
+			if (hell2pomegranate::mod_patches::apply(path, patched))
 			{
 				const char* mode       = luaL_optstring(L, 2, "bt");
 				const bool has_env     = !lua_isnone(L, 3);
@@ -291,7 +291,7 @@ namespace big::lua_manager_extension
 
 		sandbox_lua_state(L);
 
-		// h2macos: Mod path normalisation instead of upstream's _wfopen-based io.open / luaL_loadfilex hooks.
+		// Hell2Pomegranate: Mod path normalisation instead of upstream's _wfopen-based io.open / luaL_loadfilex hooks.
 		wrap_mod_path_function(L, "io", "open", 1);
 		wrap_mod_path_function(L, "io", "lines", 1);
 		wrap_mod_path_function(L, "io", "input", 1);

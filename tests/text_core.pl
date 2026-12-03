@@ -5,7 +5,7 @@ use warnings;
 use File::Find qw(find);
 
 my $repo = $ENV{REPO} // die "REPO is not set\n";
-my @roots = ("$repo/src/core", "$repo/src/seams/h2macos");
+my @roots = ("$repo/src/core", "$repo/src/seams/hell2pomegranate");
 my $failed = 0;
 
 my @contractions = qw(
@@ -49,7 +49,7 @@ for my $root (@roots) {
 my %need = (
 	'rom: boot done' => 0,
 	'rom: disabled by rom_enabled' => 0,
-	'h2macos-state' => 0,
+	'hell2pomegranate-state' => 0,
 );
 find({
 	wanted => sub {

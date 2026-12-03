@@ -1,4 +1,4 @@
-// h2macos platform seam: the Win32 names borrowed hotkey code takes from <windows.h>.
+// Hell2Pomegranate platform seam: the Win32 names borrowed hotkey code takes from <windows.h>.
 //
 // Key codes are Windows virtual-key codes on macOS too (ADR 0003): the values below are winuser.h's, and the
 // input layer reports SDL keys to ImGui with these as native key codes, so io.KeysDown[VK_*] works as on Windows.

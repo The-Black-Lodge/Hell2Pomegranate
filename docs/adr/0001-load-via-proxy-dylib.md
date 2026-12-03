@@ -1,4 +1,4 @@
-# 1. Load h2macos as a proxy of libsdkencryptedappticket.dylib
+# 1. Load Hell2Pomegranate as a proxy of libsdkencryptedappticket.dylib
 
 Status: accepted (2026-11-28)
 
@@ -12,7 +12,7 @@ The options were a proxy `@rpath` dylib, `DYLD_INSERT_LIBRARIES` via Steam launc
 
 ## Decision
 
-h2macos installs itself as `Contents/Frameworks/libsdkencryptedappticket.dylib`. It is an ad-hoc-signed arm64 dylib. It re-exports the renamed original (`libsdkencryptedappticket.orig.dylib`, via `LC_REEXPORT_DYLIB @loader_path/...`). It keeps the same install name and version (1.0.0). Its constructor runs before the game's `main`.
+Hell2Pomegranate installs itself as `Contents/Frameworks/libsdkencryptedappticket.dylib`. It is an ad-hoc-signed arm64 dylib. It re-exports the renamed original (`libsdkencryptedappticket.orig.dylib`, via `LC_REEXPORT_DYLIB @loader_path/...`). It keeps the same install name and version (1.0.0). Its constructor runs before the game's `main`.
 
 Why this library: the game links it but imports none of its symbols. It has 12 exports. It changes rarely (unchanged by the 2026-10 game update). This is the closest match to Hell2Modding's d3d12.dll proxy. It needs no launch options or binary patching.
 

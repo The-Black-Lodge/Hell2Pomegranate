@@ -1,4 +1,4 @@
-// h2macos-owned hooking seam: see the header.
+// hell2pomegranate-owned hooking seam: see the header.
 #include "hooks/hooking.hpp"
 
 #include "logger/logger.hpp"

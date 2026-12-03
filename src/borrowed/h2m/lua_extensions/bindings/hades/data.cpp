@@ -1,7 +1,7 @@
-// h2macos: borrowed in part from Hell2Modding src/lua_extensions/bindings/hades/data.cpp @ a800697 (MIT, see
-// src/borrowed/h2m/LICENSE). Divergences are marked "h2macos:".
+// Hell2Pomegranate: borrowed in part from Hell2Modding src/lua_extensions/bindings/hades/data.cpp @ a800697 (MIT, see
+// src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 //
-// h2macos: ported so far: on_sjson_read_as_string with the game file-stream hooks that fire it,
+// Hell2Pomegranate: ported so far: on_sjson_read_as_string with the game file-stream hooks that fire it,
 // SJSON_DATA_DIR_NAME, get_string_from_hash_guid / get_hash_guid_from_string, load_package_overrides_get / _set (with
 // the LoadPackage hook), add_granny_file (#24) and register_sjson_file / register_content_directory /
 // register_file_redirect / register_plugin_file (#15), add_package_file (#30). On Mac, Windows' CreateStream / CreateStreamWithRetry / PlatformOpenFile hooks become one
@@ -11,7 +11,7 @@
 
 #include "sjson_overlay.hpp"
 
-#include <h2macos/mod_path.hpp>
+#include <hell2pomegranate/mod_path.hpp>
 
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
@@ -33,7 +33,7 @@ extern int ends_with(const char* str, const char* suffix);
 
 namespace sgg
 {
-	// h2macos: from Hell2Modding hades_ida.hpp (not borrowed whole).
+	// Hell2Pomegranate: from Hell2Modding hades_ida.hpp (not borrowed whole).
 	struct HashGuid
 	{
 		unsigned int mId;
@@ -71,7 +71,7 @@ namespace lua::hades::data
 	// Returns: number: Returns the hash guid corresponding to the provided string value.
 	HashGuidIdType get_hash_guid_from_string(std::string str)
 	{
-		// h2macos: Mac HashGuid::Lookup is `static HashGuid Lookup(const char*, size_t)` with the result in w0; upstream
+		// Hell2Pomegranate: Mac HashGuid::Lookup is `static HashGuid Lookup(const char*, size_t)` with the result in w0; upstream
 		// calls the MSVC hidden-return-pointer form Lookup(&res, str, len) (#4, mac-symbol-map.md section 4).
 		static auto Lookup = big::hades2_symbol_to_address["sgg::HashGuid::Lookup"].as_func<uint32_t(const char*, size_t)>();
 		sgg::HashGuid res{};
@@ -175,7 +175,7 @@ namespace lua::hades::data
 	{
 		// Explicitly not checking for duplicates/overrides as the only way mods currently work are by
 		// replacing vanilla .gpk files.
-		// h2macos: under the plugin-files lock (the fsAppendPathComponent redirect reads this map on loader threads)
+		// Hell2Pomegranate: under the plugin-files lock (the fsAppendPathComponent redirect reads this map on loader threads)
 		std::unique_lock l(g_plugin_files_mutex);
 		additional_granny_files[filename] = full_path;
 		LOG(INFO) << "Adding to granny files (runtime): " << full_path;
@@ -192,7 +192,7 @@ namespace lua::hades::data
 	// If the parent folder is not named `1080p` or `720p`, the file is treated as the 1080p version by default.
 	static void add_package_file(const std::string& filename, const std::string& full_path_in)
 	{
-		const std::string full_path = h2_mod_path(full_path_in); // h2macos: Mod paths may use '\\' (ADR 0005)
+		const std::string full_path = h2_mod_path(full_path_in); // Hell2Pomegranate: Mod paths may use '\\' (ADR 0005)
 		if (std::filesystem::path vanilla_path;
 		    sjson_overlay::replaces_vanilla_file((char*)(std::filesystem::path(full_path).parent_path() / filename).u8string().c_str(), vanilla_path))
 		{
@@ -205,7 +205,7 @@ namespace lua::hades::data
 
 		const std::string parent_dir = (char*)std::filesystem::path(full_path).parent_path().filename().u8string().c_str();
 
-		// h2macos: under the plugin-files lock (the fsAppendPathComponent redirect reads this map on loader threads)
+		// Hell2Pomegranate: under the plugin-files lock (the fsAppendPathComponent redirect reads this map on loader threads)
 		std::unique_lock l(g_plugin_files_mutex);
 		additional_package_files[filename].add(parent_dir, full_path);
 		LOG(INFO) << "Adding to package files (runtime): " << full_path;
@@ -231,19 +231,19 @@ namespace lua::hades::data
 		return size;
 	}
 
-	// h2macos: thread_local instead of a global guarded by the manager mutex: the texture streamer thread also calls
+	// Hell2Pomegranate: thread_local instead of a global guarded by the manager mutex: the texture streamer thread also calls
 	// fsAppendPathComponent (research: mac-symbol-map.md), so the stream being opened is per thread.
 	static thread_local void* g_current_file_stream = nullptr;
 
 	static constexpr size_t g_GetFileSize_index = 7; // gSystemFileIO slot 7 on Mac too (mac-symbol-map.md)
 
-	// h2macos: stands in for upstream's hook_sgg_PlatformFile_CreateStream(WithRetry) (which set g_current_file_stream
+	// Hell2Pomegranate: stands in for upstream's hook_sgg_PlatformFile_CreateStream(WithRetry) (which set g_current_file_stream
 	// around the open) and hook_PlatformOpenFile (which patched GetFileSize after a successful open). On Mac both
 	// CreateStream variants are inlined and every open goes through FileStreamOpen(IFileSystem*, ResourceDirectory,
 	// const char*, FileMode, FileStream*).
 	static bool hook_FileStreamOpen(void* io, int32_t resourceDir, const char* fileName, int32_t mode, void* file_stream)
 	{
-		// h2macos: forget any SJSON path recorded for an earlier stream at this address. Upstream never erases entries,
+		// Hell2Pomegranate: forget any SJSON path recorded for an earlier stream at this address. Upstream never erases entries,
 		// so a reused FileStream address would inherit a stale .sjson path (size x8, callbacks on the wrong file).
 		{
 			std::scoped_lock l(big::lua_manager_extension::g_manager_mutex);
@@ -290,7 +290,7 @@ namespace lua::hades::data
 				if (output_str.find(sjson_overlay::SJSON_DATA_DIR_NAME) != std::string::npos)
 				{
 					// Output was redirected to overlay - build the original Content/ path instead
-					// h2macos: a string, because upstream's fixed buffer cuts long paths short.
+					// Hell2Pomegranate: a string, because upstream's fixed buffer cuts long paths short.
 					std::string original_path = basePath;
 					if (!original_path.empty() && original_path.back() != '\\' && original_path.back() != '/')
 					{
@@ -389,7 +389,7 @@ namespace lua::hades::data
 									const auto message = ss.str();
 									LOG(ERROR) << message;
 									Logger::FlushQueue();
-									// h2macos: no MessageBoxA/TerminateProcess; the error is logged and flushed above, then abort.
+									// Hell2Pomegranate: no MessageBoxA/TerminateProcess; the error is logged and flushed above, then abort.
 									std::abort();
 								}
 
@@ -439,7 +439,7 @@ namespace lua::hades::data
 
 	void bind(sol::state_view& state, sol::table& lua_ext)
 	{
-		// h2macos: the file-stream hooks behind on_sjson_read_as_string (upstream data.cpp:497-522, Mac symbols).
+		// Hell2Pomegranate: the file-stream hooks behind on_sjson_read_as_string (upstream data.cpp:497-522, Mac symbols).
 		{
 			static auto hook_open = big::hooking::detour_hook_helper::add<hook_FileStreamOpen>("hook_FileStreamOpen", big::hades2_symbol_to_address["FileStreamOpen"]);
 			static auto hook_read = big::hooking::detour_hook_helper::add<hook_FileStreamRead>("hook_FileStreamRead", big::hades2_symbol_to_address["FileStreamRead"]);
@@ -479,7 +479,7 @@ namespace lua::hades::data
 			}
 			// Convention: <SJSON_DATA_DIR_NAME> implicitly maps to Game/ in Content
 			std::string logical_relpath = "Game/" + normalized.substr(pos + marker.size());
-			// h2macos: the file system path is the normalised one (a Mod path may use '\\').
+			// Hell2Pomegranate: the file system path is the normalised one (a Mod path may use '\\').
 			return sjson_overlay::register_content_file(logical_relpath, normalized);
 		});
 
@@ -489,7 +489,7 @@ namespace lua::hades::data
 		// Param: absolute_base_path: string: Absolute path to a directory whose structure mirrors `Content/Game/` (e.g. containing `Animations/`, `Text/en/`, etc.)
 		// Scans the directory recursively and registers all .sjson files found. Each file's engine path is derived from its position in the directory tree.
 		ns.set_function("register_content_directory", [](const std::string& absolute_base_path) {
-			sjson_overlay::scan_content_directory(std::filesystem::path(sjson_overlay::normalize_path(absolute_base_path))); // h2macos: Mod path
+			sjson_overlay::scan_content_directory(std::filesystem::path(sjson_overlay::normalize_path(absolute_base_path))); // Hell2Pomegranate: Mod path
 		});
 
 		// Lua API: Function
@@ -500,7 +500,7 @@ namespace lua::hades::data
 		// Returns: boolean: true if registered, false if duplicate
 		// Registers a file redirect so the engine loads it from an external location instead of Content/.
 		ns.set_function("register_file_redirect", [](const std::string& content_relative_path, const std::string& absolute_path_in) -> bool {
-			const std::string absolute_path = sjson_overlay::normalize_path(absolute_path_in); // h2macos: Mod path
+			const std::string absolute_path = sjson_overlay::normalize_path(absolute_path_in); // Hell2Pomegranate: Mod path
 			std::string normalized = sjson_overlay::normalize_path(content_relative_path);
 
 			if (std::filesystem::path vanilla_path; sjson_overlay::vanilla_file_exists(normalized, vanilla_path))
@@ -531,7 +531,7 @@ namespace lua::hades::data
 		// Registers a file for engine injection and redirect. Routes to the appropriate internal registry.
 		// Supported extensions: .map_text, .thing_bin, .bik, .bik_atlas, .fsb, .txt.
 		ns.set_function("register_plugin_file", [](const std::string& filename, const std::string& absolute_path_in) -> bool {
-			const std::string absolute_path = sjson_overlay::normalize_path(absolute_path_in); // h2macos: Mod path
+			const std::string absolute_path = sjson_overlay::normalize_path(absolute_path_in); // Hell2Pomegranate: Mod path
 			std::unordered_map<std::string, std::string>* target = nullptr;
 			const char* label = nullptr;
 			bool is_bik = false;
@@ -604,7 +604,7 @@ namespace lua::hades::data
 
 		ns.set_function("add_package_file", add_package_file);
 
-		// h2macos: still unsupported (#30):
+		// Hell2Pomegranate: still unsupported (#30):
 		// - reload_game_data: on Mac, ReadGameData has the model and animation loading inlined into it
 		//   (Granny3D::AddModelData, OptimizedBufferToGrannyFile, AnimationData::Read), and upstream only makes a reload
 		//   safe by hooking LoadAllModelAndAnimationData / ReadAllAnimationData to run once, which don't exist here.
