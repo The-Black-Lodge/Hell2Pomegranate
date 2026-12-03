@@ -161,7 +161,7 @@ Before you commit a code change, run `./run-tests`. The automatic tests do not u
 
 ### Development install and remove
 
-`install.sh` and `uninstall.sh` are only for development. `install.sh` installs `build/libsdkencryptedappticket.dylib`. To install a different file, such as a release build, give its path. They find the right original for the installed game version. If Steam is not ready or a file is not clear, they stop.
+`install.sh` and `uninstall.sh` are only for development. `install.sh` installs `build/libsdkencryptedappticket.dylib`. To install a different file, such as a release build, give its path. They find the right original for the installed game version. If Steam is not ready or the right original is not clear, they stop. Any dylib can be installed, such as your own build. `install.sh` warns if the dylib does not have the Hell2Pomegranate version mark, or if it does not match a `.sha256` file beside it. If the active library is not one that the scripts recognize, they keep a copy in `~/Library/Application Support/Hell2Pomegranate/backup/replaced`, then replace it.
 
 To remove Hell2Pomegranate after a development install:
 

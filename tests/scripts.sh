@@ -168,17 +168,48 @@ given_refuses "a given dylib that is the game library" "is the game library" "$D
 fresh; echo hell2pomegranate-release > "$DIR/release.dylib"
 given_refuses "two arguments" "usage" "$DIR/release.dylib" extra
 
+# ---- An active library that the scripts do not recognize ----
+# It is replaced, but only after the scripts keep a copy of it.
+BASE="$H2_TEST_RUN/unknown" LABEL=unknown
+replaced() { content "$BACKUP/replaced/$(sha "$DIR/$1").dylib"; }
+for script in install uninstall; do
+	fresh; run install; echo someone-else > "$ACTIVE"; /bin/cp "$ACTIVE" "$DIR/someone-else"
+	run $script
+	expected="hell2pomegranate-1 original-1"
+	[ $script = install ] || expected="original-1 original-1"
+	check "$script replaces a build it does not know" "0 $expected" "$STATUS $(files)"
+	check "...and keeps a copy of it first" someone-else "$(replaced someone-else)"
+	grep -qF "kept a copy" "$CASE_STATE/out" || check "...and says so" yes no
+	check "...and leaves no temporary files in the backup" "" "$(ls -A "$BACKUP/replaced" | grep '^\.hell2pomegranate-' || true)"
+done
+fresh; run install; echo someone-else > "$ACTIVE"; /bin/cp "$ACTIVE" "$DIR/someone-else"
+mkdir -p "$BACKUP/replaced"; echo different > "$BACKUP/replaced/$(sha "$DIR/someone-else").dylib"
+refuses "a damaged copy of the replaced library" install "saved copy of the replaced library is not correct"
+check "...and the damaged copy is not replaced" different "$(replaced someone-else)"
+fresh; echo not-marked > "$DIR/plain.dylib"
+run install "$DIR/plain.dylib"
+check "a dylib without the version mark is installed" "0 not-marked original-1" "$STATUS $(files)"
+grep -qF "does not have a Hell2Pomegranate version mark" "$CASE_STATE/out" || check "...with a warning" yes no
+fresh; echo hell2pomegranate-version:9 > "$DIR/marked.dylib"
+run install "$DIR/marked.dylib"
+! grep -qF "Warning" "$CASE_STATE/out" || check "a marked dylib gives no warning" "" "$(cat "$CASE_STATE/out")"
+fresh; echo hell2pomegranate-version:9 > "$DIR/marked.dylib"; echo "$(printf 0%.0s {1..64})  marked.dylib" > "$DIR/marked.dylib.sha256"
+run install "$DIR/marked.dylib"
+check "a dylib that does not match its SHA-256 file is installed" "0 hell2pomegranate-version:9 original-1" "$STATUS $(files)"
+grep -qF "does not match its SHA-256 file" "$CASE_STATE/out" || check "...with a warning" yes no
+fresh; echo hell2pomegranate-version:9 > "$DIR/marked.dylib"; echo "$(sha "$DIR/marked.dylib")  marked.dylib" > "$DIR/marked.dylib.sha256"
+run install "$DIR/marked.dylib"
+! grep -qF "Warning" "$CASE_STATE/out" || check "a matching SHA-256 file gives no warning" "" "$(cat "$CASE_STATE/out")"
+
 # ---- Files that aren't clear ----
 BASE="$H2_TEST_RUN/cases" LABEL=cases
 for script in install uninstall; do
 	fresh; echo unknown > "$ACTIVE"
-	refuses "an unknown active library" $script "does not recognize"
-	fresh; run install; echo changed > "$ACTIVE"
-	refuses "a changed Hell2Pomegranate" $script "does not recognize"
+	refuses "an unknown active library with no original" $script "did not find the right original"
 	fresh; steam 2
-	refuses "an original for a different version" $script "does not recognize"
+	refuses "an original for a different version" $script "did not find the right original"
 	fresh; steam 3
-	refuses "a version that is not listed" $script "does not recognize"
+	refuses "a version that is not listed" $script "did not find the right original"
 	fresh; run install; away "$BACKUP/originals"; steam 2
 	refuses "Hell2Pomegranate with only an old original" $script "did not find the right original"
 	fresh; run install; away "$ORIG"; away "$BACKUP/originals"

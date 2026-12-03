@@ -11,6 +11,7 @@ if is_right "$ACTIVE"; then
 fi
 
 save_original "$RIGHT"
+save_unknown_active
 copy_beside "$RIGHT" "$ACTIVE"
 is_right "$COPY" || stop "The copy of the original is not correct."
 check_again

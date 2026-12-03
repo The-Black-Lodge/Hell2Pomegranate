@@ -1,8 +1,8 @@
 # Shared by install.sh and uninstall.sh, which are only for development. h2macmods has its own code for users.
 #
 # The right original library is one that cmake/game-libraries.txt lists for the exact version that Steam installed.
-# A file's name, date or location never shows that it's right. If anything isn't clear, these scripts stop before
-# they replace the active library.
+# A file's name, date or location never shows that it's right. If the right original isn't clear, these scripts stop
+# before they replace the active library. An active library that they don't recognize is saved first, then replaced.
 
 NAME=libsdkencryptedappticket
 APP="${GAME:-$HOME/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app}"
@@ -12,6 +12,7 @@ ORIG="$FW/$NAME.orig.dylib"
 BACKUP="$HOME/Library/Application Support/Hell2Pomegranate/backup"
 SAVED="$BACKUP/originals"           # each original, named by its SHA-256
 BUILDS="$BACKUP/installed-builds"   # the SHA-256 of each Hell2Pomegranate build that install.sh used
+REPLACED="$BACKUP/replaced"       # each active library that the scripts did not recognize, named by its SHA-256
 LIBRARIES="$PWD/cmake/game-libraries.txt"
 # Each temporary copy is "inode path". The inode is recorded when the file is made.
 TEMP=()
@@ -29,7 +30,7 @@ remove_temp() {
 		inode="${entry%% *}"
 		file="${entry#* }"
 		case "$file" in
-			"$FW"/.hell2pomegranate-???????? | "$SAVED"/.hell2pomegranate-????????)
+			"$FW"/.hell2pomegranate-???????? | "$SAVED"/.hell2pomegranate-???????? | "$REPLACED"/.hell2pomegranate-????????)
 				is_file "$file" || continue
 				now="$(/usr/bin/stat -f %i "$file" 2>/dev/null)" || continue
 				[ "$now" = "$inode" ] || continue
@@ -93,16 +94,26 @@ copy_beside() {
 	cmp -s "$1" "$COPY" || stop "The copy of this file is not correct: $1"
 }
 
-# Keeps a checked copy of an original. It never replaces one that's already there.
-save_original() {
+# Keeps a checked copy of a file in a backup folder, named by its SHA-256. It never replaces a copy that is already
+# there. save_copy FILE FOLDER WHAT
+save_copy() {
 	local saved
-	saved="$SAVED/$(sha "$1").dylib"
+	saved="$2/$(sha "$1").dylib"
 	if [ ! -e "$saved" ] && [ ! -L "$saved" ]; then
-		mkdir -p "$SAVED"
+		mkdir -p "$2"
 		copy_beside "$1" "$saved"
 		mv -n "$COPY" "$saved"
 	fi
-	{ is_file "$saved" && cmp -s "$1" "$saved"; } || stop "The saved copy of the original is not correct: $saved"
+	{ is_file "$saved" && cmp -s "$1" "$saved"; } || stop "The saved copy of the $3 is not correct: $saved"
+}
+save_original() { save_copy "$1" "$SAVED" original; }
+
+# Keeps a copy of the active library before a replacement, if the scripts do not recognize it. A different build,
+# such as one from an earlier install or from another person, is not lost.
+save_unknown_active() {
+	[ -z "$ACTIVE_UNKNOWN" ] && return 0
+	save_copy "$ACTIVE" "$REPLACED" "replaced library"
+	echo "The script did not recognize the active game library. It kept a copy: $REPLACED/$ACTIVE_SHA.dylib"
 }
 
 # Sets RIGHT to a right original, in this order: the active file, the renamed one, then a saved one.
@@ -124,7 +135,9 @@ check_start() {
 	{ [ -d "$FW" ] && [ ! -L "$FW" ]; } || stop "The script did not find the Frameworks folder of Hades II."
 	VERSION="$(installed_version)" || stop "Steam is not ready, or the installed game version is not clear."
 	is_file "$ACTIVE" || stop "The active game library is missing, or it is not a file."
-	is_right "$ACTIVE" || is_build "$ACTIVE" || stop "The script does not recognize the active game library."
+	# Any other active library can be replaced. save_unknown_active keeps a copy of it first.
+	ACTIVE_UNKNOWN=""
+	is_right "$ACTIVE" || is_build "$ACTIVE" || ACTIVE_UNKNOWN=1
 	if [ -L "$ORIG" ] || { [ -e "$ORIG" ] && [ ! -f "$ORIG" ]; }; then
 		stop "The renamed library is not a file."
 	fi

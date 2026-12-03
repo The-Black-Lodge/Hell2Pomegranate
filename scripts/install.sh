@@ -24,10 +24,20 @@ fi
 check_start
 ! is_right "$BUILD" || stop "The build is the game library, not Hell2Pomegranate."
 
+# Any dylib can be installed, such as your own build. These only warn.
+if ! /usr/bin/grep -aqF "hell2pomegranate-version:" "$BUILD"; then
+	echo "Warning: this dylib does not have a Hell2Pomegranate version mark. It may not be a Hell2Pomegranate build, and h2macmods will not find it."
+fi
+if [ -n "$GIVEN" ] && is_file "$BUILD.sha256"; then
+	recorded="$(/usr/bin/awk '{ print $1; exit }' "$BUILD.sha256")"
+	[ "$recorded" = "$(sha "$BUILD")" ] || echo "Warning: this dylib does not match its SHA-256 file: $BUILD.sha256"
+fi
+
 # Keep the right original, and whatever the renamed file is now. Neither one is ever replaced in the backup.
 save_original "$RIGHT"
 RIGHT="$SAVED/$(sha "$RIGHT").dylib"
 [ ! -e "$ORIG" ] || save_original "$ORIG"
+save_unknown_active
 
 copy_beside "$BUILD" "$ACTIVE"
 NEW="$COPY"
