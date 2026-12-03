@@ -64,7 +64,7 @@ if ! /usr/bin/grep -qF "Hell2Pomegranate: $VERSION" "$PKG/LGPL-SOURCE.txt"; then
 fi
 
 # Refuse game or Valve basenames anywhere under the package (names only; no recursive delete).
-if /usr/bin/find "$PKG" \( -name 'steam_api*' -o -name 'Steam*' -o -name 'libsdkencryptedappticket.orig.dylib' -o -name 'Hades II' \) -print | /usr/bin/grep -q .; then
+if /usr/bin/find "$PKG" \( -name 'steam_api*' -o -name 'Steam*' -o -name 'libsdkencryptedappticket.orig.dylib' -o -name 'Hades II' \) -print | /usr/bin/grep . > /dev/null; then
 	echo "The package has a game or Valve file name. The check stopped." >&2
 	exit 1
 fi

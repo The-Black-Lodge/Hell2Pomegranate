@@ -231,7 +231,7 @@ if /usr/bin/grep -qE '\\|^/|(^|/)\.\.(/|$)' "$LIST"; then
 	echo "The zip has a file name that is not safe." >&2
 	exit 1
 fi
-if /usr/bin/zipinfo "$OUTPUT" | /usr/bin/grep -qE '^l'; then
+if /usr/bin/zipinfo "$OUTPUT" | /usr/bin/grep -E '^l' > /dev/null; then
 	echo "The zip has a link." >&2
 	exit 1
 fi

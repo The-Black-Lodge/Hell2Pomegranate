@@ -175,6 +175,20 @@ check "compile a thin arm64 test dylib" 0 "" /usr/bin/clang -dynamiclib -arch ar
 check "ad-hoc sign the test dylib" 0 "" /usr/bin/codesign -s - --force release-stub/libsdkencryptedappticket.dylib
 check "check-release-dylib accepts a good stub" 0 "check-release-dylib: ok" \
 	"$REPO/scripts/check-release-dylib.sh" release-stub/libsdkencryptedappticket.dylib "$VERSION"
+# A real dylib has many strings after the version. grep -q can stop early, and pipefail then sees strings fail.
+mkdir big-stub
+/usr/bin/perl -e '
+	my ($version) = @ARGV;
+	print qq|const char hell2pomegranate_version[] = "$version";\n|;
+	print qq|__attribute__((used)) char filler[][12] = {\n|;
+	print qq|"filler$_",\n| for 100000 .. 199999;
+	print qq|};\nint hell2pomegranate_probe(void) { return 1; }\n|;
+' "$VERSION" > big-stub/stub.c
+check "compile a test dylib with many strings" 0 "" /usr/bin/clang -dynamiclib -arch arm64 \
+	-mmacosx-version-min=11.0 -o big-stub/libsdkencryptedappticket.dylib big-stub/stub.c
+check "ad-hoc sign the large test dylib" 0 "" /usr/bin/codesign -s - --force big-stub/libsdkencryptedappticket.dylib
+check "check-release-dylib finds the version in a dylib with many strings" 0 "check-release-dylib: ok" \
+	"$REPO/scripts/check-release-dylib.sh" big-stub/libsdkencryptedappticket.dylib "$VERSION"
 check "check-release-dylib rejects a wrong version" 1 "does not contain the expected version" \
 	"$REPO/scripts/check-release-dylib.sh" release-stub/libsdkencryptedappticket.dylib "9.9.9-not-real"
 check "check-release-dylib rejects a missing file" 1 "is not there" \

@@ -54,13 +54,13 @@ fi
 minos="$(/usr/bin/otool -l "$DYLIB" | /usr/bin/awk '
 	$1 == "cmd" && $2 == "LC_BUILD_VERSION" { in_build = 1; next }
 	$1 == "cmd" && $2 != "LC_BUILD_VERSION" { in_build = 0 }
-	in_build && $1 == "minos" { print $2; exit }
+	in_build && $1 == "minos" && !found { print $2; found = 1 }
 ')"
 if [ -z "$minos" ]; then
 	minos="$(/usr/bin/otool -l "$DYLIB" | /usr/bin/awk '
 		$1 == "cmd" && $2 == "LC_VERSION_MIN_MACOSX" { in_min = 1; next }
 		$1 == "cmd" && $2 != "LC_VERSION_MIN_MACOSX" { in_min = 0 }
-		in_min && $1 == "version" { print $2; exit }
+		in_min && $1 == "version" && !found { print $2; found = 1 }
 	')"
 fi
 if [ -z "$minos" ]; then
@@ -69,7 +69,8 @@ if [ -z "$minos" ]; then
 fi
 
 if [ -n "$VERSION" ]; then
-	if ! /usr/bin/strings -a "$DYLIB" | /usr/bin/grep -qF -- "$VERSION"; then
+	# grep without -q reads all the input. With -q it can stop early, and pipefail then sees strings fail.
+	if ! /usr/bin/strings -a "$DYLIB" | /usr/bin/grep -F -- "$VERSION" > /dev/null; then
 		echo "The dylib does not contain the expected version." >&2
 		exit 1
 	fi
