@@ -28,7 +28,7 @@ Keep `README.md` current. When a change affects what works, how to build, or how
 
 ### Issue tracker
 
-GitHub issues on the private repo `The-Black-Lodge/h2macos` (`gh` CLI), never the Hell2Modding tracker. The wayfinder map is issue #1. See `docs/agents/issue-tracker.md`.
+GitHub issues on the private repo `The-Black-Lodge/Hell2Pomegranate` (`gh` CLI), never the Hell2Modding tracker. The wayfinder map is issue #1. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
