@@ -65,9 +65,5 @@ A mod that ships Windows executable code (`.asi`, `.dll`, `.exe`), such as Hades
 _Avoid_: native mod, DLL mod
 
 **Mod installer**:
-The Terminal app in its own repository that installs Hell2Pomegranate and Thunderstore packages with their dependencies. It replaces the Hell2Modding dependency with the Thunderstore package of Hell2Pomegranate, because Hell2Pomegranate takes its place. It warns about Windows-native mods.
+The Terminal app in its own repository that installs Hell2Pomegranate from its GitHub release, and Thunderstore mods with their dependencies. Hell2Pomegranate takes the place of the Hell2Modding dependency. It warns about Windows-native mods.
 _Avoid_: mod manager, package manager
-
-**Thunderstore package**:
-The zip that Hell2Pomegranate publishes on Thunderstore as `Jowday-Hell2Pomegranate`. It has the dylib, its notices, and the Thunderstore files. A mod manager for Windows cannot use it.
-_Avoid_: release zip

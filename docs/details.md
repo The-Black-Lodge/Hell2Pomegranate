@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.1.0` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. Thunderstore does not accept other versions. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.1.0` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
@@ -19,7 +19,7 @@ Related docs:
 - Mod state line: [docs/mod-state.md](mod-state.md)
 - Writing style: [docs/writing-style.md](writing-style.md)
 
-**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish. `scripts/make-thunderstore-package.sh` makes the Thunderstore zip from that package.
+**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish.
 
 **Prototype.** These Hell2Modding mods have run on Mac: JowdayDamageMeter, BoonBuddy, Perfectoinist, BanManager, PonyMenu, WeaponFusion, AspectYoungMel, and Zagreus Journey. Core template libraries and their ImGui menus also run.
 
@@ -125,37 +125,16 @@ scripts/make-release.sh COMMIT OUTPUT-FOLDER --key /path/to/ed25519-key
 
 This runs notices and tests, builds or accepts a test dylib, checks the dylib, writes memory-support JSON, and can sign with namespace `hell2pomegranate-release`. Use a temporary Ed25519 key only in automatic tests. The script never publishes. Test the exact dylib in the game on a separate Mac before any share. Pass `--skip-tests` only when `./run-tests` already ran.
 
-### Thunderstore package
-
-Hell2Pomegranate uses the Thunderstore name `Jowday-Hell2Pomegranate`. h2macmods installs it when a mod needs `Hell2Modding-Hell2Modding`.
-
-```sh
-scripts/make-thunderstore-package.sh RELEASE-FOLDER OUTPUT.zip
-```
-
-RELEASE-FOLDER is the output folder of `scripts/make-release.sh`. The script does these steps:
-
-1. It checks the version, the dylib checksum, the notices, and the icon.
-2. It writes `manifest.json` and `NOTICE.txt`.
-3. It makes a zip with the files at the top level.
-
-The package name, description, and categories are in `thunderstore/thunderstore.toml`. The page text is in `thunderstore/README.md`. Before each release, set `versionNumber` in `thunderstore/thunderstore.toml` to the release version. Before each release, add a heading for the version to `thunderstore/CHANGELOG.md`.
-
-The script does not publish. Upload the zip on thunderstore.io as the Jowday team, in the Hades II community. Put the LGPL source package on the GitHub release first, because `LGPL-SOURCE.txt` links to it.
-
 ### Publish a release
 
 Do these steps in this order. Use the version from `src/core/version.h`, such as `0.1.0`.
 
-1. Make sure that `thunderstore/thunderstore.toml` and `thunderstore/CHANGELOG.md` have the same version. Commit and push.
-2. Run `scripts/make-release.sh HEAD OUTPUT-FOLDER`. Add `--key` to also sign the release data for h2macmods.
-3. If the game is open, close it.
-4. Run `scripts/install.sh OUTPUT-FOLDER/libsdkencryptedappticket.dylib`. This installs the exact release file.
-5. Start the game, load a save, and test some mods. Then run `scripts/uninstall.sh`.
-6. Make a zip of `OUTPUT-FOLDER/lgpl-package`, with the name `Hell2Pomegranate-VERSION-lgpl-source.zip`.
-7. Make the GitHub release `vVERSION`. Attach the dylib, its `.sha256` file, and the LGPL source zip.
-8. Run `scripts/make-thunderstore-package.sh OUTPUT-FOLDER Jowday-Hell2Pomegranate-VERSION.zip`.
-9. On thunderstore.io, upload that zip as the Jowday team. Select the Hades II community and the categories from `thunderstore.toml`.
+1. Commit and push. Then run `scripts/make-release.sh HEAD OUTPUT-FOLDER`. Add `--key` to also sign the release data for h2macmods.
+2. If the game is open, close it.
+3. Run `scripts/install.sh OUTPUT-FOLDER/libsdkencryptedappticket.dylib`. This installs the exact release file.
+4. Start the game, load a save, and test some mods. Then run `scripts/uninstall.sh`.
+5. Make a zip of `OUTPUT-FOLDER/lgpl-package`, with the name `Hell2Pomegranate-VERSION-lgpl-source.zip`.
+6. Make the GitHub release `vVERSION`. Attach the dylib, its `.sha256` file, and the LGPL source zip.
 
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](../tests/README.md).
 
@@ -179,7 +158,6 @@ This restores the right original library. It does not delete a game file, so `li
 | `src/seams/` | macOS versions of Windows parts |
 | `src/lua/` | Lua API functions missing from the game binary |
 | `scripts/` | Development install, uninstall, and release scripts |
-| `thunderstore/` | Thunderstore package settings, page text, changelog, and icon |
 | `cmake/` | Third-party dependencies at pinned versions |
 | `tests/` | Automatic tests and test mods |
 | `run-tests` | Builds and runs the automatic tests |
