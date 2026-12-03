@@ -4,7 +4,7 @@
 
 Hell2Pomegranate is a native macOS mod loader for Hades II. It runs Hell2Modding mods on the Steam Mac version of the game. Wine and CrossOver are not necessary.
 
-Hell2Pomegranate is an independent project. It is not a part of Hell2Modding, and the Hell2Modding team does not support it.
+Hell2Pomegranate is an independent project. It is not developed or supported by the H2M team - issues should be created in the Hell2Pomegranate repo.
 
 ## Supported systems
 
