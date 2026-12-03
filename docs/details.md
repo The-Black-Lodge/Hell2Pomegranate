@@ -129,12 +129,15 @@ This runs notices and tests, builds or accepts a test dylib, checks the dylib, w
 
 Do these steps in this order. Use the version from `src/core/version.h`, such as `0.1.0`.
 
-1. Commit and push. Then run `scripts/make-release.sh HEAD OUTPUT-FOLDER`. Add `--key` to also sign the release data for h2macmods.
+1. Commit and push. Then run `scripts/make-release.sh HEAD OUTPUT-FOLDER`. Add `--key KEY` to sign the release data for h2macmods.
 2. If the game is open, close it.
 3. Run `scripts/install.sh OUTPUT-FOLDER/libsdkencryptedappticket.dylib`. This installs the exact release file.
 4. Start the game, load a save, and test some mods. Then run `scripts/uninstall.sh`.
 5. Make a zip of `OUTPUT-FOLDER/lgpl-package`, with the name `Hell2Pomegranate-VERSION-lgpl-source.zip`.
 6. Make the GitHub release `vVERSION`. Attach the dylib, its `.sha256` file, and the LGPL source zip.
+7. Copy `OUTPUT-FOLDER/release-data.signed` to `release-data/hell2pomegranate.signed`. Commit and push. h2macmods reads this file to find and check releases.
+
+The release data must be signed with `--key`. Each new file must have a higher `--number` than the last one, because h2macmods does not accept an older list.
 
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](../tests/README.md).
 
@@ -158,6 +161,7 @@ This restores the right original library. It does not delete a game file, so `li
 | `src/seams/` | macOS versions of Windows parts |
 | `src/lua/` | Lua API functions missing from the game binary |
 | `scripts/` | Development install, uninstall, and release scripts |
+| `release-data/` | The signed release data that h2macmods reads |
 | `cmake/` | Third-party dependencies at pinned versions |
 | `tests/` | Automatic tests and test mods |
 | `run-tests` | Builds and runs the automatic tests |
