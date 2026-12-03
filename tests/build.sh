@@ -221,6 +221,7 @@ check "make-release wrote signed data" 0 "H2-SIGNED-1" /usr/bin/head -1 release-
 check "make-release wrote memory support" 0 "" test -f release-out/hell2pomegranate-memory-support.json
 check "make-release copied notices" 0 "" test -f release-out/notices/THIRD_PARTY.md
 check "make-release wrote LGPL-SOURCE.txt" 0 "Source: https://" /usr/bin/grep -F 'Source: https://' release-out/LGPL-SOURCE.txt
+check "LGPL-SOURCE.txt links to the release page" 0 "" /usr/bin/grep -qxF "Source: https://github.com/The-Black-Lodge/Hell2Pomegranate/releases/tag/v$VERSION" release-out/LGPL-SOURCE.txt
 check "make-release wrote the lgpl package" 0 "" test -f release-out/lgpl-package/REBUILD.md
 printf 'h2-release %s\n' "$(cat release-key.pub)" > allowed_signers
 check "signed data verifies with hell2pomegranate-release namespace" 0 "Good \"hell2pomegranate-release\"" \
@@ -247,9 +248,11 @@ mkdir ts-files
 cp "$REPO/thunderstore/icon.png" "$REPO/thunderstore/README.md" ts-files/
 /usr/bin/sed "s/^versionNumber = .*/versionNumber = \"$TS_VERSION\"/" "$REPO/thunderstore/thunderstore.toml" > ts-files/thunderstore.toml
 printf '# Changelog\n\n## %s\n\n- Test.\n' "$TS_VERSION" > ts-files/CHANGELOG.md
+cp -R release-out ts-dev-release
+set_release ts-dev-release version "$TS_VERSION-dev"
 
 check "thunderstore package refuses a version that is not three numbers" 1 "only versions with three numbers" \
-	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/release-out" "$PWD/ts-dev.zip" --files "$PWD/ts-files"
+	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-dev-release" "$PWD/ts-dev.zip" --files "$PWD/ts-files"
 check "thunderstore package builds as Jowday-Hell2Pomegranate" 0 "package=Jowday-Hell2Pomegranate-$TS_VERSION" \
 	"$REPO/scripts/make-thunderstore-package.sh" "$PWD/ts-release" "$PWD/ts.zip" --files "$PWD/ts-files"
 for name in manifest.json icon.png README.md CHANGELOG.md libsdkencryptedappticket.dylib NOTICE.txt LGPL-SOURCE.txt \

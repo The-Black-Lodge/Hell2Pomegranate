@@ -239,4 +239,4 @@ fi
 ZIP_SHA="$(/usr/bin/shasum -a 256 "$OUTPUT" | /usr/bin/awk '{print $1}')"
 echo "thunderstore package ready: $(basename "$OUTPUT")"
 echo "package=$TS_NAMESPACE-$TS_NAME-$VERSION sha256=$ZIP_SHA"
-echo "This tool does not publish. Upload the zip on thunderstore.io as $TS_NAMESPACE, community Hades II, category Libraries."
+echo "This tool does not publish. Upload the zip on thunderstore.io as $TS_NAMESPACE, in the Hades II community, with the categories in thunderstore.toml."

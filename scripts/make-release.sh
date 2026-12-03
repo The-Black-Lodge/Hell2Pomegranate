@@ -166,7 +166,7 @@ BASE_URL="https://github.com/The-Black-Lodge/hell2pomegranate/releases/download/
 printf '%s  libsdkencryptedappticket.dylib\n' "$SHA" > "$OUTPUT/libsdkencryptedappticket.dylib.sha256"
 
 # LGPL source and rebuild package (LEGAL-04). Tests pass --frida-source and skip download.
-LGPL_ARGS=("$FULL_COMMIT" "$OUTPUT/lgpl-package" --release-url "$BASE_URL")
+LGPL_ARGS=("$FULL_COMMIT" "$OUTPUT/lgpl-package" --release-url "https://github.com/The-Black-Lodge/Hell2Pomegranate/releases/tag/v${VERSION}")
 if [ -n "$FRIDA_SOURCE" ]; then
 	LGPL_ARGS+=(--frida-source "$FRIDA_SOURCE" --skip-download)
 fi

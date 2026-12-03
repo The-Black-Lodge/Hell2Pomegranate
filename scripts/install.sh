@@ -1,12 +1,26 @@
 #!/bin/bash
 # Installs build/libsdkencryptedappticket.dylib in the game, for development. See game-files.sh for the checks.
+# Usage: scripts/install.sh [DYLIB]. Give DYLIB to test one exact file, such as a release build.
 # Every file is copied and checked first, then renamed into place, so the game always has its active library.
 set -euo pipefail
+[ $# -le 1 ] || { echo "usage: $0 [DYLIB]" >&2; exit 2; }
+GIVEN="${1:-}"
+if [ -n "$GIVEN" ]; then
+	case "$GIVEN" in
+		/*) ;;
+		*) GIVEN="$PWD/$GIVEN" ;;
+	esac
+fi
 cd "$(dirname "$0")/.."
 . scripts/game-files.sh
 
-BUILD="$PWD/build/$NAME.dylib"
-is_file "$BUILD" || stop "There is no build. Build Hell2Pomegranate first."
+if [ -n "$GIVEN" ]; then
+	BUILD="$GIVEN"
+	is_file "$BUILD" || stop "The dylib is missing, or it is a link or a folder."
+else
+	BUILD="$PWD/build/$NAME.dylib"
+	is_file "$BUILD" || stop "There is no build. Build Hell2Pomegranate first."
+fi
 check_start
 ! is_right "$BUILD" || stop "The build is the game library, not Hell2Pomegranate."
 

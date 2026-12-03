@@ -81,9 +81,9 @@ fresh() {
 away() { /bin/mv "$1" "$DIR/away/$(basename "$1")"; } # makes a file or folder missing, without deleting it
 build() { echo "hell2pomegranate-$1" > "$DIR/repo/build/libsdkencryptedappticket.dylib"; }
 update() { /bin/cp "$DIR/original-2" "$ACTIVE"; steam 2; } # Steam installs a new version
-run() { # run SCRIPT: sets STATUS
+run() { # run SCRIPT [ARGUMENT...]: sets STATUS
 	STATUS=0
-	"$DIR/repo/scripts/$1.sh" > "$CASE_STATE/out" 2>&1 || STATUS=$?
+	"$DIR/repo/scripts/$1.sh" "${@:2}" > "$CASE_STATE/out" 2>&1 || STATUS=$?
 	[ "$STATUS" -eq 0 ] || STATUS=1
 	! grep -q PRIVATE "$CASE_STATE/out" || check "no private data is shown" yes no
 	check "no temporary files are left" "" "$(ls -A "$FW" | grep '^\.hell2pomegranate-' || true)"
@@ -136,6 +136,37 @@ for name in plain 'two words' "it's \"quoted\"" 'dollar $HOME `tick`' $'caf\xc3\
 	BASE="$H2_TEST_RUN/$number/$name" LABEL="${name:0:20}"
 	normal
 done
+
+# ---- A given dylib, such as a release build ----
+BASE="$H2_TEST_RUN/given" LABEL=given
+given_refuses() { # given_refuses NAME TEXT PATH...: install stops, says why, and changes nothing in the game
+	local before
+	before="$(files)"
+	run install "${@:3}"
+	check "$1: install stops" 1 "$STATUS"
+	check "$1: install changes nothing" "$before" "$(files)"
+	grep -qF "$2" "$CASE_STATE/out" || check "$1: install says why" "$2" "$(cat "$CASE_STATE/out")"
+}
+fresh; echo hell2pomegranate-release > "$DIR/release.dylib"
+run install "$DIR/release.dylib"
+check "install uses the given dylib" "0 hell2pomegranate-release original-1" "$STATUS $(files)"
+check "install leaves the given dylib" hell2pomegranate-release "$(content "$DIR/release.dylib")"
+run uninstall
+check "uninstall removes the given dylib" "0 original-1 original-1" "$STATUS $(files)"
+fresh; echo hell2pomegranate-release > "$DIR/release.dylib"
+STATUS=0
+(cd "$DIR" && "$DIR/repo/scripts/install.sh" release.dylib) > "$CASE_STATE/out" 2>&1 || STATUS=1
+check "install accepts a relative path" "0 hell2pomegranate-release original-1" "$STATUS $(files)"
+fresh; echo hell2pomegranate-release > "$DIR/release.dylib"; ln -s "$DIR/release.dylib" "$DIR/link.dylib"
+given_refuses "a given dylib that is a link" "is a link" "$DIR/link.dylib"
+fresh
+given_refuses "a given dylib that is missing" "is missing" "$DIR/none.dylib"
+fresh; mkdir "$DIR/folder.dylib"
+given_refuses "a given dylib that is a folder" "or a folder" "$DIR/folder.dylib"
+fresh
+given_refuses "a given dylib that is the game library" "is the game library" "$DIR/original-1"
+fresh; echo hell2pomegranate-release > "$DIR/release.dylib"
+given_refuses "two arguments" "usage" "$DIR/release.dylib" extra
 
 # ---- Files that aren't clear ----
 BASE="$H2_TEST_RUN/cases" LABEL=cases

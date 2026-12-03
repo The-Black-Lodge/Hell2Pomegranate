@@ -67,7 +67,7 @@ my %warnings = (
 	'README.md'   => ['**Work in progress.**'],
 	'docs/details.md' => [
 		'Warning: make a backup of your saves before you install or remove mods.',
-		'Do not share a build from scripts/make-release.sh or scripts/build-clean.sh.',
+		'Do not share a build from scripts/make-release.sh or scripts/build-clean.sh until you test it in the game.',
 	],
 	'thunderstore/README.md' => [
 		'**This package is for macOS only.**',

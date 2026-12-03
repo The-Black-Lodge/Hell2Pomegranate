@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.1.0-dev` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. Thunderstore does not accept other versions. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.1.0` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. Thunderstore does not accept other versions. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
@@ -111,7 +111,7 @@ Each source dependency has a fixed commit or SHA-256. Rust packages use a lock f
 
 ### Clean build and release package
 
-**Do not share a build from scripts/make-release.sh or scripts/build-clean.sh.**
+**Do not share a build from scripts/make-release.sh or scripts/build-clean.sh until you test it in the game.**
 
 ```sh
 scripts/build-clean.sh COMMIT OUTPUT-FOLDER
@@ -143,11 +143,25 @@ The package name, description, and categories are in `thunderstore/thunderstore.
 
 The script does not publish. Upload the zip on thunderstore.io as the Jowday team, in the Hades II community. Put the LGPL source package on the GitHub release first, because `LGPL-SOURCE.txt` links to it.
 
+### Publish a release
+
+Do these steps in this order. Use the version from `src/core/version.h`, such as `0.1.0`.
+
+1. Make sure that `thunderstore/thunderstore.toml` and `thunderstore/CHANGELOG.md` have the same version. Commit and push.
+2. Run `scripts/make-release.sh HEAD OUTPUT-FOLDER`. Add `--key` to also sign the release data for h2macmods.
+3. If the game is open, close it.
+4. Run `scripts/install.sh OUTPUT-FOLDER/libsdkencryptedappticket.dylib`. This installs the exact release file.
+5. Start the game, load a save, and test some mods. Then run `scripts/uninstall.sh`.
+6. Make a zip of `OUTPUT-FOLDER/lgpl-package`, with the name `Hell2Pomegranate-VERSION-lgpl-source.zip`.
+7. Make the GitHub release `vVERSION`. Attach the dylib, its `.sha256` file, and the LGPL source zip.
+8. Run `scripts/make-thunderstore-package.sh OUTPUT-FOLDER Jowday-Hell2Pomegranate-VERSION.zip`.
+9. On thunderstore.io, upload that zip as the Jowday team. Select the Hades II community and the categories from `thunderstore.toml`.
+
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](../tests/README.md).
 
 ### Development install and remove
 
-`install.sh` and `uninstall.sh` are only for development. They find the right original for the installed game version. If Steam is not ready or a file is not clear, they stop.
+`install.sh` and `uninstall.sh` are only for development. `install.sh` installs `build/libsdkencryptedappticket.dylib`. To install a different file, such as a release build, give its path. They find the right original for the installed game version. If Steam is not ready or a file is not clear, they stop.
 
 To remove Hell2Pomegranate after a development install:
 
