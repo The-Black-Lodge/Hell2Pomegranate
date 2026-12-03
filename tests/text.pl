@@ -64,7 +64,8 @@ sub read_utf8 {
 # ---- Project Markdown ----
 my %warnings = (
 	'SECURITY.md' => ['Warning: do not put a security problem in a public issue or on Discord.'],
-	'README.md'   => [
+	'README.md'   => ['**Work in progress.**'],
+	'docs/details.md' => [
 		'Warning: make a backup of your saves before you install or remove mods.',
 		'Do not share a build from scripts/make-release.sh or scripts/build-clean.sh.',
 	],
@@ -83,6 +84,7 @@ my @paths = (
 	'CLAUDE.md',
 	'CONTEXT.md',
 	'docs/writing-style.md',
+	'docs/details.md',
 	'docs/mod-state.md',
 	'docs/rom-memory-support.md',
 	'docs/tested-versions.md',

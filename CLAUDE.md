@@ -22,7 +22,7 @@ This software operates on the computers of other people. Do not use recursive de
 
 ## README
 
-Keep `README.md` current. When a change affects what works, how to build, or how to install, update Status and the install sections in the same change. Keep the AI-generated callout at the top.
+Keep `README.md` short: a summary, the work-in-progress note, credits, and the license. Keep the AI-generated callout at the top. Put all other information in `docs/details.md` and keep it current. When a change affects what works, how to build, or how to install, update its Status and install sections in the same change.
 
 ## Agent skills
 

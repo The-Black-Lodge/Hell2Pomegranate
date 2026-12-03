@@ -103,7 +103,7 @@ mkdir "$OUTPUT/tools"
 
 # Exact tree for rebuild: selected paths at COMMIT (no .scratch, no game files).
 git -C "$REPO" archive --format=tar "$FULL_COMMIT" \
-	CMakeLists.txt LICENSE README.md CONTEXT.md \
+	CMakeLists.txt LICENSE README.md CONTEXT.md docs/details.md \
 	cmake src scripts notices data run-tests \
 	| /usr/bin/tar -xf - -C "$OUTPUT/hell2pomegranate"
 

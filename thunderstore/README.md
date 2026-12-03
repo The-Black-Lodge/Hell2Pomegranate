@@ -24,7 +24,7 @@ Do not install this package with r2modman or Thunderstore Mod Manager. They cann
 
 Most Hell2Modding mods that use only Lua work. This includes ImGui menus, mod settings, and lovely patches.
 
-Some parts of the Hell2Modding API do not work on macOS. For the full list, see the [Hell2Pomegranate README](https://github.com/The-Black-Lodge/Hell2Pomegranate#status).
+Some parts of the Hell2Modding API do not work on macOS. For the full list, see the [Hell2Pomegranate details](https://github.com/The-Black-Lodge/Hell2Pomegranate/blob/main/docs/details.md#status).
 
 Mods that include Windows `.asi`, `.dll`, or `.exe` files cannot run that code on a Mac. Hell2Pomegranate loads the Lua part of those mods and writes a warning to the log.
 
