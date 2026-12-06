@@ -341,6 +341,7 @@ namespace big
 		static std::optional<module_info> get_module_info(const std::filesystem::path& module_path);
 
 		void draw_menu_bar_callbacks();
+		void draw_windows_menu(); // Hell2Pomegranate: Hell2Modding's "Windows" menu (src/gui/gui.cpp:349-390)
 		void always_draw_independent_gui();
 		void draw_independent_gui();
 

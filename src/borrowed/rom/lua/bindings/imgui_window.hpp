@@ -2,6 +2,7 @@
 #pragma once
 
 #include "file_manager/file_manager.hpp"
+#include "hell2pomegranate/saved_logs.hpp" // Hell2Pomegranate: h2_can_replace_file
 #include "rom/rom.hpp"
 #include "toml.hpp"
 
@@ -25,6 +26,12 @@ namespace lua::window
 			const auto file_name = rom::g_project_name + "-" + rom::g_project_name + "-" + "Windows.cfg";
 			const auto file_path = big::g_file_manager.get_project_folder("config").get_path() / file_name;
 
+			// Hell2Pomegranate: ofstream follows links, so refuse a path that is a link or not a regular file.
+			if (!h2_can_replace_file(file_path))
+			{
+				LOG(WARNING) << "Hell2Pomegranate will not replace " << file_path.string() << " because it is a link or not a regular file.";
+				return;
+			}
 			std::ofstream ofs(file_path);
 			if (ofs.is_open())
 			{

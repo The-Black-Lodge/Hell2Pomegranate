@@ -83,34 +83,46 @@ void h2_input_feed(ImGuiIO &io, const void *ev) {
 }
 
 static bool is_toggle_key(const SDL_Event &e) {
-	// F10 or Insert (Mac keyboards often lack Insert; Hell2Modding's default is Insert).
-	return e.key.keysym.sym == SDLK_F10 || e.key.keysym.sym == SDLK_INSERT;
+	// The "Open GUI key" (gui_prefs.cpp). F10 by default, because most Mac keyboards have no Insert key (Hell2Modding's
+	// default). It is 0 while the user chooses a new key, so then no key toggles.
+	int vk = h2_gui_toggle_vk();
+	return vk != 0 && map_vk(e.key.keysym.sym) == vk;
 }
 
 extern "C" bool h2_overlay_filter_event(const void *ev) {
 	const SDL_Event &e = *(const SDL_Event *)ev;
 	if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && is_toggle_key(e)) {
 		if (e.type == SDL_KEYDOWN && !e.key.repeat) h2_gui_toggle();
+		// ImGui still gets the key. io.KeysDown[] changes only on key events, so a missed key-up would leave the key
+		// down, and the key box would take it as the next key.
+		if (h2_frames_active()) h2_input_feed(ImGui::GetIO(), ev);
 		return true; // the toggle key never reaches the game
 	}
-	bool hide = false;
+	bool hide = false, mod_callback = e.type == SDL_KEYDOWN;
 	// Feed ImGui only while frames are built; otherwise its input queue would grow with nothing draining it.
 	if (h2_frames_active()) {
 		h2_input_feed(ImGui::GetIO(), ev);
-		if (h2_gui_is_open()) {
-			switch (e.type) {
-			case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: case SDL_MOUSEWHEEL: hide = h2_want_capture_mouse(); break;
-			case SDL_KEYDOWN: case SDL_KEYUP: case SDL_TEXTINPUT: case SDL_TEXTEDITING: hide = h2_want_capture_keyboard(); break;
-			default: break; // the game keeps tracking motion, focus and window events
-			}
+		// The order of gui_prefs.hpp h2gui::event_kind.
+		int kind;
+		switch (e.type) {
+		case SDL_KEYDOWN: kind = 0; break;
+		case SDL_KEYUP: kind = 1; break;
+		case SDL_MOUSEBUTTONDOWN: kind = 2; break;
+		case SDL_MOUSEBUTTONUP: kind = 3; break;
+		case SDL_MOUSEWHEEL: kind = 4; break;
+		case SDL_TEXTINPUT: case SDL_TEXTEDITING: kind = 5; break;
+		default: kind = 6; break; // the game keeps tracking motion, focus and window events
 		}
+		h2_gui_route_event(kind, h2_gui_is_open(), h2_want_capture_mouse(), h2_want_capture_keyboard(), &hide, &mod_callback);
 	}
-	// rom.inputs.on_key_pressed: presses the game sees (upstream fires them from the game's debug-key handling).
-	if (!hide && e.type == SDL_KEYDOWN && !e.key.repeat) h2_inputs_key_down(e.key.keysym.sym, e.key.keysym.mod);
+	// rom.inputs.on_key_pressed: presses that no ImGui window uses (upstream fires them from the game's debug-key
+	// handling, which still runs while the GUI is open).
+	if (mod_callback && e.type == SDL_KEYDOWN && !e.key.repeat) h2_inputs_key_down(e.key.keysym.sym, e.key.keysym.mod);
 	return hide;
 }
 
-// The game reads mouse buttons via SDL_GetMouseState; hide clicks while the open overlay owns the mouse.
+// The game reads mouse buttons via SDL_GetMouseState; hide clicks while the open overlay owns the mouse, or while it is
+// open and "Let game input go through the GUI" is off.
 extern "C" bool h2_overlay_hide_mouse_buttons(void) {
-	return h2_frames_active() && h2_gui_is_open() && h2_want_capture_mouse();
+	return h2_frames_active() && h2_gui_is_open() && (h2_want_capture_mouse() || !h2_gui_let_input_through());
 }

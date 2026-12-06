@@ -49,7 +49,20 @@ bool h2_want_capture_keyboard();
 void h2_rom_process_file_watcher_queue(); // ReLoad hot reload; every built frame
 void h2_rom_always_draw();                // rom.gui.add_always_draw_imgui; every built frame
 void h2_rom_draw_menu_bar_callbacks();    // rom.gui.add_to_menu_bar; one submenu per mod, inside "Mods"
+void h2_rom_draw_windows_menu();         // Hell2Modding's "Windows" menu (src/gui/gui.cpp:349-390)
 void h2_rom_draw_independent_gui();       // rom.gui.add_imgui; only while the overlay is open
+
+// ---- rom_glue.cpp: overlay preferences (gui_prefs.cpp; Hell2Modding src/gui/gui.cpp) ----
+bool h2_gui_open_at_startup();  // "Open GUI at startup"; false if mods are off
+bool h2_gui_onboarded();        // false until the user closes the welcome window; true if mods are off
+int h2_gui_toggle_vk();         // Windows virtual-key code of the toggle key (F10 by default); 0 while it is changed
+void h2_gui_draw_menu();        // contents of the "GUI" menu
+void h2_gui_draw_onboarding();  // the welcome window; only while the overlay is open
+void h2_gui_end_frame();        // once per frame, after all windows; also saves imgui.ini when needed
+void h2_gui_load_imgui_ini();   // window places and sizes; once, after ImGui::CreateContext
+bool h2_gui_let_input_through(); // "Let game input go through the GUI" (rom.inputs.let_game_input_go_through_gui_layer)
+// kind is an h2gui::event_kind: 0 key down, 1 key up, 2 button down, 3 button up, 4 wheel, 5 text, 6 other.
+void h2_gui_route_event(int kind, bool open, bool want_mouse, bool want_keyboard, bool *hide, bool *mod_callback);
 
 // ---- input.mm (main thread) ----
 void h2_input_feed(ImGuiIO &io, const void *sdl_event);

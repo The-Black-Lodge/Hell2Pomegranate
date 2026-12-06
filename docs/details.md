@@ -27,7 +27,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
 - **Loading:** Hell2Pomegranate loads as a proxy of a bundled library. The game runs normally ([ADR 0001](adr/0001-load-via-proxy-dylib.md)).
 - **Hooking:** [frida-gum](https://github.com/frida/frida-gum) hooks game functions and SDL. The game is not killed for code signing.
-- **ImGui:** An overlay draws over the Metal frame. Toggle it with F10 or Insert after a save loads ([ADR 0002](adr/0002-imgui-overlay.md)).
+- **ImGui:** An overlay draws over the Metal frame. Toggle it with F10 after a save loads. You can change the key ([ADR 0002](adr/0002-imgui-overlay.md)).
 - **Lua:** Hell2Pomegranate uses the game's Lua state through sol2. It does not load a second Lua copy.
 - **Mods:** The Lua API comes from ReturnOfModdingBase and Hell2Modding sources, with macOS seams ([ADR 0003](adr/0003-borrow-upstream-lua-api.md)).
 - **Console:** An optional log window follows the loader log and the game output.
@@ -84,8 +84,10 @@ The build does not upload a game library. It does not change mods or saves by it
 
 ## Known limits
 
-- Overlay: nothing shows at the main menu. After a save loads, F10 (or Fn+F10) or Insert opens the overlay.
-- While the overlay is open, clicks and typing on ImGui windows do not reach the game.
+- Overlay: nothing shows at the main menu. After a save loads, F10 (or Fn+F10) opens the overlay.
+- Overlay key: the first time a save loads, a welcome window shows the key and lets you change it. To change it later, use the GUI menu. Hell2Pomegranate keeps the key in `config/Hell2Pomegranate-Hotkeys.cfg` and the other GUI settings in `config/Hell2Pomegranate-GUI.cfg`.
+- While the overlay is open, the game does not get key presses, clicks, or the mouse wheel. To change this, turn on "Let game input go through the GUI" in the GUI menu. Then the game gets all input that ImGui windows do not use. Hell2Pomegranate saves this option in `config/Hell2Pomegranate-GUI.cfg`.
+- Window places and sizes: Hell2Pomegranate saves them in `imgui.ini` in the Hell2Pomegranate folder, as Hell2Modding does. It does not replace this file if it is a link.
 - Console: a Terminal titled "Hell2Pomegranate console" shows the log. It closes when the game quits. Turn it off with `Console Enabled = false` under `[Logging]` in `~/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg`.
 - Long paths: a replacement game file path has a maximum of 511 bytes. Longer paths are skipped. The log gives the reason.
 - Special characters: if the log folder path has a control character, the console does not open. The game still starts.

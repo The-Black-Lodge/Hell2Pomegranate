@@ -17,7 +17,8 @@
 #include "overlay.h"
 
 namespace {
-std::atomic<bool> g_open{false}; // Hell2Modding default: is_open_at_startup = false (src/gui/gui.cpp:696)
+std::atomic<bool> g_open{false}; // set on the first frame from "Open GUI at startup" (Hell2Modding gui.cpp:31)
+bool g_first_frame_done;
 bool g_want_mouse, g_want_keyboard;
 bool g_ready;
 double g_last_time;
@@ -41,13 +42,14 @@ static bool init_imgui() {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGuiIO &io = ImGui::GetIO();
-	io.IniFilename = nullptr;
+	io.IniFilename = nullptr; // ImGui's own file code follows links; gui_prefs.cpp reads and writes imgui.ini instead
 	io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NavEnableKeyboard;
 	ImFontConfig cfg;
 	cfg.SizePixels = 13.0f * scale;
 	io.Fonts->AddFontDefault(&cfg);
 	io.FontGlobalScale = 1.0f / scale;
 	ImGui::StyleColorsDark();
+	h2_gui_load_imgui_ini(); // Hell2Modding renderer.cpp:943 (imgui.ini in the Hell2Pomegranate folder)
 	id<MTLDevice> dev = (__bridge id<MTLDevice>)h2_render_device();
 	ImGui_ImplMetal_Init(dev);
 	// Create the font texture and pipeline state here, so the render thread never touches io.Fonts.
@@ -74,11 +76,15 @@ static void draw_main_menu_bar() {
 	if (!ImGui::BeginMainMenuBar()) return;
 	ImGui::SetNextWindowSize({400.0f, 0});
 	if (ImGui::BeginMenu("GUI")) {
-		ImGui::TextUnformatted("Toggle: F10 or Insert");
+		h2_gui_draw_menu(); // Hell2Modding gui.cpp:264-279
 		ImGui::EndMenu();
 	}
 	if (ImGui::BeginMenu("Mods")) {
 		h2_rom_draw_menu_bar_callbacks(); // one submenu per mod (ReturnOfModdingBase lua_manager.cpp:473)
+		ImGui::EndMenu();
+	}
+	if (ImGui::BeginMenu("Windows")) {
+		h2_rom_draw_windows_menu(); // Hell2Modding gui.cpp:349-390
 		ImGui::EndMenu();
 	}
 	ImGui::EndMainMenuBar();
@@ -95,6 +101,14 @@ extern "C" void h2_overlay_build_frame(void) {
 			abi::__cxa_current_exception_type()->name());
 	}
 	if (!g_ready && !init_imgui()) return;
+	if (!g_first_frame_done) {
+		g_first_frame_done = true;
+		// Hell2Modding opens the GUI for its welcome window (gui.cpp:216-224) and at startup if the user asks (gui.cpp:31).
+		if (h2_gui_open_at_startup() || !h2_gui_onboarded()) {
+			g_open = true;
+			logf_("overlay: opened on the first frame (%s)", h2_gui_onboarded() ? "open at startup" : "welcome window");
+		}
+	}
 
 	float w, h, scale;
 	h2_render_display(&w, &h, &scale);
@@ -113,7 +127,9 @@ extern "C" void h2_overlay_build_frame(void) {
 	if (open) {
 		draw_main_menu_bar();
 		h2_rom_draw_independent_gui();
+		if (!h2_gui_onboarded()) h2_gui_draw_onboarding();
 	}
+	h2_gui_end_frame();
 	ImGui::Render();
 	h2_render_submit(ImGui::GetDrawData(), ImGui::GetTime());
 

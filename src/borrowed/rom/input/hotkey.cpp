@@ -376,6 +376,7 @@ namespace big
 		}
 		m_name       = name;
 		m_default_vk = default_vk;
+		m_vk_value   = default_vk; // Hell2Pomegranate: a usable key even if init_hotkeys fails
 
 		hotkeys.insert({m_name, this});
 	}
@@ -392,19 +393,39 @@ namespace big
 
 	void hotkey::set_vk_value(uint8_t new_vk)
 	{
-		m_vk_value                      = new_vk;
-		m_vk_string->ref<std::string>() = VK_KEYS_REVERSE[new_vk];
+		m_vk_value = new_vk;
+		// Hell2Pomegranate: m_vk_string is null if init_hotkeys did not run or failed; upstream writes through it.
+		if (m_vk_string)
+		{
+			m_vk_string->ref<std::string>() = VK_KEYS_REVERSE[new_vk];
+		}
 	}
 
 	void hotkey::init_hotkeys()
 	{
 		try
 		{
-			const std::string file_name = rom::g_project_name + "-" + rom::g_project_name + "-" + "Hotkeys.cfg";
+			// Hell2Pomegranate: file names people see say Hell2Pomegranate (ADR 0003); upstream:
+			// "{g_project_name}-{g_project_name}-Hotkeys.cfg".
+			const std::string file_name = "Hell2Pomegranate-Hotkeys.cfg";
 			m_file_path                 = g_file_manager.get_project_folder("config").get_path() / file_name;
-			if (std::filesystem::exists(m_file_path))
+			// Hell2Pomegranate: if the file cannot be read, use the default keys and do not replace the file.
+			// Upstream lets the error stop init_hotkeys, so the hotkeys have no value and the next change crashes.
+			m_table.clear();
+			m_load_failed = false;
+			std::error_code exists_ec;
+			if (std::filesystem::exists(m_file_path, exists_ec))
 			{
-				m_table = toml::parse_file(m_file_path.c_str());
+				try
+				{
+					m_table = toml::parse_file(m_file_path.c_str());
+				}
+				catch (const std::exception& e)
+				{
+					LOG(WARNING) << "Cannot read " << m_file_path.string() << ". The default keys are used, and changes are not saved: " << e.what();
+					m_table.clear();
+					m_load_failed = true;
+				}
 			}
 			m_last_saved_table = m_table;
 
@@ -491,6 +512,11 @@ namespace big
 
 	void hotkey::save_hotkeys()
 	{
+		// Hell2Pomegranate: keep a file that could not be read, so its owner can repair it.
+		if (m_load_failed || m_file_path.empty())
+		{
+			return;
+		}
 		// Hell2Pomegranate: ofstream follows links, so refuse a path that is a link or not a regular file.
 		if (!h2_can_replace_file(m_file_path))
 		{

@@ -7,8 +7,11 @@
 #include "hades2/hades_lua.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
 #include "lua_extensions/bindings/hades/audio.hpp"
+#include "lua_extensions/bindings/hades/inputs.hpp"
 #include "lua_extensions/bindings/tolk/tolk.hpp"
 #include "discord/discord_presence.hpp"
+#include "hell2pomegranate/gui_prefs.hpp"
+#include "input/hotkey.hpp"
 #include "mod_state.h"
 #include "overlay.h"
 #include "version.h"
@@ -180,6 +183,11 @@ static void rom_boot()
 	h2_patch_pool_sizes();     // bigger static vertex/index pools (Hell2Modding main.cpp:3226-3316)
 	h2_init_fmod_event_hook(); // "event:{guid}" names FMOD accepts (Hell2Modding main.cpp:1747-1794)
 	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (Hell2Pomegranate)
+	// Overlay preferences, then the hotkeys file (Hell2Modding main.cpp:3506 gui::init_pref, 3516 init_hotkeys).
+	// gui_prefs makes the gui_toggle hotkey, so it must come first.
+	h2gui::init(g_file_manager.get_project_folder("config").get_path(), g_file_manager.get_project_file("./imgui.ini").get_path());
+	lua::hades::inputs::let_game_input_go_through_gui_layer = h2gui::let_input_through();
+	hotkey::init_hotkeys();
 	logf_("rom: installing hooks");
 	g_hooking->enable();
 	LOG(INFO) << "Lua hooks installed";
@@ -241,10 +249,80 @@ void h2_rom_draw_menu_bar_callbacks()
 	}
 }
 
+void h2_rom_draw_windows_menu()
+{
+	if (big::g_lua_manager)
+	{
+		big::g_lua_manager->draw_windows_menu();
+	}
+}
+
 void h2_rom_draw_independent_gui()
 {
 	if (big::g_lua_manager)
 	{
 		big::g_lua_manager->draw_independent_gui();
 	}
+}
+
+// ---- overlay preferences (src/seams/hell2pomegranate/gui_prefs.cpp), main thread ----
+
+bool h2_gui_open_at_startup()
+{
+	return h2gui::open_at_startup();
+}
+
+bool h2_gui_onboarded()
+{
+	return h2gui::onboarded();
+}
+
+int h2_gui_toggle_vk()
+{
+	return h2gui::toggle_key();
+}
+
+void h2_gui_draw_menu()
+{
+	h2gui::draw_gui_menu();
+	// Hell2Modding gui.cpp:280. Hell2Modding does not save it; Hell2Pomegranate does. Mods can also set it with
+	// rom.inputs.let_game_input_go_through_gui_layer.
+	if (ImGui::Checkbox("Let game input go through the GUI", &lua::hades::inputs::let_game_input_go_through_gui_layer))
+	{
+		h2gui::set_let_input_through(lua::hades::inputs::let_game_input_go_through_gui_layer); // Hell2Pomegranate: saved
+	}
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip("If this is off, the game does not get key presses or clicks while the GUI is open.");
+	}
+}
+
+bool h2_gui_let_input_through()
+{
+	return lua::hades::inputs::let_game_input_go_through_gui_layer;
+}
+
+// The input.mm event filter: whether the game gets the event, and whether mod keybinds see it.
+void h2_gui_route_event(int kind, bool open, bool want_mouse, bool want_keyboard, bool* hide, bool* mod_callback)
+{
+	const auto route = h2gui::route_event(static_cast<h2gui::event_kind>(kind), open, want_mouse, want_keyboard,
+	                                      lua::hades::inputs::let_game_input_go_through_gui_layer);
+	*hide         = route.hide_from_game;
+	*mod_callback = route.mod_key_callback;
+}
+
+void h2_gui_draw_onboarding()
+{
+	h2gui::draw_onboarding();
+}
+
+void h2_gui_end_frame()
+{
+	h2gui::end_frame();
+	h2gui::save_imgui_ini_if_needed();
+}
+
+void h2_gui_load_imgui_ini()
+{
+	h2gui::load_imgui_ini();
 }

@@ -472,6 +472,63 @@ namespace big
 		}
 	}
 
+	// Hell2Pomegranate: shows or hides a mod window (lua::window::is_open, set by ImGui.Begin). A window that opens
+	// is also brought to the front.
+	static void set_mod_window_open(const std::string& window_name, bool& is_window_open, bool open)
+	{
+		is_window_open = open;
+		if (open)
+		{
+			ImGui::SetWindowCollapsed(window_name.c_str(), false);
+			ImGui::SetWindowFocus(window_name.c_str());
+		}
+	}
+
+	// Hell2Pomegranate: Hell2Modding's "Windows" menu (src/gui/gui.cpp:349-390), in the mod's own menu. One checkbox
+	// for each window, and Open All and Close All if there is more than one. Nothing until the mod draws a window.
+	static void draw_mod_window_items(const std::string& guid)
+	{
+		const auto windows = lua::window::is_open.find(guid);
+		if (windows == lua::window::is_open.end() || windows->second.empty())
+		{
+			return;
+		}
+		bool changed = false;
+		if (windows->second.size() > 1)
+		{
+			if (ImGui::Button("Open All"))
+			{
+				for (auto& [window_name, is_window_open] : windows->second)
+				{
+					set_mod_window_open(window_name, is_window_open, true);
+				}
+				changed = true;
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Close All"))
+			{
+				for (auto& [window_name, is_window_open] : windows->second)
+				{
+					set_mod_window_open(window_name, is_window_open, false);
+				}
+				changed = true;
+			}
+		}
+		for (auto& [window_name, is_window_open] : windows->second)
+		{
+			bool open = is_window_open;
+			if (ImGui::Checkbox(window_name.c_str(), &open))
+			{
+				set_mod_window_open(window_name, is_window_open, open);
+				changed = true;
+			}
+		}
+		if (changed)
+		{
+			lua::window::serialize();
+		}
+	}
+
 	void lua_manager::draw_menu_bar_callbacks()
 	{
 		std::scoped_lock guard(m_module_lock);
@@ -500,6 +557,9 @@ namespace big
 
 				if (ImGui::BeginMenu("Mod Info"))
 				{
+					// Hell2Pomegranate: wrap the text. Upstream draws it on one line, so a long description makes the
+					// menu as wide as the text, and it covers the other menus.
+					ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetFontSize() * 45.0f);
 					const auto& manifest = module->manifest();
 					imgui_text("Version: %s", manifest.version_number);
 					imgui_text("Website URL: %s", manifest.website_url);
@@ -514,9 +574,19 @@ namespace big
 						}
 					}
 
+					ImGui::PopTextWrapPos(); // Hell2Pomegranate
 					ImGui::EndMenu();
 				}
 
+				// Hell2Pomegranate: the mod's windows (Hell2Modding has them in a separate "Windows" menu).
+				draw_mod_window_items(module->guid());
+
+				for (const auto& element : module->m_data.m_menu_bar_callbacks)
+				{
+					element->draw();
+				}
+
+				// Hell2Pomegranate: the last item in the menu. Upstream puts it before the mod's own items.
 				if (ImGui::Button("Open Mod Folder"))
 				{
 					// Hell2Pomegranate: Finder via `open <folder>` (posix_spawn, no shell) instead of _wsystem("explorer ...").
@@ -526,16 +596,32 @@ namespace big
 					posix_spawn(&pid, argv[0], nullptr, nullptr, (char* const*)argv, nullptr);
 				}
 
-				for (const auto& element : module->m_data.m_menu_bar_callbacks)
-				{
-					element->draw();
-				}
-
 				ImGui::EndMenu();
 			}
 			else if (has_errors)
 			{
 				ImGui::PopStyleColor();
+			}
+		}
+	}
+
+	// Hell2Pomegranate: Hell2Modding's "Windows" menu (src/gui/gui.cpp:349-390): one submenu for each loaded mod that
+	// has windows. The mod menus show the same items.
+	void lua_manager::draw_windows_menu()
+	{
+		std::scoped_lock guard(m_module_lock);
+
+		for (const auto& module : m_modules)
+		{
+			const auto windows = lua::window::is_open.find(module->guid());
+			if (windows == lua::window::is_open.end() || windows->second.empty())
+			{
+				continue;
+			}
+			if (ImGui::BeginMenu(module->guid().c_str()))
+			{
+				draw_mod_window_items(module->guid());
+				ImGui::EndMenu();
 			}
 		}
 	}

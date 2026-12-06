@@ -11,7 +11,7 @@ namespace big
 	{
 		std::string m_name;
 		toml::node* m_vk_string = nullptr;
-		uint8_t m_vk_value;
+		uint8_t m_vk_value = 0; // Hell2Pomegranate: set in the constructor; upstream leaves it unset until init_hotkeys
 		uint8_t m_default_vk;
 
 	public:
@@ -27,6 +27,9 @@ namespace big
 		static inline std::filesystem::path m_file_path;
 		static inline toml::table m_table;
 		static inline toml::table m_last_saved_table;
+		// Hell2Pomegranate: true if the hotkey file is there but could not be read. Then nothing is saved, so the
+		// file stays as it is.
+		static inline bool m_load_failed = false;
 		static void init_hotkeys();
 		static void save_hotkeys_if_needed();
 		static void save_hotkeys();
