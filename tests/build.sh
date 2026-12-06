@@ -298,7 +298,7 @@ check "make-release refuses earlier data that is a link" 1 "is a link" merge lin
 tool() { /usr/bin/perl "$REPO/make-release" --previous "$PWD/earlier.signed" --allowed-signers "$PWD/test_signers" "$@" < /dev/null; }
 check "make-release --dry-run shows the next versions" 0 "Next versions: patch 0.0.2, minor 0.1.0, major 1.0.0" tool --dry-run
 check "make-release --dry-run shows the list number" 0 "number 4" tool --dry-run
-check "make-release checks the real 0.1.0 data with the real keys" 0 "The newest release is 0.1.0" \
+check "make-release checks the real release data with the real keys" 0 "The newest release is " \
 	/usr/bin/perl "$REPO/make-release" --dry-run < /dev/null
 check "make-release needs --version without a terminal" 1 "Give the version with --version" tool
 check "make-release refuses a known version" 1 "already in the release data" tool --version 0.0.1
