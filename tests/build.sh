@@ -309,6 +309,8 @@ check "make-release refuses a missing key" 1 "release key is missing" tool --ver
 check "make-release refuses a key that is a link" 1 "release key is missing, or it is a link" tool --version 9.9.9 --key "$PWD/key-link"
 check "make-release needs a key" 1 "Give the release key" tool --version 9.9.9
 check "make-release does not change version.h without a terminal" 1 "has version $VERSION" tool --version 9.9.9 --key "$PWD/release-key"
+H2_RELEASE_TOOL_SELF_TEST=1 /usr/bin/perl "$REPO/make-release" < /dev/null > self-test 2>&1 || true
+check "make-release reads Git output without a line end" 0 "" /usr/bin/grep -qxE 'branch=\[[^]]*\]' self-test
 check "make-release refuses wrong signed data" 1 "is not correct" \
 	/usr/bin/perl "$REPO/make-release" --dry-run --previous "$PWD/changed.signed" --allowed-signers "$PWD/test_signers" < /dev/null
 
