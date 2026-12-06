@@ -5,9 +5,32 @@
 #include <gui/imgui_include.hpp>
 #include <gui/widgets/imgui_hotkey.hpp>
 #include <lua/lua_module.hpp>
+#include "hell2pomegranate/mod_window_wrap.hpp" // Hell2Pomegranate
 
 namespace lua::imgui
 {
+	// Hell2Pomegranate: ImGui::Begin and ImGui::BeginChild, then word wrap for the text in the window. Upstream calls
+	// ImGui::Begin and ImGui::BeginChild directly, so long text runs off the window. See mod_window_wrap.hpp.
+	inline bool begin_mod_window(const char* name, bool* p_open, ImGuiWindowFlags flags = 0)
+	{
+		const bool is_not_collapsed = ImGui::Begin(name, p_open, flags);
+		if (is_not_collapsed)
+		{
+			h2gui::wrap_mod_window_text();
+		}
+		return is_not_collapsed;
+	}
+
+	inline bool begin_mod_child(const char* name, const ImVec2& size = {0, 0}, bool border = false, ImGuiWindowFlags flags = 0)
+	{
+		const bool is_visible = ImGui::BeginChild(name, size, border, flags);
+		if (is_visible)
+		{
+			h2gui::wrap_mod_window_text();
+		}
+		return is_visible;
+	}
+
 	// Windows
 
 	inline bool Begin(const std::string& name, sol::this_environment env)
@@ -22,7 +45,7 @@ namespace lua::imgui
 			{
 				if (it->second)
 				{
-					const auto is_not_collapsed = ImGui::Begin(name.c_str(), &it->second);
+					const auto is_not_collapsed = begin_mod_window(name.c_str(), &it->second);
 					const auto is_collapsed     = !is_not_collapsed;
 					if (is_collapsed)
 					{
@@ -39,7 +62,7 @@ namespace lua::imgui
 
 				if (it->second)
 				{
-					const auto is_not_collapsed = ImGui::Begin(name.c_str(), &it->second);
+					const auto is_not_collapsed = begin_mod_window(name.c_str(), &it->second);
 					const auto is_collapsed     = !is_not_collapsed;
 					if (is_collapsed)
 					{
@@ -58,7 +81,7 @@ namespace lua::imgui
 	{
 		if (flags & ImGuiWindowFlags_NoSavedSettings)
 		{
-			return ImGui::Begin(name.c_str(), nullptr, flags);
+			return begin_mod_window(name.c_str(), nullptr, flags);
 		}
 
 		big::lua_module* mdl = big::lua_module::this_from(env);
@@ -71,7 +94,7 @@ namespace lua::imgui
 			{
 				if (it->second)
 				{
-					const auto is_not_collapsed = ImGui::Begin(name.c_str(), &it->second, flags);
+					const auto is_not_collapsed = begin_mod_window(name.c_str(), &it->second, flags);
 					const auto is_collapsed     = !is_not_collapsed;
 					if (is_collapsed)
 					{
@@ -88,7 +111,7 @@ namespace lua::imgui
 
 				if (it->second)
 				{
-					const auto is_not_collapsed = ImGui::Begin(name.c_str(), &it->second, flags);
+					const auto is_not_collapsed = begin_mod_window(name.c_str(), &it->second, flags);
 					const auto is_collapsed     = !is_not_collapsed;
 					if (is_collapsed)
 					{
@@ -109,7 +132,7 @@ namespace lua::imgui
 		{
 			return std::make_tuple(false, false);
 		}
-		const bool shouldDraw = ImGui::Begin(name.c_str(), &open);
+		const bool shouldDraw = begin_mod_window(name.c_str(), &open);
 		return std::make_tuple(open, open && shouldDraw);
 	}
 
@@ -119,7 +142,7 @@ namespace lua::imgui
 		{
 			return std::make_tuple(false, false);
 		}
-		const bool shouldDraw = ImGui::Begin(name.c_str(), &open, flags);
+		const bool shouldDraw = begin_mod_window(name.c_str(), &open, flags);
 		return std::make_tuple(open, open && shouldDraw);
 	}
 
@@ -131,27 +154,27 @@ namespace lua::imgui
 	// Child Windows
 	inline bool BeginChild(const std::string& name)
 	{
-		return ImGui::BeginChild(name.c_str());
+		return begin_mod_child(name.c_str());
 	}
 
 	inline bool BeginChild(const std::string& name, float sizeX)
 	{
-		return ImGui::BeginChild(name.c_str(), {sizeX, 0});
+		return begin_mod_child(name.c_str(), {sizeX, 0});
 	}
 
 	inline bool BeginChild(const std::string& name, float sizeX, float sizeY)
 	{
-		return ImGui::BeginChild(name.c_str(), {sizeX, sizeY});
+		return begin_mod_child(name.c_str(), {sizeX, sizeY});
 	}
 
 	inline bool BeginChild(const std::string& name, float sizeX, float sizeY, bool border)
 	{
-		return ImGui::BeginChild(name.c_str(), {sizeX, sizeY}, border);
+		return begin_mod_child(name.c_str(), {sizeX, sizeY}, border);
 	}
 
 	inline bool BeginChild(const std::string& name, float sizeX, float sizeY, bool border, int flags)
 	{
-		return ImGui::BeginChild(name.c_str(), {sizeX, sizeY}, border, flags);
+		return begin_mod_child(name.c_str(), {sizeX, sizeY}, border, flags);
 	}
 
 	inline void EndChild()

@@ -157,6 +157,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/loader_tests.cpp
 	tests/unit/logger_tests.cpp
 	tests/unit/mod_state_tests.cpp
+	tests/unit/mod_window_wrap_tests.cpp
 	tests/unit/path_tests.cpp
 	tests/unit/probe_log_tests.cpp
 	tests/unit/toml_tests.cpp
