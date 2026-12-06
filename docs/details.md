@@ -72,7 +72,7 @@ Install Hell2Pomegranate and mods with [h2macmods](https://github.com/The-Black-
 2. Select a mod.
 3. Choose **Install this mod**. Cancel is selected first.
 
-Mods go in `~/Library/Application Support/Hell2Pomegranate/plugins/` ([ADR 0004](adr/0004-mod-root-in-application-support.md)). In Finder, use Go → Go to Folder… and paste that path.
+Mods go in `~/Library/Application Support/Hell2Pomegranate/plugins/` ([ADR 0004](adr/0004-mod-root-in-application-support.md)). In Finder, use Go → Go to Folder… and paste that path. Hell2Pomegranate makes this folder when the game starts with it. If the folder is not there, start Hades II one time, then close it. You can also make the `plugins` folder yourself.
 
 Then launch Hades II from Steam.
 
