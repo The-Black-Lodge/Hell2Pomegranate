@@ -253,8 +253,23 @@ TEST("the memory support document matches the loader tables")
 	CHECK(json.find("skip_returning_to_owner") != std::string::npos);
 	CHECK(json.find("Works") == std::string::npos);
 
+	// The sample must have the same tables as the loader. Its version can be older: scripts/make-release.sh sets the
+	// version and commit when it makes the release file, so a new version must not need a change to the sample.
 	const auto sample = std::filesystem::path(std::getenv("REPO") ? std::getenv("REPO") : ".") / "data" / "hell2pomegranate-memory-support.sample.json";
-	CHECK(patterns::support_document_json(HELL2POMEGRANATE_VERSION, "sample") == read(sample));
+	const std::string sample_text = read(sample);
+	const std::string key = "\"hell2pomegranate\": \"";
+	const auto start = sample_text.find(key);
+	CHECK(start != std::string::npos);
+	if (start != std::string::npos)
+	{
+		const auto end = sample_text.find('"', start + key.size());
+		CHECK(end != std::string::npos);
+		if (end != std::string::npos)
+		{
+			const std::string sample_version = sample_text.substr(start + key.size(), end - start - key.size());
+			CHECK(patterns::support_document_json(sample_version.c_str(), "sample") == sample_text);
+		}
+	}
 }
 
 // ---- Known mod patches ----
