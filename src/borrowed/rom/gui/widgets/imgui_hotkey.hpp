@@ -1,6 +1,8 @@
 // Hell2Pomegranate ImGui hotkey widgets. Lives under borrowed/rom so existing includes keep working.
 #pragma once
 
+#include <cmath>
+
 #include "input/hotkey.hpp"
 #include "input/win32_keys.hpp"
 
@@ -155,6 +157,23 @@ namespace ImGui
 			}
 		}
 	} // namespace hotkey_detail
+
+	// The key argument of the ImGui.Hotkey Lua binding. Hell2Modding builds sol2 without argument checks, so there any
+	// value is read as llround(lua_tonumber(value)): nil, tables, and text that is not a number become 0 (no key).
+	// Hell2Pomegranate keeps the checks on, so this does the same conversion. Some mods pass nil every frame
+	// (Jowday-DamageMeter looks up a name in a number-to-name table).
+	inline uint8_t hotkey_key_from_lua(const sol::object& key)
+	{
+		lua_State* L = key.lua_state();
+		if (L == nullptr)
+		{
+			return 0;
+		}
+		key.push(L);
+		const lua_Number number = lua_tonumber(L, -1);
+		lua_pop(L, 1);
+		return static_cast<uint8_t>(std::llround(number));
+	}
 
 	inline std::pair<bool, uint8_t> Hotkey_simple(const char* label, uint8_t current_hotkey, std::optional<ImVec2> size_arg)
 	{

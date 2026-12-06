@@ -4351,7 +4351,12 @@ namespace lua::imgui
 		                       },
 		                       sol::resolve<bool(ImGuiKey, bool)>(ImGui::IsKeyPressed)));
 		ImGui.set_function("IsKeyReleased", sol::resolve<bool(ImGuiKey)>(ImGui::IsKeyReleased));
-		ImGui.set_function("Hotkey", ImGui::Hotkey_simple);
+		// Hell2Pomegranate: the key accepts any Lua value, as in Hell2Modding's unchecked sol2 build (see hotkey_key_from_lua).
+		ImGui.set_function("Hotkey",
+		                   [](const char* label, sol::object key, std::optional<ImVec2> size_arg)
+		                   {
+			                   return ImGui::Hotkey_simple(label, ImGui::hotkey_key_from_lua(key), size_arg);
+		                   });
 		ImGui.set_function("GetKeyPressedAmount", sol::resolve<int(ImGuiKey, float, float)>(ImGui::GetKeyPressedAmount));
 		ImGui.set_function("GetKeyName", sol::resolve<const char*(ImGuiKey)>(ImGui::GetKeyName));
 		ImGui.set_function("SetNextFrameWantCaptureKeyboard", sol::resolve<void(bool)>(ImGui::SetNextFrameWantCaptureKeyboard));
