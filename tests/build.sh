@@ -247,6 +247,71 @@ check "make-release refuses a key that is a link" 1 "is a link" \
 	--from-dylib "$PWD/release-stub/libsdkencryptedappticket.dylib" --key "$PWD/key-link" \
 	--frida-source "$PWD/frida-stub"
 
+# ---- Release data keeps the earlier releases (make-release.sh --previous) ----
+printf 'hell2pomegranate namespaces="hell2pomegranate-release" %s\n' "$(cat release-key.pub)" > test_signers
+sign_list() { # sign_list JSON-FILE SIGNED-FILE
+	/usr/bin/ssh-keygen -q -Y sign -f "$PWD/release-key" -n hell2pomegranate-release "$1"
+	{ echo "H2-SIGNED-1"; cat "$1.sig"; cat "$1"; } > "$2"
+}
+cat > earlier.json <<'JSON'
+{"project":"hell2pomegranate","format":1,"number":4,"date":"2026-12-03","games":[{"x":1}],
+ "releases":[{"version":"0.0.1","type":"final","commit":"0000000000000000000000000000000000000000",
+ "url":"https://github.com/The-Black-Lodge/hell2pomegranate/releases/download/v0.0.1/libsdkencryptedappticket.dylib",
+ "sha256":"00","size":1}]}
+JSON
+sign_list earlier.json earlier.signed
+merge() { # merge OUTPUT-FOLDER [OPTIONS...]
+	local out="$1"; shift
+	"$REPO/scripts/make-release.sh" HEAD "$PWD/$out" --skip-tests \
+		--from-dylib "$PWD/release-stub/libsdkencryptedappticket.dylib" --key "$PWD/release-key" \
+		--frida-source "$PWD/frida-stub" --allowed-signers "$PWD/test_signers" "$@"
+}
+check "make-release adds this release to the earlier releases" 0 "release package ready" merge merged-out --previous "$PWD/earlier.signed"
+check "the new list keeps the earlier release, extra fields, and a higher number" 0 "" /usr/bin/perl -MJSON::PP -e '
+	local $/; my $d = decode_json(<STDIN>);
+	my @v = map { $_->{version} } @{ $d->{releases} };
+	die "versions: @v\n" unless "@v" eq "0.0.1 $ARGV[0]";
+	die "number: $d->{number}\n" unless $d->{number} == 5;
+	die "games lost\n" unless $d->{games}[0]{x} == 1;
+' "$VERSION" < merged-out/release-data.json
+check "the new list verifies" 0 "Good" /usr/bin/ssh-keygen -Y verify -f test_signers -I hell2pomegranate \
+	-n hell2pomegranate-release -s merged-out/release-data.json.sig < merged-out/release-data.json
+check "make-release takes a higher --number" 0 "" merge number-out --previous "$PWD/earlier.signed" --number 9
+check "the higher number is used" 0 "" /usr/bin/grep -qE '"number" : 9,' number-out/release-data.json
+check "make-release refuses a number that is not higher" 1 "must be higher than 4" \
+	merge low-out --previous "$PWD/earlier.signed" --number 4
+sed "s/0.0.1/$VERSION/g" earlier.json > same.json
+sign_list same.json same.signed
+check "make-release refuses a version that is already in the list" 1 "already in the release data" \
+	merge same-out --previous "$PWD/same.signed"
+sed 's/"number":4/"number":40/' earlier.signed > changed.signed
+check "make-release refuses earlier data with a wrong signature" 1 "signature of the earlier release data is not correct" \
+	merge changed-out --previous "$PWD/changed.signed"
+check "the wrong signature stops before any output" 1 "" test -e changed-out
+check "make-release refuses earlier data with the real keys only" 1 "is not correct" \
+	"$REPO/scripts/make-release.sh" HEAD "$PWD/real-keys-out" --skip-tests --previous "$PWD/earlier.signed" \
+	--from-dylib "$PWD/release-stub/libsdkencryptedappticket.dylib" --frida-source "$PWD/frida-stub"
+ln -s earlier.signed earlier-link.signed
+check "make-release refuses earlier data that is a link" 1 "is a link" merge link-out --previous "$PWD/earlier-link.signed"
+
+# ---- ./make-release stops before it builds when something is wrong. Without a terminal, it never publishes. ----
+tool() { /usr/bin/perl "$REPO/make-release" --previous "$PWD/earlier.signed" --allowed-signers "$PWD/test_signers" "$@" < /dev/null; }
+check "make-release --dry-run shows the next versions" 0 "Next versions: patch 0.0.2, minor 0.1.0, major 1.0.0" tool --dry-run
+check "make-release --dry-run shows the list number" 0 "number 4" tool --dry-run
+check "make-release checks the real 0.1.0 data with the real keys" 0 "The newest release is 0.1.0" \
+	/usr/bin/perl "$REPO/make-release" --dry-run < /dev/null
+check "make-release needs --version without a terminal" 1 "Give the version with --version" tool
+check "make-release refuses a known version" 1 "already in the release data" tool --version 0.0.1
+check "make-release refuses an older version" 1 "is not newer than 0.0.1" tool --version 0.0.0
+check "make-release refuses other version forms" 1 "is not X.Y.Z" tool --version 1.0
+check "make-release refuses build data in a version" 1 "is not X.Y.Z" tool --version 1.0.0+1
+check "make-release refuses a missing key" 1 "release key is missing" tool --version 9.9.9 --key "$PWD/no-key"
+check "make-release refuses a key that is a link" 1 "release key is missing, or it is a link" tool --version 9.9.9 --key "$PWD/key-link"
+check "make-release needs a key" 1 "Give the release key" tool --version 9.9.9
+check "make-release does not change version.h without a terminal" 1 "has version $VERSION" tool --version 9.9.9 --key "$PWD/release-key"
+check "make-release refuses wrong signed data" 1 "is not correct" \
+	/usr/bin/perl "$REPO/make-release" --dry-run --previous "$PWD/changed.signed" --allowed-signers "$PWD/test_signers" < /dev/null
+
 mkdir -p bad-notices/notices bad-notices/src/borrowed/rom bad-notices/src/borrowed/h2m \
 	bad-notices/src/lua bad-notices/src/borrowed/rom/lua/bindings/toml \
 	bad-notices/src/borrowed/h2m/lua_extensions/bindings/hades
@@ -269,14 +334,14 @@ done
 
 # No script can delete folders, and the loader can't delete everything in one. Only these files can delete at all.
 # This is a text search. It can miss a delete that is built at run time, or that uses a different spelling.
-shell="$(find "$REPO/scripts" "$REPO/tests" "$REPO/prototypes" "$REPO/cmake" "$REPO/run-tests" -type f)"
+shell="$(find "$REPO/scripts" "$REPO/tests" "$REPO/prototypes" "$REPO/cmake" "$REPO/run-tests" "$REPO/make-release" -type f)"
 check "scripts never delete folders" 1 "" /usr/bin/xargs /usr/bin/grep -nE '(^|[^A-Za-z_])rm +(-[A-Za-z-]+ +)*-[A-Za-z]*[rR]|[-]delete|REMOVE[_]RECURSE|git +clean|rsyn[c]' <<< "$shell"
 check "scripts never use recursive delete helpers" 1 "" /usr/bin/grep -rnE 'remove[_]tree|rmtree|File::Path' "$REPO/scripts"
 check "the loader never deletes folders" 1 "" /usr/bin/grep -rnE 'filesystem::remove[_]all|system\([^)]*rm' "$REPO/src"
 found="$(/usr/bin/grep -rlE 'filesystem::remove\(|[^a-z_>.]unlink\(|[^a-z_>.]rmdir\(' "$REPO/src" | sed "s#^$REPO/##" | sort | tr '\n' ' ')"
 check "only these loader files can delete a file" 0 "" test "$found" = "src/borrowed/rom/logger/logger.cpp src/core/probe_log.c src/seams/paths/paths.cpp "
 # with-temp-folder.pl may unlink and rmdir under the folder that it made. No other script may.
-perl_delete="$(/usr/bin/grep -lE '(^|[^[:alnum:]_])unlink[[:space:](]|([^[:alnum:]_])rmdir[[:space:](]' "$REPO"/scripts/* | sed "s#^$REPO/##" | sort | tr '\n' ' ')"
+perl_delete="$(/usr/bin/grep -lE '(^|[^[:alnum:]_])unlink[[:space:](]|([^[:alnum:]_])rmdir[[:space:](]' "$REPO"/scripts/* "$REPO/make-release" | sed "s#^$REPO/##" | sort | tr '\n' ' ')"
 check "only the temp-folder script may unlink or rmdir" 0 "" test "$perl_delete" = "scripts/with-temp-folder.pl "
 
 exit "$failed"

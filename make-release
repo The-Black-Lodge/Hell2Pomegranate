@@ -1,0 +1,312 @@
+#!/usr/bin/perl
+# Builds, checks, and publishes one Hell2Pomegranate release, like make-release in h2macmods.
+# It publishes only after the maintainer tests the build in the game and confirms. It never reads a private key unless
+# the maintainer gives its path. It never deletes files.
+#
+# Usage: ./make-release [--version X.Y.Z] [--key KEY] [--no-publish] [--draft] [--dry-run]
+#                      [--previous SIGNED-FILE] [--allowed-signers FILE]
+use strict;
+use warnings;
+
+BEGIN {
+    if (grep { defined $ENV{$_} } qw(PERL5LIB PERL5OPT)) {
+        delete @ENV{qw(PERL5LIB PERL5OPT)};
+        exec '/usr/bin/perl', $0, @ARGV or die "make-release cannot start again: $!\n";
+    }
+}
+
+use Cwd ();
+use Digest::SHA ();
+use File::Basename ();
+use File::Temp ();
+use Getopt::Long ();
+use JSON::PP ();
+use POSIX ();
+
+my $REPO        = Cwd::realpath(File::Basename::dirname(Cwd::abs_path($0)));
+my $GITHUB_REPO = 'The-Black-Lodge/Hell2Pomegranate';
+my $LIST        = "$REPO/release-data/hell2pomegranate.signed";
+my $VERSION_H   = "$REPO/src/core/version.h";
+# Settings of this Mac, outside the repository, so a private path is never committed. Only key is read.
+# Hell2Pomegranate and h2macmods use the same release key, so the h2macmods file is used if this one is not there.
+my @CONFIGS = ("$ENV{HOME}/.config/hell2pomegranate/make-release.conf", "$ENV{HOME}/.config/h2macmods/make-release.conf");
+my $GH      = (grep { -x } '/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh')[0] // 'gh';
+my $GIT     = '/usr/bin/git';
+
+my %opt = (previous => $LIST, 'allowed-signers' => "$REPO/release-data/allowed_signers");
+Getopt::Long::GetOptions(\%opt, 'version=s', 'key=s', 'no-publish', 'draft', 'dry-run', 'previous=s',
+    'allowed-signers=s', 'help')
+    or usage();
+usage() if $opt{help} || @ARGV;
+
+sub usage {
+    print STDERR <<"END";
+usage: $0 [--version X.Y.Z] [--key KEY] [--no-publish] [--draft] [--dry-run]
+
+Without --version, the tool shows the newest release and the next versions.
+--key        the release key. Or put "key = PATH" in ~/.config/hell2pomegranate/make-release.conf.
+--no-publish build and check the release files only. This is also what occurs without a terminal.
+--draft      make a GitHub draft release, and do not change the release data.
+--dry-run    check the earlier release data, show the next versions, and stop.
+END
+    exit 2;
+}
+
+sub stop { die "$_[0]\n" }
+
+sub run {
+    my (@command) = @_;
+    system(@command) == 0 or stop("This command did not work: @command");
+}
+
+sub output {
+    my (@command) = @_;
+    open my $fh, '-|', @command or stop("Cannot run $command[0]: $!");
+    local $/;
+    my $text = <$fh> // '';
+    close $fh or stop("This command did not work: @command");
+    chomp $text;
+    return $text;
+}
+
+sub read_file {
+    my ($path) = @_;
+    stop("This file is missing, or it is a link or a folder: $path") if -l $path || !-f $path;
+    open my $fh, '<:raw', $path or stop("Cannot read $path: $!");
+    local $/;
+    return scalar <$fh>;
+}
+
+# Replaces a file that is already a regular file of this repository, or makes a new file. Never follows a link.
+sub write_file {
+    my ($path, $text) = @_;
+    stop("This path is a link or not a file: $path") if -l $path || (-e $path && !-f $path);
+    open my $fh, '>:raw', $path or stop("Cannot write $path: $!");
+    print {$fh} $text;
+    close $fh or stop("Cannot write $path: $!");
+}
+
+sub sha256_of { Digest::SHA->new(256)->addfile($_[0], 'b')->hexdigest }
+
+sub ask {
+    my ($question) = @_;
+    print $question;
+    my $answer = <STDIN>;
+    stop('The tool stopped.') unless defined $answer;
+    $answer =~ s/\s+\z//;
+    return $answer;
+}
+
+sub ask_yes {
+    my ($question) = @_;
+    while (1) {
+        my $answer = lc ask("$question [y/n] ");
+        return 1 if $answer eq 'y';
+        return 0 if $answer eq 'n';
+    }
+}
+
+# The key path from --key or the settings file.
+sub key_path {
+    return $opt{key} if defined $opt{key};
+    for my $config (@CONFIGS) {
+        next unless -e $config || -l $config;
+        stop("The settings file is not a file: $config") if -l $config || !-f $config;
+        for my $line (split /\n/, read_file($config)) {
+            next if $line =~ /\A\s*(?:#|\z)/;
+            my ($name, $value) = $line =~ /\A\s*([a-z_]+)\s*=\s*(.*?)\s*\z/
+                or stop("This line in $config is not \"name = value\": $line");
+            stop("$config has a setting that the tool does not know: $name") unless $name eq 'key';
+            $value =~ s{\A~/}{$ENV{HOME}/};
+            return $value;
+        }
+    }
+    stop("Give the release key with --key, or put the line \"key = PATH\" in $CONFIGS[0].");
+}
+
+# The earlier release data, after its signature is checked.
+sub read_previous {
+    my $all = read_file($opt{previous});
+    my ($signature, $json) = $all =~ /\AH2-SIGNED-1\n(-----BEGIN SSH SIGNATURE-----\n.*?-----END SSH SIGNATURE-----\n)(.*)\z/s
+        or stop('The earlier release data is not in the H2-SIGNED-1 format.');
+    read_file($opt{'allowed-signers'});
+    my $dir = File::Temp::tempdir('hell2pomegranate-release-XXXXXX', TMPDIR => 1);
+    write_file("$dir/sig", $signature);
+    write_file("$dir/json", $json);
+    my $ok = system("/usr/bin/ssh-keygen -Y verify -f \Q$opt{'allowed-signers'}\E -I hell2pomegranate"
+        . " -n hell2pomegranate-release -s \Q$dir/sig\E < \Q$dir/json\E > /dev/null 2>&1") == 0;
+    stop('The signature of the earlier release data is not correct. The release tool stopped.') unless $ok;
+    my $data = eval { JSON::PP->new->utf8->decode($json) } or stop('The earlier release data is not correct JSON.');
+    stop('The earlier release data is not for hell2pomegranate.') unless ($data->{project} // '') eq 'hell2pomegranate';
+    stop('The earlier release data has no release list.') unless ref $data->{releases} eq 'ARRAY';
+    return $data;
+}
+
+sub release_type {
+    my ($version) = @_;
+    return 'final' if $version =~ /\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z/;
+    return 'test' if $version =~ /\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)-test\.[1-9][0-9]*\z/;
+    return '';
+}
+
+sub compare_final {
+    my @a = split /\./, $_[0];
+    my @b = split /\./, $_[1];
+    return $a[0] <=> $b[0] || $a[1] <=> $b[1] || $a[2] <=> $b[2];
+}
+
+sub newest_final {
+    my ($data) = @_;
+    my @finals = grep { release_type($_) eq 'final' } map { $_->{version} // '' } @{ $data->{releases} };
+    my ($newest) = sort { compare_final($b, $a) } @finals;
+    return $newest;
+}
+
+sub next_versions {
+    my ($newest) = @_;
+    my ($major, $minor, $patch) = split /\./, $newest;
+    return ("$major.$minor." . ($patch + 1), "$major." . ($minor + 1) . '.0', ($major + 1) . '.0.0');
+}
+
+sub version_in_code {
+    my ($version) = read_file($VERSION_H) =~ /^#define HELL2POMEGRANATE_VERSION "([^"]*)"$/m
+        or stop("Cannot read HELL2POMEGRANATE_VERSION from $VERSION_H.");
+    return $version;
+}
+
+my $interactive = -t STDIN && -t STDOUT;
+my $publish     = $interactive && !$opt{'no-publish'} && !$opt{'dry-run'};
+
+# 1. The earlier releases and the version of this release.
+my $previous = read_previous();
+my $newest   = newest_final($previous);
+my %known    = map { ($_->{version} // '') => 1 } @{ $previous->{releases} };
+print 'The newest release is ' . ($newest // '(none)') . ". The release data has number $previous->{number}.\n";
+my @next = $newest ? next_versions($newest) : ();
+print "Next versions: patch $next[0], minor $next[1], major $next[2]\n" if @next;
+exit 0 if $opt{'dry-run'};
+
+my $version = $opt{version};
+if (!defined $version) {
+    stop('Give the version with --version.') unless $interactive && @next;
+    my $choice = ask("Push Enter for $next[0], or type 2 for $next[1] or 3 for $next[2]: ");
+    $version = $choice eq '' ? $next[0] : $choice eq '2' ? $next[1] : $choice eq '3' ? $next[2]
+        : stop('Type nothing, 2, or 3.');
+}
+my $type = release_type($version) or stop("$version is not X.Y.Z or X.Y.Z-test.N.");
+stop("Version $version is already in the release data.") if $known{$version};
+stop("Version $version is not newer than $newest.")
+    if $type eq 'final' && $newest && compare_final($version, $newest) <= 0;
+if ($interactive) {
+    ask_yes("Make release $version?") or stop('The tool stopped. Nothing changed.');
+}
+
+# 2. The repository must be clean, on main, and on GitHub, so the release commit is public.
+my $key = key_path();
+stop("The release key is missing, or it is a link: $key") if -l $key || !-f $key;
+if ($publish) {
+    stop('Use the main branch.') unless output($GIT, '-C', $REPO, 'branch', '--show-current') eq 'main';
+    stop('Commit all changes first.') if output($GIT, '-C', $REPO, 'status', '--porcelain') ne '';
+    run($GIT, '-C', $REPO, 'fetch', '--quiet', 'origin', 'main');
+    stop('Push main first. The commit is not on GitHub.')
+        unless output($GIT, '-C', $REPO, 'rev-parse', 'HEAD') eq output($GIT, '-C', $REPO, 'rev-parse', 'origin/main');
+}
+
+# 3. The version in the code. The dylib has the version of its commit, so set it and commit it before the build.
+if (version_in_code() ne $version) {
+    stop("src/core/version.h has version " . version_in_code() . ". Set it to $version first, or run the tool in a terminal.")
+        unless $publish;
+    my $text = read_file($VERSION_H);
+    $text =~ s/^#define HELL2POMEGRANATE_VERSION "[^"]*"$/#define HELL2POMEGRANATE_VERSION "$version"/m;
+    write_file($VERSION_H, $text);
+    run($GIT, '-C', $REPO, 'commit', '--quiet', '-m', "Set the version to $version", '--', 'src/core/version.h');
+    run($GIT, '-C', $REPO, 'push', '--quiet', 'origin', 'main');
+    print "Set the version to $version, and pushed the commit.\n";
+}
+my $commit = output($GIT, '-C', $REPO, 'rev-parse', 'HEAD');
+
+# 4. The tests, the clean build, the checks, the LGPL package, and the signed release data with all releases.
+my $parent = File::Temp::tempdir("hell2pomegranate-release-$version-XXXXXX", TMPDIR => 1);
+my $out    = "$parent/release";
+run("$REPO/scripts/make-release.sh", $commit, $out, '--key', $key, '--previous', $opt{previous},
+    '--allowed-signers', $opt{'allowed-signers'});
+my $zip_name = "Hell2Pomegranate-$version-lgpl-source.zip";
+# The same layout as the 0.1.0 zip: one lgpl-package folder.
+run('/bin/sh', '-c', 'cd "$1" && /usr/bin/zip -q -r -X "$2" lgpl-package', 'sh', $out, $zip_name);
+my $dylib  = "$out/libsdkencryptedappticket.dylib";
+my @assets = ($dylib, "$dylib.sha256", "$out/$zip_name");
+my $sha    = sha256_of($dylib);
+print "\nThe release files are in $out\n";
+print "SHA-256: $sha\n";
+unless ($publish) {
+    print "The tool did not publish. Run it in a terminal without --no-publish to publish.\n";
+    exit 0;
+}
+
+# 5. Test the exact file in the game. The docs require this before a release is shared.
+if (ask_yes('Install this build in the game now, to test it? Close the game first.')) {
+    run("$REPO/scripts/install.sh", $dylib);
+}
+print "Start the game, load a save, and test some mods.\n";
+ask_yes('Does this build work in the game?') or stop("The tool stopped. Nothing was published. The files are in $out");
+
+# 6. The release notes: the commit titles since the last release, without commits of the release tool.
+my $since = $newest ? "v$newest" : undef;
+my @titles = grep { !/\A(?:Set the version to |Publish the signed release data)/ }
+    split /\n/, output($GIT, '-C', $REPO, 'log', '--format=%s', $since ? ("$since..$commit") : ($commit));
+my $short = substr($commit, 0, 7);
+my $notes = "## Changes\n\n" . join('', map { "- $_\n" } @titles) . <<"END";
+
+## Files
+
+- `libsdkencryptedappticket.dylib`: the loader.
+- `libsdkencryptedappticket.dylib.sha256`: the SHA-256 of the loader.
+- `$zip_name`: the LGPL source and the steps to rebuild.
+
+SHA-256: `$sha`
+
+Built from commit $short. For install and status information, see [docs/details.md](https://github.com/$GITHUB_REPO/blob/main/docs/details.md).
+END
+my $notes_file = "$out/release-notes.md";
+write_file($notes_file, $notes);
+while (1) {
+    print "\n" . read_file($notes_file) . "\n";
+    my $answer = lc ask('Type e to change the notes, y to publish, or n to stop: ');
+    if ($answer eq 'e') {
+        my $editor = $ENV{VISUAL} || $ENV{EDITOR} || 'vi';
+        system('/bin/sh', '-c', "$editor \"\$1\"", 'sh', $notes_file);
+    } elsif ($answer eq 'n') {
+        stop("The tool stopped. Nothing was published. The files are in $out");
+    } elsif ($answer eq 'y') {
+        last;
+    }
+}
+
+# 7. Publish. Versions before 1.0.0 and test versions are pre-releases, as 0.1.0 is.
+my $tag = "v$version";
+my @flags = ('--target', $commit, '--title', "Hell2Pomegranate $version", '--notes-file', $notes_file);
+push @flags, '--prerelease' if $type eq 'test' || $version =~ /\A0\./;
+push @flags, '--draft' if $opt{draft};
+run($GH, 'release', 'create', $tag, '--repo', $GITHUB_REPO, @flags, @assets);
+if ($opt{draft}) {
+    print "Made the draft release $tag. The release data did not change. The files are in $out\n";
+    exit 0;
+}
+
+# 8. Download the published files, and compare them with the built files.
+my $check = "$parent/downloaded";
+run($GH, 'release', 'download', $tag, '--repo', $GITHUB_REPO, '--dir', $check);
+for my $asset (@assets) {
+    my $name = File::Basename::basename($asset);
+    stop("The published $name is not the same as the built file. Do not publish the release data.")
+        unless -f "$check/$name" && !-l "$check/$name" && sha256_of("$check/$name") eq sha256_of($asset);
+}
+print "The published files are the same as the built files.\n";
+
+# 9. Publish the release data that h2macmods reads.
+write_file($LIST, read_file("$out/release-data.signed"));
+run($GIT, '-C', $REPO, 'commit', '--quiet', '-m', "Publish the signed release data for $version", '--',
+    'release-data/hell2pomegranate.signed');
+run($GIT, '-C', $REPO, 'push', '--quiet', 'origin', 'main');
+print "Published Hell2Pomegranate $version and its release data.\n";
+print "Release page: https://github.com/$GITHUB_REPO/releases/tag/$tag\n";

@@ -19,7 +19,7 @@ Related docs:
 - Mod state line: [docs/mod-state.md](mod-state.md)
 - Writing style: [docs/writing-style.md](writing-style.md)
 
-**Release packaging:** `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish.
+**Release packaging:** `./make-release` builds, tests, and publishes a release. `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish.
 
 **Prototype.** These Hell2Modding mods have run on Mac: JowdayDamageMeter, BoonBuddy, Perfectoinist, BanManager, PonyMenu, WeaponFusion, AspectYoungMel, and Zagreus Journey. Core template libraries and their ImGui menus also run.
 
@@ -129,17 +129,21 @@ This runs notices and tests, builds or accepts a test dylib, checks the dylib, w
 
 ### Publish a release
 
-Do these steps in this order. Use the version from `src/core/version.h`, such as `0.1.0`.
+Use `./make-release` in a terminal. It does the same steps as `make-release` in h2macmods.
 
-1. Commit and push. Then run `scripts/make-release.sh HEAD OUTPUT-FOLDER`. Add `--key KEY` to sign the release data for h2macmods.
-2. If the game is open, close it.
-3. Run `scripts/install.sh OUTPUT-FOLDER/libsdkencryptedappticket.dylib`. This installs the exact release file.
-4. Start the game, load a save, and test some mods. Then run `scripts/uninstall.sh`.
-5. Make a zip of `OUTPUT-FOLDER/lgpl-package`, with the name `Hell2Pomegranate-VERSION-lgpl-source.zip`.
-6. Make the GitHub release `vVERSION`. Attach the dylib, its `.sha256` file, and the LGPL source zip.
-7. Copy `OUTPUT-FOLDER/release-data.signed` to `release-data/hell2pomegranate.signed`. Commit and push. h2macmods reads this file to find and check releases.
+1. Commit and push all changes on `main`.
+2. Run `./make-release`. The first time, put the line `key = PATH` in `~/.config/hell2pomegranate/make-release.conf`, with the path of the release key. If that file is not there, the tool uses `~/.config/h2macmods/make-release.conf`, because the two projects use the same key. Never put a private key in the repository.
+3. The tool shows the newest release and the next versions. Push Enter for the patch version, or type 2 for minor or 3 for major. Type y to confirm.
+4. If `src/core/version.h` has a different version, the tool sets the version, and commits and pushes it.
+5. The tool runs the tests and `scripts/make-release.sh`. The release data keeps all earlier releases and gets a higher number.
+6. Close the game. Type y to install the exact release file. Then start the game, load a save, and test some mods. Type y if the build works.
+7. Read the release notes. Type `e` to change them, `y` to publish, or `n` to stop.
+8. The tool makes the GitHub release `vVERSION` with the dylib, its `.sha256` file, and the LGPL source zip. Versions before 1.0.0 and test versions are pre-releases.
+9. The tool downloads the published files and compares them with the built files. Then it commits and pushes `release-data/hell2pomegranate.signed`. h2macmods reads this file to find and check releases.
 
-The release data must be signed with `--key`. Each new file must have a higher `--number` than the last one, because h2macmods does not accept an older list.
+For a test version, use `--version 0.2.0-test.1`. Use `--draft` to make a GitHub draft without a change to the release data. Use `--no-publish` to build and check the files only. Without a terminal, the tool never publishes. Use `--dry-run` to check the release data and show the next versions.
+
+The tool checks the signature of the earlier release data with the public keys in `release-data/allowed_signers`. If the signature is not correct, it stops.
 
 Before you commit a code change, run `./run-tests`. The automatic tests do not use the game. See [tests/README.md](../tests/README.md).
 
