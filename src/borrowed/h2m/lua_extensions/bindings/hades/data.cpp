@@ -8,6 +8,7 @@
 // hook on FileStreamOpen, The Forge's PlatformOpenFile with an extra leading IFileSystem* (research:
 // mac-symbol-map.md, file redirection). reload_game_data, draw_swap_to_variant and draw_restore_stock raise "not yet supported on macOS" (see bind).
 #include "data.hpp"
+#include "fatal.h" // Hell2Pomegranate
 
 #include "sjson_overlay.hpp"
 
@@ -398,10 +399,10 @@ namespace lua::hades::data
 									const auto message = ss.str();
 									LOG(ERROR) << message;
 									Logger::FlushQueue();
-									// Hell2Pomegranate: no MessageBoxA/TerminateProcess; the error is logged and flushed above, a crash
-									// report is written (#81), then abort.
+									// Hell2Pomegranate: no MessageBoxA/TerminateProcess. A crash report is written (#81),
+									// then an alert is shown before the stop.
 									h2_crash_report_event("Stop", message.c_str(), nullptr);
-									std::abort();
+									h2_fatal_stop(message.c_str());
 								}
 
 								any_modif_happened = true;

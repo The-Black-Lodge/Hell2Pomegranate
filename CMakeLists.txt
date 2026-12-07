@@ -116,6 +116,7 @@ add_library(hell2pomegranate SHARED
 	src/core/crash_report.c
 	src/core/crash_terminate.cpp
 	src/core/console.c
+	src/core/fatal.c
 	src/core/mod_state.c
 	src/core/probe_log.c
 	src/core/frame.mm
@@ -175,6 +176,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	src/core/console.c
 	src/core/crash_report.c
 	src/core/crash_terminate.cpp
+	src/core/fatal.c
 	src/core/mod_state.c
 	src/core/probe_log.c
 	src/borrowed/rom/config/config.cpp

@@ -13,6 +13,7 @@
 #include "bindings/toml_v2/toml_lua_v2.hpp"
 #include "directory_watcher/directory_watcher.hpp"
 #include "file_manager/file_manager.hpp"
+#include "fatal.h" // Hell2Pomegranate
 #include "logger/logger.hpp"
 #include "hell2pomegranate/crash_lua.hpp" // Hell2Pomegranate: crash reports (#81)
 #include "string/string.hpp"
@@ -353,17 +354,18 @@ namespace big
 
 	static void panic_handler(sol::optional<std::string> maybe_msg)
 	{
-		LOG(ERROR) << "Lua is in a panic state and will now abort() the application";
+		// Hell2Pomegranate: show an alert, then stop. Upstream lets Lua abort with no window.
+		std::string text = "Lua is in a panic state and will now stop the application";
 		if (maybe_msg)
 		{
-			const std::string& msg = maybe_msg.value();
-			LOG(ERROR) << "error message: " << msg;
+			text += ": ";
+			text += maybe_msg.value();
 		}
+		LOG(ERROR) << text;
 		Logger::FlushQueue();
 		// Hell2Pomegranate: write a crash report (#81). This handler does not get the lua_State, so no traceback.
 		h2_crash_report_lua_panic(nullptr, maybe_msg ? maybe_msg->c_str() : nullptr);
-
-		// When this function exits, Lua will exhibit default behavior and abort()
+		h2_fatal_stop(text.c_str());
 	}
 
 	static int traceback_error_handler(lua_State* L)

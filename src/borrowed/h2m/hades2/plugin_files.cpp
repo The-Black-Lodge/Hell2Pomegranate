@@ -4,6 +4,7 @@
 // Hell2Pomegranate: upstream's plugin-file redirection: the plugins_data scan at startup, the fsAppendPathComponent redirect,
 // the fsGetFilesWithExtension listing hook and the BinkOpen hook, for packages (.pkg / .pkg_manifest), granny (.gpk),
 // maps (.map_text / .thing_bin), voice-over (.fsb / .txt), movies (.bik / .bik_atlas) and the SJSON overlay.
+#include "fatal.h" // Hell2Pomegranate
 #include "hell2pomegranate/game_path.hpp" // Hell2Pomegranate
 #include "crash_report.h"                   // Hell2Pomegranate: crash reports (#81)
 #include "hades2/plugin_file_registry.hpp"
@@ -730,10 +731,10 @@ void h2_init_plugin_files()
 		LOG(ERROR) << message;
 		Logger::FlushQueue();
 
-		// Hell2Pomegranate: no MessageBoxW/TerminateProcess; the message is logged and flushed above, a crash report is
-		// written (#81), then abort.
+		// Hell2Pomegranate: MessageBoxW then TerminateProcess in Hell2Modding src/main.cpp:3419-3421. Here a crash
+		// report is written (#81), then an alert is shown before the stop.
 		h2_crash_report_event("Stop", message.c_str(), nullptr);
-		std::abort();
+		h2_fatal_stop(message.c_str());
 	}
 
 	// Register .txt companions for each discovered .fsb.
