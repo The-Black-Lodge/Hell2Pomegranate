@@ -33,11 +33,24 @@ static FILE *g_logfile;
 
 void logf_(const char *fmt, ...) {
 	if (!g_logfile) return;
+	h2_probe_log_lock();
 	struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
 	struct tm tm; localtime_r(&ts.tv_sec, &tm);
 	fprintf(g_logfile, "%02d:%02d:%02d.%03ld [pid %d] ", tm.tm_hour, tm.tm_min, tm.tm_sec, ts.tv_nsec / 1000000, getpid());
 	va_list ap; va_start(ap, fmt); vfprintf(g_logfile, fmt, ap); va_end(ap);
 	fputc('\n', g_logfile); fflush(g_logfile);
+	h2_probe_log_unlock();
+}
+
+// Flush the open log, then trim that same file. The lock keeps logf_ out of the trim.
+static void trim_open_log(const char *path) {
+	if (!path) return;
+	h2_probe_log_lock();
+	if (g_logfile) fflush(g_logfile);
+	fflush(stdout);
+	fflush(stderr);
+	(void)h2_probe_log_trim(path, H2_PROBE_MAX_ONE, H2_PROBE_HEAD, H2_PROBE_TAIL);
+	h2_probe_log_unlock();
 }
 
 // Crash reports (#81). Another crash handler (for example, the game's Backtrace.framework) can replace ours after
@@ -348,11 +361,29 @@ __attribute__((constructor)) static void hell2pomegranate_probe_init(void) {
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)s * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 			logf_("heartbeat: main queue alive at +%ds, %u images loaded", s, _dyld_image_count());
 			check_crash_handlers("a heartbeat");
-			if (path) h2_probe_log_trim(path, H2_PROBE_MAX_ONE, H2_PROBE_HEAD, H2_PROBE_TAIL);
+			if (path && h2_probe_log_trim_due(s)) trim_open_log(path);
 		});
 	}
+	// After the early heartbeats, keep trimming for the whole session.
+	if (path) {
+		static char *trim_path;
+		static int trim_seconds;
+		static dispatch_source_t trim_timer;
+		trim_path = path;
+		trim_timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+		if (trim_timer) {
+			dispatch_source_set_timer(trim_timer,
+				dispatch_time(DISPATCH_TIME_NOW, (int64_t)60 * NSEC_PER_SEC),
+				(uint64_t)60 * NSEC_PER_SEC, NSEC_PER_SEC);
+			dispatch_source_set_event_handler(trim_timer, ^{
+				trim_seconds += 60;
+				if (h2_probe_log_trim_due(trim_seconds)) trim_open_log(trim_path);
+			});
+			dispatch_resume(trim_timer);
+		}
+	}
 	if (g_logfile) open_console(dir, path);
-	if (path) h2_probe_log_trim(path, H2_PROBE_MAX_ONE, H2_PROBE_HEAD, H2_PROBE_TAIL);
+	if (path) trim_open_log(path);
 	free(dir);
 	// Keep path for heartbeat trims; leak a few bytes for the process lifetime.
 	install_hooks(); // the Lua layer boots later, on entry to main() (see on_main_enter)

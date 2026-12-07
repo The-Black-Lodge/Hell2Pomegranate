@@ -5,11 +5,36 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+static pthread_mutex_t g_log_lock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER;
+
+void h2_probe_log_lock(void) { pthread_mutex_lock(&g_log_lock); }
+void h2_probe_log_unlock(void) { pthread_mutex_unlock(&g_log_lock); }
+
+int h2_probe_log_trim_due(int seconds_from_start) {
+	if (seconds_from_start == 5 || seconds_from_start == 15) return 1;
+	if (seconds_from_start >= 60 && seconds_from_start % 60 == 0) return 1;
+	return 0;
+}
+
+static int write_full(int fd, const char *bytes, size_t count) {
+	while (count > 0) {
+		ssize_t wrote = write(fd, bytes, count);
+		if (wrote < 0) {
+			if (errno == EINTR) continue;
+			return -1;
+		}
+		bytes += wrote;
+		count -= (size_t)wrote;
+	}
+	return 0;
+}
 
 #ifndef PATH_MAX
 #define PATH_MAX 1024
@@ -230,77 +255,71 @@ char *h2_probe_log_begin(const char *log_dir, pid_t pid, time_t when) {
 	return path;
 }
 
-int h2_probe_log_trim(const char *log_path, size_t max_bytes, size_t head_bytes, size_t tail_bytes) {
+static int trim_open_file(const char *log_path, size_t max_bytes, size_t head_bytes, size_t tail_bytes) {
 	if (!log_path || max_bytes < head_bytes + tail_bytes + 64) return -1;
 	struct stat st;
 	if (lstat(log_path, &st) != 0 || !S_ISREG(st.st_mode)) return -1;
 	if ((size_t)st.st_size <= max_bytes) return 0;
 
-	int in = open(log_path, O_RDONLY | O_NOFOLLOW);
-	if (in < 0) return -1;
+	// O_NOFOLLOW: do not write through a link. O_RDWR rewrites this file, so handles
+	// already open on it keep writing to the same name.
+	int fd = open(log_path, O_RDWR | O_NOFOLLOW);
+	if (fd < 0) return -1;
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		close(fd);
+		return -1;
+	}
+	if ((size_t)st.st_size <= max_bytes) {
+		close(fd);
+		return 0;
+	}
+
 	char *head = malloc(head_bytes);
 	char *tail = malloc(tail_bytes);
 	if (!head || !tail) {
 		free(head);
 		free(tail);
-		close(in);
+		close(fd);
 		return -1;
 	}
-	ssize_t head_got = read(in, head, head_bytes);
-	if (head_got < 0) {
-		free(head);
-		free(tail);
-		close(in);
-		return -1;
-	}
+	ssize_t head_got = read(fd, head, head_bytes);
 	off_t size = st.st_size;
 	off_t tail_off = size > (off_t)tail_bytes ? size - (off_t)tail_bytes : 0;
-	if (lseek(in, tail_off, SEEK_SET) < 0) {
+	if (head_got < 0 || lseek(fd, tail_off, SEEK_SET) < 0) {
 		free(head);
 		free(tail);
-		close(in);
+		close(fd);
 		return -1;
 	}
-	ssize_t tail_got = read(in, tail, tail_bytes);
-	close(in);
+	ssize_t tail_got = read(fd, tail, tail_bytes);
 	if (tail_got < 0) {
 		free(head);
 		free(tail);
+		close(fd);
 		return -1;
 	}
 
-	char *tmp = h2_format("%s.trim.%d", log_path, (int)getpid());
-	if (!tmp) {
-		free(head);
-		free(tail);
-		return -1;
-	}
-	int out = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
-	if (out < 0) {
-		free(tmp);
-		free(head);
-		free(tail);
-		return -1;
-	}
 	const char *mark = "\n... Hell2Pomegranate left out log lines here to keep the size limit ...\n";
-	int ok = write(out, head, (size_t)head_got) == head_got
-		&& write(out, mark, strlen(mark)) == (ssize_t)strlen(mark)
-		&& write(out, tail, (size_t)tail_got) == tail_got;
-	if (ok) ok = fsync(out) == 0;
-	close(out);
+	if (lseek(fd, 0, SEEK_SET) < 0
+		|| write_full(fd, head, (size_t)head_got) != 0
+		|| write_full(fd, mark, strlen(mark)) != 0
+		|| write_full(fd, tail, (size_t)tail_got) != 0) {
+		free(head);
+		free(tail);
+		close(fd);
+		return -1;
+	}
+	off_t kept = (off_t)head_got + (off_t)strlen(mark) + (off_t)tail_got;
+	int rc = ftruncate(fd, kept) == 0 && fsync(fd) == 0 ? 0 : -1;
 	free(head);
 	free(tail);
-	if (!ok) {
-		unlink(tmp);
-		free(tmp);
-		return -1;
-	}
-	// Replace only if the path is still a regular file we opened as the log.
-	if (lstat(log_path, &st) != 0 || !S_ISREG(st.st_mode) || rename(tmp, log_path) != 0) {
-		unlink(tmp);
-		free(tmp);
-		return -1;
-	}
-	free(tmp);
-	return 0;
+	close(fd);
+	return rc;
+}
+
+int h2_probe_log_trim(const char *log_path, size_t max_bytes, size_t head_bytes, size_t tail_bytes) {
+	h2_probe_log_lock();
+	int rc = trim_open_file(log_path, max_bytes, head_bytes, tail_bytes);
+	h2_probe_log_unlock();
+	return rc;
 }
