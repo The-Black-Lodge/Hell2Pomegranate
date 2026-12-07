@@ -27,7 +27,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
 - **Loading:** Hell2Pomegranate loads as a proxy of a bundled library. The game runs normally ([ADR 0001](adr/0001-load-via-proxy-dylib.md)).
 - **Hooking:** [frida-gum](https://github.com/frida/frida-gum) hooks game functions and SDL. The game is not killed for code signing.
-- **ImGui:** An overlay draws over the Metal frame. Toggle it with F10 after a save loads. You can change the key ([ADR 0002](adr/0002-imgui-overlay.md)).
+- **ImGui:** An overlay draws over the Metal frame. Toggle it with F10 after a save loads. You can change the key ([ADR 0002](adr/0002-imgui-overlay.md)). The overlay uses the macOS clipboard. It also loads a system font for Chinese and Cyrillic text.
 - **Lua:** Hell2Pomegranate uses the game's Lua state through sol2. It does not load a second Lua copy.
 - **Mods:** The Lua API comes from ReturnOfModdingBase and Hell2Modding sources, with macOS seams ([ADR 0003](adr/0003-borrow-upstream-lua-api.md)).
 - **Console:** An optional log window follows the loader log and the game output.
