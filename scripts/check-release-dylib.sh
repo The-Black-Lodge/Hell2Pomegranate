@@ -50,6 +50,29 @@ if [ "$archs" != "arm64" ]; then
 	exit 1
 fi
 
+id_name="$(/usr/bin/otool -l "$DYLIB" | /usr/bin/awk '
+	$1 == "cmd" && $2 == "LC_ID_DYLIB" { in_id = 1; next }
+	$1 == "cmd" { in_id = 0 }
+	in_id && $1 == "name" { print $2; exit }
+')"
+if [ "$id_name" != "@rpath/libsdkencryptedappticket.dylib" ]; then
+	echo "The install name is not @rpath/libsdkencryptedappticket.dylib." >&2
+	exit 1
+fi
+
+reexport="$(/usr/bin/otool -l "$DYLIB" | /usr/bin/awk '
+	$1 == "cmd" && $2 == "LC_REEXPORT_DYLIB" { in_re = 1; next }
+	$1 == "cmd" { in_re = 0 }
+	in_re && $1 == "name" { print $2; exit }
+')"
+case "$reexport" in
+	*libsdkencryptedappticket.orig.dylib) ;;
+	*)
+		echo "The dylib does not re-export the original library." >&2
+		exit 1
+		;;
+esac
+
 # Prefer LC_BUILD_VERSION minos; fall back to LC_VERSION_MIN_MACOSX.
 minos="$(/usr/bin/otool -l "$DYLIB" | /usr/bin/awk '
 	$1 == "cmd" && $2 == "LC_BUILD_VERSION" { in_build = 1; next }
@@ -65,6 +88,10 @@ if [ -z "$minos" ]; then
 fi
 if [ -z "$minos" ]; then
 	echo "The dylib has no minimum macOS version." >&2
+	exit 1
+fi
+if [ "$minos" != "13.3" ]; then
+	echo "The minimum macOS version must be 13.3 (found: ${minos})." >&2
 	exit 1
 fi
 

@@ -168,10 +168,25 @@ check "check-notices passes on the tree" 0 "check-notices: ok" "$REPO/scripts/ch
 # ---- Release package checks (Hell2Pomegranate #41 / #50). No game build; invented dylib only. ----
 VERSION="$(/usr/bin/sed -n 's/^#define HELL2POMEGRANATE_VERSION "\(.*\)"$/\1/p' "$REPO/src/core/version.h")"
 check "version.h has a SemVer string" 0 "" test -n "$VERSION"
+compile_release_dylib() { # SRC OUT [MINOS] [REEXPORT yes|no]
+	local src="$1" out="$2" minos="${3:-13.3}" reexport="${4:-yes}" dir
+	dir="$(dirname "$out")"
+	if [ "$reexport" = yes ]; then
+		printf 'int orig_probe(void) { return 1; }\n' > "$dir/orig.c"
+		/usr/bin/clang -dynamiclib -arch arm64 -mmacosx-version-min="$minos" \
+			-install_name @loader_path/libsdkencryptedappticket.orig.dylib \
+			-o "$dir/orig.dylib" "$dir/orig.c"
+		/usr/bin/clang -dynamiclib -arch arm64 -mmacosx-version-min="$minos" \
+			-install_name @rpath/libsdkencryptedappticket.dylib \
+			-Wl,-reexport_library,"$dir/orig.dylib" -o "$out" "$src"
+	else
+		/usr/bin/clang -dynamiclib -arch arm64 -mmacosx-version-min="$minos" \
+			-install_name @rpath/libsdkencryptedappticket.dylib -o "$out" "$src"
+	fi
+}
 mkdir release-stub
 printf 'const char hell2pomegranate_version[] = "%s";\nint hell2pomegranate_probe(void) { return 1; }\n' "$VERSION" > release-stub/stub.c
-check "compile a thin arm64 test dylib" 0 "" /usr/bin/clang -dynamiclib -arch arm64 \
-	-mmacosx-version-min=11.0 -o release-stub/libsdkencryptedappticket.dylib release-stub/stub.c
+check "compile a thin arm64 test dylib" 0 "" compile_release_dylib release-stub/stub.c release-stub/libsdkencryptedappticket.dylib
 check "ad-hoc sign the test dylib" 0 "" /usr/bin/codesign -s - --force release-stub/libsdkencryptedappticket.dylib
 check "check-release-dylib accepts a good stub" 0 "check-release-dylib: ok" \
 	"$REPO/scripts/check-release-dylib.sh" release-stub/libsdkencryptedappticket.dylib "$VERSION"
@@ -184,8 +199,7 @@ mkdir big-stub
 	print qq|"filler$_",\n| for 100000 .. 199999;
 	print qq|};\nint hell2pomegranate_probe(void) { return 1; }\n|;
 ' "$VERSION" > big-stub/stub.c
-check "compile a test dylib with many strings" 0 "" /usr/bin/clang -dynamiclib -arch arm64 \
-	-mmacosx-version-min=11.0 -o big-stub/libsdkencryptedappticket.dylib big-stub/stub.c
+check "compile a test dylib with many strings" 0 "" compile_release_dylib big-stub/stub.c big-stub/libsdkencryptedappticket.dylib
 check "ad-hoc sign the large test dylib" 0 "" /usr/bin/codesign -s - --force big-stub/libsdkencryptedappticket.dylib
 check "check-release-dylib finds the version in a dylib with many strings" 0 "check-release-dylib: ok" \
 	"$REPO/scripts/check-release-dylib.sh" big-stub/libsdkencryptedappticket.dylib "$VERSION"
@@ -199,6 +213,18 @@ check "check-release-dylib rejects a link" 1 "is a link" \
 printf 'not a mach-o' > release-stub/wrong-name.dylib
 check "check-release-dylib rejects a wrong file name" 1 "is not the Hell2Pomegranate library" \
 	"$REPO/scripts/check-release-dylib.sh" release-stub/wrong-name.dylib
+mkdir bad-minos
+printf 'int hell2pomegranate_probe(void) { return 1; }\n' > bad-minos/stub.c
+check "compile a dylib with the wrong minimum macOS" 0 "" compile_release_dylib bad-minos/stub.c bad-minos/libsdkencryptedappticket.dylib 11.0
+check "ad-hoc sign the old-minimum dylib" 0 "" /usr/bin/codesign -s - --force bad-minos/libsdkencryptedappticket.dylib
+check "check-release-dylib rejects the wrong minimum macOS" 1 "must be 13.3" \
+	"$REPO/scripts/check-release-dylib.sh" bad-minos/libsdkencryptedappticket.dylib
+mkdir bad-export
+printf 'int hell2pomegranate_probe(void) { return 1; }\n' > bad-export/stub.c
+check "compile a dylib with no re-export" 0 "" compile_release_dylib bad-export/stub.c bad-export/libsdkencryptedappticket.dylib 13.3 no
+check "ad-hoc sign the dylib with no re-export" 0 "" /usr/bin/codesign -s - --force bad-export/libsdkencryptedappticket.dylib
+check "check-release-dylib rejects a missing re-export" 1 "does not re-export" \
+	"$REPO/scripts/check-release-dylib.sh" bad-export/libsdkencryptedappticket.dylib
 
 # Invented frida-gum tree for LGPL package tests (no download).
 mkdir -p frida-stub
@@ -311,6 +337,16 @@ check "make-release needs a key" 1 "Give the release key" tool --version 9.9.9
 check "make-release does not change version.h without a terminal" 1 "has version $VERSION" tool --version 9.9.9 --key "$PWD/release-key"
 H2_RELEASE_TOOL_SELF_TEST=1 /usr/bin/perl "$REPO/make-release" < /dev/null > self-test 2>&1 || true
 check "make-release reads Git output without a line end" 0 "" /usr/bin/grep -qxE 'branch=\[[^]]*\]' self-test
+check "make-release compares a draft before it publishes" 0 "" /usr/bin/perl -e '
+	open my $fh, "<", $ARGV[0] or die $!;
+	local $/; my $text = <$fh>;
+	my $start = index $text, "Upload a draft";
+	my $download = index $text, q{'"'"'release'"'"', '"'"'download'"'"'}, $start;
+	my $edit = index $text, "--draft=false", $start;
+	my $data = index $text, "Publish the signed release data", $start;
+	exit 1 if $start < 0 || $download < $start || $edit < $download || $data < $edit;
+	exit 1 if $text =~ /--draft'"'"' if \$opt\{draft\}/;
+' "$REPO/make-release"
 check "make-release refuses wrong signed data" 1 "is not correct" \
 	/usr/bin/perl "$REPO/make-release" --dry-run --previous "$PWD/changed.signed" --allowed-signers "$PWD/test_signers" < /dev/null
 

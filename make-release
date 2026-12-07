@@ -1,5 +1,6 @@
 #!/usr/bin/perl
 # Builds, checks, and publishes one Hell2Pomegranate release, like make-release in h2macmods.
+# It uploads a draft, compares that draft with the built files, then publishes.
 # It publishes only after the maintainer tests the build in the game and confirms. It never reads a private key unless
 # the maintainer gives its path. It never deletes files.
 #
@@ -289,28 +290,30 @@ while (1) {
     }
 }
 
-# 7. Publish. Versions before 1.0.0 and test versions are pre-releases, as 0.1.0 is.
+# 7. Upload a draft. Versions before 1.0.0 and test versions are pre-releases, as 0.1.0 is.
 my $tag = "v$version";
-my @flags = ('--target', $commit, '--title', "Hell2Pomegranate $version", '--notes-file', $notes_file);
+my @flags = ('--target', $commit, '--title', "Hell2Pomegranate $version", '--notes-file', $notes_file, '--draft');
 push @flags, '--prerelease' if $type eq 'test' || $version =~ /\A0\./;
-push @flags, '--draft' if $opt{draft};
 run($GH, 'release', 'create', $tag, '--repo', $GITHUB_REPO, @flags, @assets);
+
+# 8. Download the draft and compare it with the built files.
+my $check = "$parent/downloaded";
+run($GH, 'release', 'download', $tag, '--repo', $GITHUB_REPO, '--dir', $check);
+for my $asset (@assets) {
+    my $name = File::Basename::basename($asset);
+    unless (-f "$check/$name" && !-l "$check/$name" && sha256_of("$check/$name") eq sha256_of($asset)) {
+        run($GH, 'release', 'delete', $tag, '--repo', $GITHUB_REPO, '--yes', '--cleanup-tag');
+        stop("The draft $name is not the same as the built file. The draft was deleted. Do not publish the release data.");
+    }
+}
+print "The published files are the same as the built files.\n";
 if ($opt{draft}) {
     print "Made the draft release $tag. The release data did not change. The files are in $out\n";
     exit 0;
 }
 
-# 8. Download the published files, and compare them with the built files.
-my $check = "$parent/downloaded";
-run($GH, 'release', 'download', $tag, '--repo', $GITHUB_REPO, '--dir', $check);
-for my $asset (@assets) {
-    my $name = File::Basename::basename($asset);
-    stop("The published $name is not the same as the built file. Do not publish the release data.")
-        unless -f "$check/$name" && !-l "$check/$name" && sha256_of("$check/$name") eq sha256_of($asset);
-}
-print "The published files are the same as the built files.\n";
-
-# 9. Publish the release data that h2macmods reads.
+# 9. Publish the release, then the release data that h2macmods reads.
+run($GH, 'release', 'edit', $tag, '--repo', $GITHUB_REPO, '--draft=false');
 write_file($LIST, read_file("$out/release-data.signed"));
 run($GIT, '-C', $REPO, 'commit', '--quiet', '-m', "Publish the signed release data for $version", '--',
     'release-data/hell2pomegranate.signed');
