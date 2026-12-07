@@ -172,6 +172,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/bink_rendering_tests.cpp
 	tests/unit/thread_frame_allocator_tests.cpp
 	tests/unit/text_buffers_tests.cpp
+	tests/unit/thing_set_location_tests.cpp
 	tests/unit/toml_tests.cpp
 
 
