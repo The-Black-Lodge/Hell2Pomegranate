@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.1.0` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.1.3` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
@@ -54,6 +54,11 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 - **Not yet:**
   - The three `rom.data` functions above raise "not yet supported on macOS".
   - `rom.mod_settings` is not in Hell2Modding releases yet.
+- **Not on Mac:**
+  - Crash reports and the bug reporter still run.
+  - The vanilla game log is not copied into the mod log.
+  - The Traditional Chinese line break correction is not ported.
+  - Vanilla debug keys are not forced on.
 
 ### Mod-specific patches
 
