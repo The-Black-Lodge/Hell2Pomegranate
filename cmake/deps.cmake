@@ -40,7 +40,9 @@ add_library(imgui STATIC
 	${imgui_SOURCE_DIR}/imgui_widgets.cpp
 	${imgui_SOURCE_DIR}/imgui_demo.cpp
 	${imgui_SOURCE_DIR}/backends/imgui_impl_metal.mm)
-target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR})
+target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/core)
+# Hell2Modding src/gui/imgui_config.hpp turns IM_ASSERT off. A Debug build must not stop the game.
+target_compile_definitions(imgui PUBLIC IMGUI_USER_CONFIG="hell2pomegranate_imconfig.h")
 set_source_files_properties(${imgui_SOURCE_DIR}/backends/imgui_impl_metal.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 target_compile_options(imgui PRIVATE -w)
 

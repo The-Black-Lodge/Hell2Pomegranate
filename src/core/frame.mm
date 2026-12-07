@@ -8,13 +8,37 @@
 //
 // The order inside a frame follows Hell2Modding gui::dx_on_tick (src/gui/gui.cpp:205-455): file-watcher
 // queue, always-draw callbacks, then (only while open) the main menu bar and the open-only callbacks.
+#import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <atomic>
 #include <cxxabi.h>
+#include <string>
 #include "imgui.h"
 #include "backends/imgui_impl_metal.h"
 #include "overlay.h"
+#include "overlay_font.h"
+
+// Hell2Modding src/gui/renderer.cpp:701-770 merges Chinese and Cyrillic glyphs.
+// Arial Unicode is a regular file on macOS and holds both ranges.
+static const char *k_overlay_font = "/System/Library/Fonts/Supplemental/Arial Unicode.ttf";
+
+static const char *overlay_clipboard_get(void *) {
+	@autoreleasepool {
+		NSString *text = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString];
+		static std::string copy;
+		copy = text ? text.UTF8String : "";
+		return copy.c_str();
+	}
+}
+
+static void overlay_clipboard_set(void *, const char *text) {
+	@autoreleasepool {
+		NSPasteboard *board = [NSPasteboard generalPasteboard];
+		[board clearContents];
+		[board setString:[NSString stringWithUTF8String:text ? text : ""] forType:NSPasteboardTypeString];
+	}
+}
 
 namespace {
 std::atomic<bool> g_open{false}; // set on the first frame from "Open GUI at startup" (Hell2Modding gui.cpp:31)
@@ -44,9 +68,20 @@ static bool init_imgui() {
 	ImGuiIO &io = ImGui::GetIO();
 	io.IniFilename = nullptr; // ImGui's own file code follows links; gui_prefs.cpp reads and writes imgui.ini instead
 	io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NavEnableKeyboard;
+	io.GetClipboardTextFn = overlay_clipboard_get;
+	io.SetClipboardTextFn = overlay_clipboard_set;
 	ImFontConfig cfg;
 	cfg.SizePixels = 13.0f * scale;
 	io.Fonts->AddFontDefault(&cfg);
+	if (h2_overlay_font_is_file(k_overlay_font)) {
+		cfg.MergeMode = true;
+		const float size = 13.0f * scale;
+		ImFont *chinese = io.Fonts->AddFontFromFileTTF(k_overlay_font, size, &cfg, io.Fonts->GetGlyphRangesChineseSimplifiedCommon());
+		ImFont *cyrillic = io.Fonts->AddFontFromFileTTF(k_overlay_font, size, &cfg, io.Fonts->GetGlyphRangesCyrillic());
+		logf_("overlay: system font for Chinese and Cyrillic: %s", (chinese && cyrillic) ? "added" : "not added");
+	} else {
+		logf_("overlay: system font for Chinese and Cyrillic was not found");
+	}
 	io.FontGlobalScale = 1.0f / scale;
 	ImGui::StyleColorsDark();
 	h2_gui_load_imgui_ini(); // Hell2Modding renderer.cpp:943 (imgui.ini in the Hell2Pomegranate folder)
