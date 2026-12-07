@@ -124,6 +124,50 @@ TEST("trim keeps the beginning and newest lines")
 	CHECK(text.size() < body.size());
 }
 
+TEST("trim keeps an open append handle on the named file")
+{
+	const auto folder = new_folder("probe-trim-open");
+	const auto log = folder / "probe-20240101-000000-3.log";
+	std::string body = "HEAD\n" + std::string(2000, 'a') + "\nTAIL\n";
+	write(log, body);
+	const int fd = open(log.c_str(), O_WRONLY | O_APPEND | O_NOFOLLOW);
+	CHECK(fd >= 0);
+	CHECK(h2_probe_log_trim(log.c_str(), 500, 100, 100) == 0);
+	const char after[] = "AFTER\n";
+	CHECK(write(fd, after, sizeof after - 1) == static_cast<ssize_t>(sizeof after - 1));
+	CHECK(close(fd) == 0);
+	const auto text = read(log);
+	CHECK(text.find("HEAD") != std::string::npos);
+	CHECK(text.find("TAIL") != std::string::npos);
+	CHECK(text.find("left out log lines") != std::string::npos);
+	CHECK(text.find("AFTER") != std::string::npos);
+	CHECK(text.size() < body.size() + sizeof after);
+}
+
+TEST("trim does not follow a link")
+{
+	const auto folder = new_folder("probe-trim-link");
+	const auto real = folder / "real.log";
+	const auto link = folder / "probe-20240101-000000-4.log";
+	const std::string body(2000, 'b');
+	write(real, body);
+	std::filesystem::create_symlink(real.filename(), link);
+	CHECK(h2_probe_log_trim(link.c_str(), 500, 100, 100) != 0);
+	CHECK(read(real) == body);
+}
+
+TEST("log trims continue after the first minute")
+{
+	CHECK(h2_probe_log_trim_due(5));
+	CHECK(h2_probe_log_trim_due(15));
+	CHECK(h2_probe_log_trim_due(60));
+	CHECK(h2_probe_log_trim_due(120));
+	CHECK(h2_probe_log_trim_due(3600));
+	CHECK(!h2_probe_log_trim_due(0));
+	CHECK(!h2_probe_log_trim_due(61));
+	CHECK(!h2_probe_log_trim_due(59));
+}
+
 TEST("cleanup ignores files it does not recognize and never removes the current log")
 {
 	const auto folder = new_folder("probe-safe");
