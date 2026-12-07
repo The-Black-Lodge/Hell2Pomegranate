@@ -1,6 +1,7 @@
 // Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/tethers.cpp @ a800697 (MIT, see
 // src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "tethers.hpp"
+#include "thing_set_location.h" // Hell2Pomegranate: vtable slot 16, not the base SetLocation
 
 // Hell2Pomegranate: the few hades_ida.hpp types tethers.cpp uses, not the whole header. Offsets checked in the Mac binary:
 // Thing::SetLocation reads/writes mLocation at 0x70; PhysicsSystem::OfInterest reads pPhysics at 0xB8 and the
@@ -83,8 +84,17 @@ namespace lua::hades::tethers
 	using SetLocationFn = void (*)(void *thing, Vectormath::Vector2 location);
 	static SetLocationFn g_set_location = nullptr;
 
+	static void set_location_via_vtable(void *thing, Vectormath::Vector2 location)
+	{
+		h2_thing_set_location(thing, location.mX, location.mY);
+	}
+
 	static void shift_location_via_set_location(void *thing, Vectormath::Vector2 delta)
 	{
+		if (!thing || !g_set_location)
+		{
+			return;
+		}
 		auto *t = static_cast<sgg::Thing_partial *>(thing);
 		g_set_location(thing, {t->mLocation.mX + delta.mX, t->mLocation.mY + delta.mY});
 	}
@@ -785,19 +795,11 @@ namespace lua::hades::tethers
 			return;
 		}
 
-		// Hell2Pomegranate: Thing::ShiftLocation is inlined on Mac (#4); shift_location_via_set_location rebuilds it from
-		// Thing::SetLocation(location + delta).
-		auto set_location_addr = big::hades2_symbol_to_address["sgg::Thing::SetLocation"];
-		if (set_location_addr)
-		{
-			g_set_location   = set_location_addr.as_func<void(void *, Vectormath::Vector2)>();
-			g_shift_location = shift_location_via_set_location;
-			LOG(INFO) << "Tethers: resolved SetLocation (for ShiftLocation)";
-		}
-		else
-		{
-			LOG(WARNING) << "Tethers: failed to resolve sgg::Thing::SetLocation - direct position updates disabled";
-		}
+		// Hell2Pomegranate: Thing::ShiftLocation is inlined on Mac. The game calls vtable slot 16
+		// (mac-symbol-map.md). Unit and Obstacle have their own SetLocation.
+		g_set_location   = set_location_via_vtable;
+		g_shift_location = shift_location_via_set_location;
+		LOG(INFO) << "Tethers: SetLocation uses vtable slot 16";
 
 		auto add_component_addr = big::hades2_symbol_to_address["sgg::Thing::AddComponent"];
 		if (add_component_addr)
