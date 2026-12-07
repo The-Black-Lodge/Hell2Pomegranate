@@ -4,10 +4,12 @@
 #include "console.h"
 // Logs to ~/Library/Logs/Hell2Pomegranate/probe-*.log (probe.log points at the current file)
 #include "probe_log.h"
+#include "crash_report.h"
 #include "version.h"
 #ifndef H2_GIT_COMMIT
 #define H2_GIT_COMMIT "unknown"
 #endif
+#include <CoreFoundation/CoreFoundation.h>
 #include <dispatch/dispatch.h>
 
 // So `strings` can show the version without starting the game.
@@ -38,11 +40,42 @@ void logf_(const char *fmt, ...) {
 	fputc('\n', g_logfile); fflush(g_logfile);
 }
 
-static void on_signal(int sig) {
-	// Not strictly async-signal-safe; good enough for a throwaway probe.
-	logf_("CRASH: signal %d (%s)", sig, strsignal(sig));
-	signal(sig, SIG_DFL);
-	raise(sig);
+// Crash reports (#81). Another crash handler (for example, the game's Backtrace.framework) can replace ours after
+// this constructor, so the hooks below check again at the main points of startup.
+static void check_crash_handlers(const char *when) {
+	int n = h2_crash_check_handlers();
+	h2_crash_check_terminate();
+	if (n) logf_("crash report: %d signal handlers were replaced before %s. They are installed again.", n, when);
+}
+
+static void cf_text(CFStringRef key, char *out, size_t cap) {
+	snprintf(out, cap, "unknown");
+	CFBundleRef bundle = CFBundleGetMainBundle();
+	CFTypeRef value = bundle ? CFBundleGetValueForInfoDictionaryKey(bundle, key) : NULL;
+	if (value && CFGetTypeID(value) == CFStringGetTypeID())
+		CFStringGetCString((CFStringRef)value, out, (CFIndex)cap, kCFStringEncodingUTF8);
+}
+
+static void install_crash_reports(const char *home, const char *log_dir, const char *log_path, const char *exe) {
+	char *mod_root = h2_format("%s/Library/Application Support/Hell2Pomegranate", home);
+	char *mod_log = h2_format("%s/Library/Application Support/Hell2Pomegranate/LogOutput.log", home);
+	h2_crash_set_folders(mod_root, log_dir);
+	h2_crash_set_logs(mod_log, log_path);
+
+	char game_version[64], game_build[64], system[512];
+	cf_text(CFSTR("CFBundleShortVersionString"), game_version, sizeof game_version);
+	cf_text(CFSTR("CFBundleVersion"), game_build, sizeof game_build);
+	h2_crash_system_info(system, sizeof system);
+	char *header = h2_format("Hell2Pomegranate: %s (commit %s)\nGame: %s (build %s)\n%sExecutable: %s\n",
+		HELL2POMEGRANATE_VERSION, H2_GIT_COMMIT, game_version, game_build, system, exe ? exe : "unknown");
+	if (header) h2_crash_set_header(header);
+
+	int n = h2_crash_install();
+	h2_crash_install_terminate();
+	logf_("crash report: %d signal handlers installed. Reports go in %s", n, mod_root ? mod_root : "the mod folder");
+	free(mod_root);
+	free(mod_log);
+	free(header);
 }
 
 static void on_exit_(void) { logf_("process exiting normally (atexit)"); }
@@ -138,8 +171,10 @@ static void on_app_update_enter(GumInvocationContext *ic, gpointer user_data) {
 	(void)ic; (void)user_data;
 	long n = __atomic_add_fetch(&g_frames, 1, __ATOMIC_RELAXED);
 	h2_overlay_app_tick();
-	if (n == 1)
+	if (n == 1) {
 		logf_("hook: first sgg::App::Update (thread %p)", (void *)pthread_self());
+		check_crash_handlers("the first sgg::App::Update");
+	}
 }
 
 // sgg::ScriptManager::Update is inlined into sgg::World::Update(float) on Mac. The inlined block
@@ -161,8 +196,11 @@ static void hook_World_Update(void *world_ptr, float elapsed) {
 	const uint8_t *world = world_ptr;
 	if (world && (world[0] & 1) && !(g_lua_interface && !*g_lua_interface)) {
 		long n = __atomic_add_fetch(&g_world_updates, 1, __ATOMIC_RELAXED);
-		if (n == 1) logf_("hook: first script-running sgg::World::Update (thread %p, lua_State %p)", (void *)pthread_self(),
-			g_lua_interface ? *g_lua_interface : NULL);
+		if (n == 1) {
+			logf_("hook: first script-running sgg::World::Update (thread %p, lua_State %p)", (void *)pthread_self(),
+				g_lua_interface ? *g_lua_interface : NULL);
+			check_crash_handlers("the first sgg::World::Update");
+		}
 		h2_overlay_build_frame();
 	}
 	orig_World_Update(world_ptr, elapsed);
@@ -176,6 +214,7 @@ static void on_main_enter(GumInvocationContext *ic, gpointer user_data) {
 	static int booted;
 	if (booted++) return;
 	logf_("hook: main() entered, booting the Lua layer");
+	check_crash_handlers("main()");
 	h2_rom_boot();
 }
 
@@ -277,6 +316,8 @@ __attribute__((constructor)) static void hell2pomegranate_probe_init(void) {
 	if (exe && _NSGetExecutablePath(exe, &sz) != 0) { free(exe); exe = NULL; }
 	logf_("==== Hell2Pomegranate loader %s (commit %s) ====", HELL2POMEGRANATE_VERSION, H2_GIT_COMMIT);
 	logf_("executable: %s", exe ? exe : "cannot read the path");
+	// First, so that a crash in the rest of startup also makes a report.
+	install_crash_reports(home ? home : "/tmp", dir ? dir : "", path, exe);
 	free(exe);
 	logf_("arch: %s", 
 #if defined(__arm64__)
@@ -298,8 +339,6 @@ __attribute__((constructor)) static void hell2pomegranate_probe_init(void) {
 	int prot_rc = rx == MAP_FAILED ? -1 : mprotect(rx, 16384, PROT_READ | PROT_EXEC);
 	logf_("anon RW->RX mprotect: %s", prot_rc == 0 ? "succeeded" : strerror(errno));
 
-	int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGFPE, SIGTRAP};
-	for (unsigned i = 0; i < sizeof sigs / sizeof *sigs; i++) signal(sigs[i], on_signal);
 	atexit(on_exit_);
 
 	// Heartbeats prove the game got past launch and its main run loop is alive.
@@ -308,6 +347,7 @@ __attribute__((constructor)) static void hell2pomegranate_probe_init(void) {
 		int s = marks[i];
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)s * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 			logf_("heartbeat: main queue alive at +%ds, %u images loaded", s, _dyld_image_count());
+			check_crash_handlers("a heartbeat");
 			if (path) h2_probe_log_trim(path, H2_PROBE_MAX_ONE, H2_PROBE_HEAD, H2_PROBE_TAIL);
 		});
 	}

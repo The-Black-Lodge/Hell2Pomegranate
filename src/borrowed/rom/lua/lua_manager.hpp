@@ -5,6 +5,7 @@
 #include "lua_module.hpp"
 #include "module_info.hpp"
 #include "rom/rom.hpp"
+#include "crash_report.h" // Hell2Pomegranate: crash reports (#81)
 
 #include <ankerl/unordered_dense.h>
 #include <file_manager/folder.hpp>
@@ -319,9 +320,11 @@ namespace big
 			{
 				m_modules_loading_order.push_back(module->guid());
 			}
+			update_crash_mod_list(); // Hell2Pomegranate: crash reports (#81)
 
 			for (const auto& module : m_modules)
 			{
+				h2_crash_note_lua(module->guid().c_str(), "on_all_mods_loaded callback"); // Hell2Pomegranate (#81)
 				for (const auto& cb : module->m_data.m_on_all_mods_loaded_callbacks)
 				{
 					cb();
@@ -332,6 +335,8 @@ namespace big
 		}
 
 		void unload_all_modules();
+		// Hell2Pomegranate: gives the crash report the loaded mods and their versions (#81). Call with m_module_lock.
+		void update_crash_mod_list();
 
 		inline auto get_module_count() const
 		{

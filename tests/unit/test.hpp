@@ -25,6 +25,9 @@ namespace h2test
 	// Folder names that often cause problems, including both ways of storing an accented letter.
 	const std::vector<std::string>& special_names();
 
+	// Runs one case of crash_report_tests.cpp in a child process. It crashes on purpose.
+	int crash_child(int argc, char** argv);
+
 	struct add
 	{
 		add(const char* name, std::function<void()> run)

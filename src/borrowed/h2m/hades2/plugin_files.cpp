@@ -5,6 +5,7 @@
 // the fsGetFilesWithExtension listing hook and the BinkOpen hook, for packages (.pkg / .pkg_manifest), granny (.gpk),
 // maps (.map_text / .thing_bin), voice-over (.fsb / .txt), movies (.bik / .bik_atlas) and the SJSON overlay.
 #include "hell2pomegranate/game_path.hpp" // Hell2Pomegranate
+#include "crash_report.h"                   // Hell2Pomegranate: crash reports (#81)
 #include "hades2/plugin_file_registry.hpp"
 #include "sjson_overlay.hpp"
 
@@ -729,7 +730,9 @@ void h2_init_plugin_files()
 		LOG(ERROR) << message;
 		Logger::FlushQueue();
 
-		// Hell2Pomegranate: no MessageBoxW/TerminateProcess; the message is logged and flushed above, then abort.
+		// Hell2Pomegranate: no MessageBoxW/TerminateProcess; the message is logged and flushed above, a crash report is
+		// written (#81), then abort.
+		h2_crash_report_event("Stop", message.c_str(), nullptr);
 		std::abort();
 	}
 

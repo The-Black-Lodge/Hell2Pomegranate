@@ -14,6 +14,7 @@
 #include "directory_watcher/directory_watcher.hpp"
 #include "file_manager/file_manager.hpp"
 #include "logger/logger.hpp"
+#include "hell2pomegranate/crash_lua.hpp" // Hell2Pomegranate: crash reports (#81)
 #include "string/string.hpp"
 
 #include <deque>
@@ -253,6 +254,8 @@ namespace big
 
 			if (entered)
 			{
+				std::scoped_lock modules(m_module_lock);
+				update_crash_mod_list(); // Hell2Pomegranate: a reload can change a version (#81)
 				m_to_reload_duplicate_checker.clear();
 				m_to_reload_duplicate_checker_2.clear();
 			}
@@ -357,6 +360,8 @@ namespace big
 			LOG(ERROR) << "error message: " << msg;
 		}
 		Logger::FlushQueue();
+		// Hell2Pomegranate: write a crash report (#81). This handler does not get the lua_State, so no traceback.
+		h2_crash_report_lua_panic(nullptr, maybe_msg ? maybe_msg->c_str() : nullptr);
 
 		// When this function exits, Lua will exhibit default behavior and abort()
 	}
@@ -632,6 +637,10 @@ namespace big
 
 		for (const auto& module : m_modules)
 		{
+			if (!module->m_data.m_always_draw_independent_gui.empty())
+			{
+				h2_crash_note_lua(module->guid().c_str(), "GUI (always drawn)"); // Hell2Pomegranate (#81)
+			}
 			for (const auto& element : module->m_data.m_always_draw_independent_gui)
 			{
 				element->draw();
@@ -645,6 +654,10 @@ namespace big
 
 		for (const auto& module : m_modules)
 		{
+			if (!module->m_data.m_independent_gui.empty())
+			{
+				h2_crash_note_lua(module->guid().c_str(), "GUI"); // Hell2Pomegranate (#81)
+			}
 			for (const auto& element : module->m_data.m_independent_gui)
 			{
 				element->draw();
@@ -654,6 +667,26 @@ namespace big
 
 	// Hell2Pomegranate: the dynamic-hook dispatch functions (dynamic_hook_*_callbacks, to_lua, get_existing_dynamic_hook)
 	// are cut: rom.memory dynamic hooks are an Unsupported API on macOS (ADR 0003).
+
+	// Hell2Pomegranate: crash reports (#81).
+	void lua_manager::update_crash_mod_list()
+	{
+		std::string text;
+		for (const auto& module : m_modules)
+		{
+			text += module->guid() + " " + module->manifest().version_number;
+			if (module->m_error_count)
+			{
+				text += std::format(" ({} errors)", module->m_error_count);
+			}
+			text += "\n";
+		}
+		if (text.empty())
+		{
+			text = "(no mods are loaded)\n";
+		}
+		h2_crash_set_mod_list(text.c_str());
+	}
 
 	void lua_manager::unload_module(const std::string& module_guid)
 	{

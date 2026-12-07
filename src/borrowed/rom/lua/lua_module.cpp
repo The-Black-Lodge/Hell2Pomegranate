@@ -146,6 +146,7 @@ namespace big
 		m_error_count = 0;
 
 		LOG(INFO) << "Loading " << m_info.m_guid_with_version;
+		h2_crash_note_lua(m_info.m_guid_with_version.c_str(), "main.lua, loading"); // Hell2Pomegranate: crash reports (#81)
 
 		auto result = state.safe_script_file(m_info.m_path.string(), m_env, &sol::script_pass_on_error, sol::load_mode::text);
 

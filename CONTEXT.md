@@ -67,3 +67,9 @@ _Avoid_: native mod, DLL mod
 **Mod installer**:
 The Terminal app in its own repository that installs Hell2Pomegranate from its GitHub release, and Thunderstore mods with their dependencies. Hell2Pomegranate takes the place of the Hell2Modding dependency. It warns about Windows-native mods.
 _Avoid_: mod manager, package manager
+
+### When the game stops
+
+**Crash report**:
+A text file that Hell2Pomegranate writes when the game crashes or stops because of an error. Its name is `crash-YYYYMMDD-HHMMSS-<pid>.txt`, and it is in the mod folder. There is one report for each game start that crashes. Hell2Pomegranate never removes or changes a report.
+_Avoid_: dump, crash log

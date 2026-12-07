@@ -12,6 +12,7 @@
 #include "discord/discord_presence.hpp"
 #include "hell2pomegranate/gui_prefs.hpp"
 #include "input/hotkey.hpp"
+#include "crash_report.h"
 #include "mod_state.h"
 #include "overlay.h"
 #include "version.h"
@@ -148,6 +149,9 @@ static void rom_boot()
 	config::init_general();
 
 	static auto logger_instance = std::make_unique<logger>("hell2pomegranate", g_file_manager.get_project_file("./LogOutput.log"));
+	// The mod folder can be moved with rom_modding_root_folder, so use the real one now (#81).
+	h2_crash_set_folders(paths::get_project_root_folder().c_str(), nullptr);
+	h2_crash_set_logs(g_file_manager.get_project_file("./LogOutput.log").get_path().c_str(), nullptr);
 
 	// Hell2Modding src/main.cpp:3318-3324: join AsyncLogger's worker before static destruction. Without it the
 	// singleton's joinable std::thread is destroyed at exit, which calls std::terminate (#17).
@@ -162,6 +166,7 @@ static void rom_boot()
 	LOG(INFO) << rom::g_project_name;
 	LOGF(INFO, "Hell2Pomegranate {} (commit {}) - macOS loader for Hades II (Hell2Modding identity {})",
 		HELL2POMEGRANATE_VERSION, H2_GIT_COMMIT, big::version::VERSION_NUMBER);
+	LOG(INFO) << "Crash reports go in " << paths::get_project_root_folder().string() << " (crash-*.txt)";
 	Logger::FlushQueue();
 
 	static hooking hooking_instance;

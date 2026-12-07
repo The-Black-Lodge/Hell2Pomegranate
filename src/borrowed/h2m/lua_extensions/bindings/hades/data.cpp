@@ -12,6 +12,7 @@
 #include "sjson_overlay.hpp"
 
 #include <hell2pomegranate/mod_path.hpp>
+#include "crash_report.h" // Hell2Pomegranate: crash reports (#81)
 
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
@@ -389,7 +390,9 @@ namespace lua::hades::data
 									const auto message = ss.str();
 									LOG(ERROR) << message;
 									Logger::FlushQueue();
-									// Hell2Pomegranate: no MessageBoxA/TerminateProcess; the error is logged and flushed above, then abort.
+									// Hell2Pomegranate: no MessageBoxA/TerminateProcess; the error is logged and flushed above, a crash
+									// report is written (#81), then abort.
+									h2_crash_report_event("Stop", message.c_str(), nullptr);
 									std::abort();
 								}
 
