@@ -22,17 +22,17 @@ static int hook_ok(const char *hook)
 }
 
 int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix, const char *version, const char *mods,
-                        const char *hook)
+                        const char *hook, const char *reason)
 {
 	if (!buf || buf_size < 32 || !version || !mods_ok(mods))
 	{
 		return -1;
 	}
-	if (hook && !hook_ok(hook))
+	if (hook && (!hook_ok(hook) || strcmp(mods, "failed") != 0))
 	{
 		return -1;
 	}
-	if (hook && strcmp(mods, "failed") != 0)
+	if (reason && (!hook_ok(reason) || strcmp(mods, "off") != 0))
 	{
 		return -1;
 	}
@@ -41,11 +41,17 @@ int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix
 	{
 		return -1;
 	}
-	const int n = hook
-	                  ? snprintf(buf, buf_size, "hell2pomegranate-state pid=%d start_unix=%lld version=%s mods=%s hook=%s",
-	                             (int)pid, (long long)start_unix, version, mods, hook)
-	                  : snprintf(buf, buf_size, "hell2pomegranate-state pid=%d start_unix=%lld version=%s mods=%s", (int)pid,
-	                             (long long)start_unix, version, mods);
+	char extra[96] = "";
+	if (hook)
+	{
+		snprintf(extra, sizeof extra, " hook=%s", hook);
+	}
+	else if (reason)
+	{
+		snprintf(extra, sizeof extra, " reason=%s", reason);
+	}
+	const int n = snprintf(buf, buf_size, "hell2pomegranate-state pid=%d start_unix=%lld version=%s mods=%s%s", (int)pid,
+	                       (long long)start_unix, version, mods, extra);
 	if (n < 0 || (size_t)n >= buf_size)
 	{
 		return -1;
@@ -53,10 +59,10 @@ int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix
 	return 0;
 }
 
-void h2_log_mod_state(pid_t pid, time_t start_unix, const char *version, const char *mods, const char *hook)
+void h2_log_mod_state(pid_t pid, time_t start_unix, const char *version, const char *mods, const char *hook, const char *reason)
 {
 	char line[256];
-	if (h2_format_mod_state(line, sizeof line, pid, start_unix, version, mods, hook) == 0)
+	if (h2_format_mod_state(line, sizeof line, pid, start_unix, version, mods, hook, reason) == 0)
 	{
 		logf_("%s", line);
 	}

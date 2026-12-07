@@ -13,10 +13,13 @@
 #include "hell2pomegranate/gui_prefs.hpp"
 #include "input/hotkey.hpp"
 #include "crash_report.h"
+#include "console.h"
+#include "game_build.h"
 #include "mod_state.h"
 #include "overlay.h"
 #include "version.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <unistd.h>
@@ -127,8 +130,9 @@ std::recursive_mutex& h2_lua_mutex()
 }
 
 static time_t g_boot_start_unix = 0;
+static int g_final_state = 0;
 
-static void log_mod_state(const char* mods)
+static void log_mod_state(const char* mods, const char* reason)
 {
 	const char* hook = nullptr;
 	if (mods && std::strcmp(mods, "on") == 0 && h2_failed_required_hook())
@@ -138,11 +142,16 @@ static void log_mod_state(const char* mods)
 	if (mods && std::strcmp(mods, "failed") == 0)
 	{
 		hook = h2_failed_required_hook();
+		reason = nullptr;
 	}
-	h2_log_mod_state(getpid(), g_boot_start_unix ? g_boot_start_unix : time(nullptr), HELL2POMEGRANATE_VERSION, mods, hook);
+	h2_log_mod_state(getpid(), g_boot_start_unix ? g_boot_start_unix : time(nullptr), HELL2POMEGRANATE_VERSION, mods, hook, reason);
 	if (hook)
 	{
 		logf_("rom: required hook failed: %s", hook);
+	}
+	if (mods && std::strcmp(mods, "unknown") != 0)
+	{
+		g_final_state = 1;
 	}
 }
 
@@ -154,9 +163,25 @@ static void rom_boot()
 	{
 		// Keep the old line for older log readers; the state line is authoritative for h2macmods.
 		logf_("rom: disabled by rom_enabled (environment or argument)");
-		log_mod_state("off");
+		log_mod_state("off", nullptr);
 		return;
 	}
+
+	// ADR 0007: an untested game build keeps mods off unless the player allows it.
+	char* game_version = h2_copy_game_short_version();
+	const char* home = getenv("HOME");
+	char* cfg = h2_format("%s/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg", home ? home : "/tmp");
+	const int block = h2_untested_build_blocks_mods(game_version, cfg);
+	if (block)
+	{
+		logf_("rom: game build %s is not tested. Mods stay off.", game_version ? game_version : "unknown");
+		log_mod_state("off", "untested-game");
+		free(game_version);
+		free(cfg);
+		return;
+	}
+	free(game_version);
+	free(cfg);
 
 	// Lua API: Namespace
 	// Name: rom
@@ -232,14 +257,14 @@ static void rom_boot()
 extern "C" void h2_rom_boot(void)
 {
 	g_boot_start_unix = time(nullptr);
-	log_mod_state("unknown");
+	log_mod_state("unknown", nullptr);
 	try
 	{
 		rom_boot();
-		// When mods were disabled, rom_boot already wrote mods=off. Otherwise boot finished with mods on.
-		if (rom::is_rom_enabled())
+		// When mods were disabled or the game build is not tested, rom_boot already wrote mods=off.
+		if (rom::is_rom_enabled() && !g_final_state)
 		{
-			log_mod_state("on");
+			log_mod_state("on", nullptr);
 		}
 		// boot done alone must not mean mods are on; readers use the state line.
 		logf_("rom: boot done");
@@ -247,12 +272,12 @@ extern "C" void h2_rom_boot(void)
 	catch (const std::exception& e)
 	{
 		logf_("rom: boot failed: %s", e.what());
-		log_mod_state("failed");
+		log_mod_state("failed", nullptr);
 	}
 	catch (...)
 	{
 		logf_("rom: boot failed: unknown exception");
-		log_mod_state("failed");
+		log_mod_state("failed", nullptr);
 	}
 	Logger::FlushQueue();
 }
