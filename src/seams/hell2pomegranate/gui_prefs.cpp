@@ -7,8 +7,12 @@
 #include "input/hotkey.hpp"
 #include "input/win32_keys.hpp"
 
+#include <cerrno>
+#include <fcntl.h>
 #include <fstream>
 #include <memory>
+#include <sstream>
+#include <unistd.h>
 
 // clang-format off
 #include <AsyncLogger/Logger.hpp>
@@ -45,6 +49,54 @@ namespace h2gui
 		return result;
 	}
 
+	static bool replace_file_text(const std::filesystem::path& path, const std::string& text)
+	{
+		// Write a new file in the same folder, then rename it over the target.
+		// An open reader keeps the previous file. A link is not replaced.
+		if (path.empty() || !h2_can_replace_file(path))
+		{
+			return false;
+		}
+		const auto temp = path.string() + ".tmp." + std::to_string(getpid());
+		const int fd = open(temp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
+		if (fd < 0)
+		{
+			return false;
+		}
+		const char *bytes = text.data();
+		size_t left = text.size();
+		bool ok = true;
+		while (left > 0)
+		{
+			const ssize_t wrote = write(fd, bytes, left);
+			if (wrote < 0)
+			{
+				if (errno == EINTR)
+				{
+					continue;
+				}
+				ok = false;
+				break;
+			}
+			bytes += wrote;
+			left -= static_cast<size_t>(wrote);
+		}
+		if (ok && fsync(fd) != 0)
+		{
+			ok = false;
+		}
+		if (close(fd) != 0)
+		{
+			ok = false;
+		}
+		if (!ok || rename(temp.c_str(), path.c_str()) != 0)
+		{
+			unlink(temp.c_str());
+			return false;
+		}
+		return true;
+	}
+
 	bool write_prefs(const std::filesystem::path& path, const toml::table& table)
 	{
 		// An ofstream follows links, so refuse a path that is a link or not a regular file.
@@ -53,14 +105,19 @@ namespace h2gui
 			LOG(WARNING) << "Hell2Pomegranate will not replace " << path.string() << " because it is a link or not a regular file.";
 			return false;
 		}
-		std::ofstream file_stream(path, std::ios::out | std::ios::trunc);
-		if (!file_stream.is_open())
+		std::ostringstream text;
+		text << table;
+		if (!text)
 		{
 			LOG(WARNING) << "Cannot save " << path.string();
 			return false;
 		}
-		file_stream << table;
-		return file_stream.good();
+		if (!replace_file_text(path, text.str()))
+		{
+			LOG(WARNING) << "Cannot save " << path.string();
+			return false;
+		}
+		return true;
 	}
 
 	bool read_text_file(const std::filesystem::path& path, std::string& text)
@@ -81,17 +138,7 @@ namespace h2gui
 
 	bool write_text_file(const std::filesystem::path& path, const std::string& text)
 	{
-		if (path.empty() || !h2_can_replace_file(path))
-		{
-			return false;
-		}
-		std::ofstream file(path, std::ios::out | std::ios::trunc | std::ios::binary);
-		if (!file.is_open())
-		{
-			return false;
-		}
-		file << text;
-		return file.good();
+		return replace_file_text(path, text);
 	}
 
 	bool get_bool(const toml::table& table, const char* name, bool default_value)

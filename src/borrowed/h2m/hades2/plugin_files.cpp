@@ -139,14 +139,15 @@ static void* hook_BinkOpen(const char* filename, unsigned int flags)
 
 				char prev_cwd[PATH_MAX];
 				const bool have_cwd = getcwd(prev_cwd, sizeof(prev_cwd)) != nullptr;
-
-				if (chdir(parent_dir.c_str()) == 0)
+				// Do not chdir when the old folder cannot be saved. That would leave the game in the bik folder.
+				if (!have_cwd)
+				{
+					LOG(WARNING) << "getcwd failed, so the bik file was not opened from its folder";
+				}
+				else if (chdir(parent_dir.c_str()) == 0)
 				{
 					void* result = big::g_hooking->get_original<hook_BinkOpen>()(bik_name_only.c_str(), flags);
-					if (have_cwd)
-					{
-						chdir(prev_cwd);
-					}
+					chdir(prev_cwd);
 					if (result)
 					{
 						return result;

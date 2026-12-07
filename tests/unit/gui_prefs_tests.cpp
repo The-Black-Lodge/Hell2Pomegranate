@@ -8,7 +8,9 @@
 #include "input/win32_keys.hpp"
 #include "lua/bindings/imgui_window.hpp"
 
+#include <fcntl.h>
 #include <imgui_internal.h>
+#include <unistd.h>
 
 using namespace h2test;
 namespace fs = std::filesystem;
@@ -56,6 +58,17 @@ TEST("GUI settings: write does not follow links")
 	fs::create_directory(folder / "dir.cfg");
 	CHECK(!h2gui::write_prefs(folder / "dir.cfg", table));
 	CHECK(!h2gui::write_prefs(fs::path(), table));
+
+	const auto kept = folder / "kept.cfg";
+	write(kept, "old = true\n");
+	const int fd = open(kept.c_str(), O_RDONLY);
+	CHECK(fd >= 0);
+	CHECK(h2gui::write_prefs(kept, table));
+	CHECK(read(kept).find("onboarded") != std::string::npos);
+	char old_text[32] = {};
+	CHECK(read(fd, old_text, sizeof old_text - 1) > 0);
+	CHECK(std::string(old_text).find("old") != std::string::npos);
+	CHECK(close(fd) == 0);
 }
 
 TEST("GUI settings: toggle key checks")
