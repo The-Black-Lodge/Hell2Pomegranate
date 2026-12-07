@@ -168,6 +168,15 @@ check "check-notices passes on the tree" 0 "check-notices: ok" "$REPO/scripts/ch
 # ---- Release package checks (Hell2Pomegranate #41 / #50). No game build; invented dylib only. ----
 VERSION="$(/usr/bin/sed -n 's/^#define HELL2POMEGRANATE_VERSION "\(.*\)"$/\1/p' "$REPO/src/core/version.h")"
 check "version.h has a SemVer string" 0 "" test -n "$VERSION"
+check "details.md names the same version" 0 "" /usr/bin/perl -e '
+	open my $dh, "<", $ARGV[0] or die $!;
+	local $/; my $doc = <$dh>;
+	open my $hh, "<", $ARGV[1] or die $!;
+	my $code = <$hh>;
+	my ($want) = $code =~ /#define HELL2POMEGRANATE_VERSION "([^"]+)"/;
+	my ($got) = $doc =~ /\*\*Version:\*\* `([^`]+)`/;
+	die "details has $got and version.h has $want\n" if !defined $got || !defined $want || $got ne $want;
+' "$REPO/docs/details.md" "$REPO/src/core/version.h"
 compile_release_dylib() { # SRC OUT [MINOS] [REEXPORT yes|no]
 	local src="$1" out="$2" minos="${3:-13.3}" reexport="${4:-yes}" dir
 	dir="$(dirname "$out")"
