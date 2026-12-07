@@ -97,6 +97,7 @@ The build does not upload a game library. It does not change mods or saves by it
 - Long paths: a replacement game file path has a maximum of 511 bytes. Longer paths are skipped. The log gives the reason.
 - Special characters: if the log folder path has a control character, the console does not open. The game still starts.
 - Logs: each start writes `~/Library/Logs/Hell2Pomegranate/probe-YYYYMMDD-HHMMSS-<pid>.log`. `probe.log` links to the current file. Hell2Pomegranate keeps the 10 newest starts. `~/Library/Application Support/Hell2Pomegranate/LogOutput.log` is the mod loader log. Lovely uses `lovely.log` and `lovely_dump/` in the same folder.
+- Untested game: mods stay off. The tested list is in `src/core/game_build.c`. To allow mods, set `Allow Untested Build = true` under `[Game]` in `Hell2Pomegranate-General.cfg`.
 
 ## If the game crashes
 
@@ -168,7 +169,7 @@ Use `./make-release` in a terminal. It does the same steps as `make-release` in 
 3. The tool shows the newest release and the next versions. Push Enter for the patch version, or type 2 for minor or 3 for major. Type y to confirm.
 4. If `src/core/version.h` has a different version, the tool sets the version, and commits and pushes it.
 5. The tool runs the tests and `scripts/make-release.sh`. The release data keeps all earlier releases and gets a higher number.
-6. Close the game. Type y to install the exact release file. Then start the game, load a save, and test some mods. Type y if the build works.
+6. Close the game. Type y to install the exact release file. Then start the game, load a save, and test some mods. Type y if the build works. If the game version is new, add it to `src/core/game_build.c`.
 7. Read the release notes. Type `e` to change them, `y` to publish, or `n` to stop.
 8. The tool makes the GitHub release `vVERSION` with the dylib, its `.sha256` file, and the LGPL source zip. Versions before 1.0.0 and test versions are pre-releases.
 9. The tool downloads the published files and compares them with the built files. Then it commits and pushes `release-data/hell2pomegranate.signed`. h2macmods reads this file to find and check releases.
