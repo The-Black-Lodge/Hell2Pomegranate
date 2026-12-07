@@ -12,7 +12,8 @@ namespace big
 	// Implemented in hooking.cpp on frida-gum. Installs detour on target and stores the function it must call next in
 	// *original. A second detour on the same target is chained in front of the first (as PolyHook stacks detours
 	// upstream): calls go new detour -> previous detour -> the game's function.
-	void h2_install_replacement(const std::string& name, void* target, void* detour, void** original);
+	// Returns true when the detour is installed. If a chained replace fails, the previous detour is put back.
+	bool h2_install_replacement(const std::string& name, void* target, void* detour, void** original);
 
 	class hooking
 	{

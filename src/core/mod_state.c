@@ -10,9 +10,29 @@ static int mods_ok(const char *mods)
 	return mods && (!strcmp(mods, "unknown") || !strcmp(mods, "on") || !strcmp(mods, "off") || !strcmp(mods, "failed"));
 }
 
-int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix, const char *version, const char *mods)
+static int hook_ok(const char *hook)
+{
+	if (!hook || !hook[0]) return 0;
+	for (const char *p = hook; *p; p++)
+	{
+		const unsigned char c = (unsigned char)*p;
+		if (c <= 32 || c == 127) return 0;
+	}
+	return 1;
+}
+
+int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix, const char *version, const char *mods,
+                        const char *hook)
 {
 	if (!buf || buf_size < 32 || !version || !mods_ok(mods))
+	{
+		return -1;
+	}
+	if (hook && !hook_ok(hook))
+	{
+		return -1;
+	}
+	if (hook && strcmp(mods, "failed") != 0)
 	{
 		return -1;
 	}
@@ -21,8 +41,11 @@ int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix
 	{
 		return -1;
 	}
-	const int n = snprintf(buf, buf_size, "hell2pomegranate-state pid=%d start_unix=%lld version=%s mods=%s", (int)pid,
-	                       (long long)start_unix, version, mods);
+	const int n = hook
+	                  ? snprintf(buf, buf_size, "hell2pomegranate-state pid=%d start_unix=%lld version=%s mods=%s hook=%s",
+	                             (int)pid, (long long)start_unix, version, mods, hook)
+	                  : snprintf(buf, buf_size, "hell2pomegranate-state pid=%d start_unix=%lld version=%s mods=%s", (int)pid,
+	                             (long long)start_unix, version, mods);
 	if (n < 0 || (size_t)n >= buf_size)
 	{
 		return -1;
@@ -30,11 +53,40 @@ int h2_format_mod_state(char *buf, size_t buf_size, pid_t pid, time_t start_unix
 	return 0;
 }
 
-void h2_log_mod_state(pid_t pid, time_t start_unix, const char *version, const char *mods)
+void h2_log_mod_state(pid_t pid, time_t start_unix, const char *version, const char *mods, const char *hook)
 {
 	char line[256];
-	if (h2_format_mod_state(line, sizeof line, pid, start_unix, version, mods) == 0)
+	if (h2_format_mod_state(line, sizeof line, pid, start_unix, version, mods, hook) == 0)
 	{
 		logf_("%s", line);
 	}
+}
+
+const char *h2_required_hook_name(const char *install_name)
+{
+	if (!install_name) return NULL;
+	if (!strcmp(install_name, "ScriptManager_Load") || !strcmp(install_name, "sgg::ScriptManager::Load")
+	    || !strcmp(install_name, "ScriptManager::Load"))
+	{
+		return "ScriptManager::Load";
+	}
+	if (!strcmp(install_name, "lua_pcallk")) return "lua_pcallk";
+	if (!strcmp(install_name, "luaL_loadbufferx")) return "luaL_loadbufferx";
+	if (!strcmp(install_name, "sgg::ScriptManager::InitLua") || !strcmp(install_name, "InitLua")) return "InitLua";
+	if (!strcmp(install_name, "sgg::World::Update") || !strcmp(install_name, "World::Update")) return "World::Update";
+	return NULL;
+}
+
+static char g_failed_hook[64];
+
+void h2_note_required_hook(const char *install_name, int ok)
+{
+	const char *name = h2_required_hook_name(install_name);
+	if (!name || ok || g_failed_hook[0]) return;
+	snprintf(g_failed_hook, sizeof g_failed_hook, "%s", name);
+}
+
+const char *h2_failed_required_hook(void)
+{
+	return g_failed_hook[0] ? g_failed_hook : NULL;
 }

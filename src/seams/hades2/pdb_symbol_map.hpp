@@ -7,6 +7,7 @@
 
 #include "memory/gm_address.hpp"
 
+#include <mutex>
 #include <string>
 #include <unordered_map>
 
@@ -16,13 +17,20 @@ namespace big
 	{
 		std::unordered_map<std::string, gmAddress> m_map;
 		bool m_loaded = false;
+		std::mutex m_mutex;
 
 		void load_if_needed();
 
-		gmAddress& operator[](const std::string& name)
+		// A missing name returns a zero address and does not add an entry.
+		gmAddress operator[](const std::string& name)
 		{
 			load_if_needed();
-			return m_map[name];
+			const auto found = m_map.find(name);
+			if (found == m_map.end())
+			{
+				return {};
+			}
+			return found->second;
 		}
 
 		bool contains(const std::string& name)

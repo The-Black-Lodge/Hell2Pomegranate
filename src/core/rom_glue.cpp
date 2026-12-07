@@ -17,6 +17,7 @@
 #include "overlay.h"
 #include "version.h"
 
+#include <cstring>
 #include <ctime>
 #include <unistd.h>
 
@@ -129,7 +130,20 @@ static time_t g_boot_start_unix = 0;
 
 static void log_mod_state(const char* mods)
 {
-	h2_log_mod_state(getpid(), g_boot_start_unix ? g_boot_start_unix : time(nullptr), HELL2POMEGRANATE_VERSION, mods);
+	const char* hook = nullptr;
+	if (mods && std::strcmp(mods, "on") == 0 && h2_failed_required_hook())
+	{
+		mods = "failed";
+	}
+	if (mods && std::strcmp(mods, "failed") == 0)
+	{
+		hook = h2_failed_required_hook();
+	}
+	h2_log_mod_state(getpid(), g_boot_start_unix ? g_boot_start_unix : time(nullptr), HELL2POMEGRANATE_VERSION, mods, hook);
+	if (hook)
+	{
+		logf_("rom: required hook failed: %s", hook);
+	}
 }
 
 static void rom_boot()
@@ -177,6 +191,11 @@ static void rom_boot()
 	logf_("rom: loading the symbol map");
 	const auto init_lua = big::hades2_symbol_to_address["sgg::ScriptManager::InitLua"];
 	logf_("rom: symbol map has %zu names; InitLua at %p", big::hades2_symbol_to_address.m_map.size(), (void*)init_lua);
+	if (!init_lua)
+	{
+		logf_("rom: InitLua was not found");
+		h2_note_required_hook("InitLua", 0);
+	}
 	hooking::detour_hook_helper::add_queue<hook_sgg_ScriptManager_InitLua>("sgg::ScriptManager::InitLua", init_lua);
 	big::hades::lua::init_hooks();
 	h2_init_plugin_files(); // scan plugins_data for packages and queue the redirect (Hell2Modding main.cpp:3207, 3330)

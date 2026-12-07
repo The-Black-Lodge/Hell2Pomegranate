@@ -102,16 +102,17 @@ namespace big
 
 	void hades2_symbol_map::load_if_needed()
 	{
+		std::lock_guard lock(m_mutex);
 		if (m_loaded)
 		{
 			return;
 		}
-		m_loaded = true;
 		gum_init_embedded();
 		GumModule* main_module = gum_process_get_main_module();
 		enumeration e{&m_map, false};
 		gum_module_enumerate_symbols(main_module, detect_convention, &e.underscored);
 		gum_module_enumerate_symbols(main_module, on_symbol, &e);
+		m_loaded = true;
 		LOG(INFO) << "Symbol map: " << m_map.size() << " names from the game's symbol table";
 	}
 
