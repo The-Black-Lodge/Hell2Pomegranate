@@ -2,6 +2,7 @@
 // Grew out of prototypes/09-injection/probe.c.
 #include "frida-gum.h"
 #include "console.h"
+#include "home.h"
 // Logs to ~/Library/Logs/Hell2Pomegranate/probe-*.log (probe.log points at the current file)
 #include "mod_state.h"
 #include "probe_log.h"
@@ -24,7 +25,6 @@ __attribute__((used)) static const char hell2pomegranate_version_stamp[] = "hell
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -113,8 +113,8 @@ static void redirect_std_streams(const char *log_path) {
 // (ReturnOfModdingBase logger.cpp:57; file name per ADR 0003). The console starts before that config exists, so a
 // missing file or key means the default, true.
 static int console_enabled(void) {
-	const char *home = getenv("HOME");
-	char *cfg = h2_format("%s/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg", home ? home : "/tmp");
+	const char *home = h2_home_dir();
+	char *cfg = home ? h2_format("%s/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg", home) : NULL;
 	FILE *f = cfg ? fopen(cfg, "r") : NULL;
 	if (!f) {
 		logf_("config: cannot open %s (%s), Console Enabled = true", cfg ? cfg : "the settings file", strerror(errno));
@@ -320,10 +320,10 @@ static void install_hooks(void) {
 }
 
 __attribute__((constructor)) static void hell2pomegranate_probe_init(void) {
-	const char *home = getenv("HOME");
+	const char *home = h2_home_dir();
 	// If the log can't be used, the game still starts, without the log and console. The standard error stream is the
 	// only place left to say so.
-	char *dir = h2_format("%s/Library/Logs/Hell2Pomegranate", home ? home : "/tmp");
+	char *dir = home ? h2_format("%s/Library/Logs/Hell2Pomegranate", home) : NULL;
 	char *path = dir ? h2_probe_log_begin(dir, getpid(), time(NULL)) : NULL;
 	g_logfile = path ? fopen(path, "a") : NULL;
 	if (g_logfile) redirect_std_streams(path);
@@ -349,15 +349,6 @@ __attribute__((constructor)) static void hell2pomegranate_probe_init(void) {
 	const char *dil = getenv("DYLD_INSERT_LIBRARIES");
 	logf_("DYLD_INSERT_LIBRARIES=%s", dil ? dil : "(unset)");
 	logf_("images loaded so far: %u", _dyld_image_count());
-
-	// Hooking research predicts MAP_JIT fails without com.apple.security.cs.allow-jit.
-	void *jit = mmap(NULL, 16384, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
-	logf_("MAP_JIT mmap: %s", jit == MAP_FAILED ? strerror(errno) : "succeeded");
-	if (jit != MAP_FAILED) munmap(jit, 16384);
-	// allow-unsigned-executable-memory should allow plain RWX/RX anonymous memory.
-	void *rx = mmap(NULL, 16384, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-	int prot_rc = rx == MAP_FAILED ? -1 : mprotect(rx, 16384, PROT_READ | PROT_EXEC);
-	logf_("anon RW->RX mprotect: %s", prot_rc == 0 ? "succeeded" : strerror(errno));
 
 	atexit(on_exit_);
 

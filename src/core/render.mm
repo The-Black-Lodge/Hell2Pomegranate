@@ -117,6 +117,7 @@ static void hook_presentDrawable(id cb, SEL sel, id drawable) {
 		id<CAMetalDrawable> d = (id<CAMetalDrawable>)drawable;
 		if ([d conformsToProtocol:@protocol(CAMetalDrawable)]) {
 			id<MTLTexture> tex = d.texture;
+			if (tex) {
 			float scale = d.layer ? (float)d.layer.contentsScale : 2.0f;
 			g_disp_scale = scale;
 			g_disp_w = tex.width / scale;
@@ -135,6 +136,7 @@ static void hook_presentDrawable(id cb, SEL sel, id drawable) {
 					[enc endEncoding];
 				}
 			}
+			}
 		}
 	}
 	g_orig_present(cb, sel, drawable);
@@ -142,9 +144,10 @@ static void hook_presentDrawable(id cb, SEL sel, id drawable) {
 
 // Main thread, first sgg::App::Update, after the game has made its Metal device.
 void h2_render_install() {
-	if (g_installed.exchange(true)) return;
+	if (g_installed.load()) return;
 	@autoreleasepool {
 		g_device = MTLCreateSystemDefaultDevice(); // the same device The Forge's GameController uses
+		if (!g_device) { logf_("overlay: no Metal device"); return; }
 		id<MTLCommandQueue> q = [g_device newCommandQueue];
 		id<MTLCommandBuffer> probe = [q commandBuffer];
 		Class cls = object_getClass(probe);
@@ -153,6 +156,8 @@ void h2_render_install() {
 		if (!m) { logf_("overlay: %s has no presentDrawable:", class_getName(cls)); return; }
 		IMP prev = class_replaceMethod(cls, sel, (IMP)hook_presentDrawable, method_getTypeEncoding(m));
 		g_orig_present = (present_fn)(prev ? prev : method_getImplementation(m));
+		if (!g_orig_present) { logf_("overlay: presentDrawable: was not replaced"); return; }
+		g_installed.store(true);
 		logf_("overlay: swizzled -[%s presentDrawable:] (device %s)", class_getName(cls), g_device.name.UTF8String);
 	}
 }

@@ -15,6 +15,7 @@
 #include "crash_report.h"
 #include "console.h"
 #include "game_build.h"
+#include "home.h"
 #include "mod_state.h"
 #include "overlay.h"
 #include "version.h"
@@ -169,8 +170,8 @@ static void rom_boot()
 
 	// ADR 0007: an untested game build keeps mods off unless the player allows it.
 	char* game_version = h2_copy_game_short_version();
-	const char* home = getenv("HOME");
-	char* cfg = h2_format("%s/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg", home ? home : "/tmp");
+	const char* home = h2_home_dir();
+	char* cfg = home ? h2_format("%s/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg", home) : nullptr;
 	const int block = h2_untested_build_blocks_mods(game_version, cfg);
 	if (block)
 	{

@@ -550,6 +550,7 @@ namespace lua::hades::inputs
 		    {SDLK_SEMICOLON, "OemSemicolon"},
 		};
 		const auto it = names.find(k);
+		// A key with no name is ignored by the caller. That avoids a wrong name.
 		return it == names.end() ? nullptr : it->second;
 	}
 
