@@ -44,6 +44,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - `rom.discord`: Rich Presence over Discord's local socket
   - `rom.gpk` and `rom.extent` (game collision extents only)
   - larger name table, 3D model buffers, Lua memory, and a lifted Mac audio memory pool
+  - the guard for obstacles with no animation (Hades 1 lights in Zagreus Journey), which stops a crash in Elysium
   - standard Lua libraries and `lpeg`
 - **Partly:**
   - `rom.data` omits `reload_game_data`, `draw_swap_to_variant`, and `draw_restore_stock` (inlined on Mac). Cast shadows can remain after hide calls.
