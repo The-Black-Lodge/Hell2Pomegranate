@@ -94,6 +94,33 @@ The build does not upload a game library. It does not change mods or saves by it
 - Special characters: if the log folder path has a control character, the console does not open. The game still starts.
 - Logs: each start writes `~/Library/Logs/Hell2Pomegranate/probe-YYYYMMDD-HHMMSS-<pid>.log`. `probe.log` links to the current file. Hell2Pomegranate keeps the 10 newest starts. `~/Library/Application Support/Hell2Pomegranate/LogOutput.log` is the mod loader log. Lovely uses `lovely.log` and `lovely_dump/` in the same folder.
 
+## If the game crashes
+
+If the game crashes or stops because of an error, Hell2Pomegranate writes a crash report. A crash report is a text file in the mod folder, `~/Library/Application Support/Hell2Pomegranate`. To open this folder, use **Open mod folder** in h2macmods.
+
+The name of the file has the date, the time, and the process number: `crash-YYYYMMDD-HHMMSS-<pid>.txt`. Each crash makes a new file. Hell2Pomegranate does not remove or change old reports. You can remove old reports when you do not need them. Each report is 512 KB or less.
+
+A report contains:
+
+- The versions of Hell2Pomegranate, the game, and macOS
+- The type of crash, the registers, and the stack trace
+- The Lua traceback, if Lua stopped the game
+- The Lua mod and file that Hell2Pomegranate noted last
+- The list of mods and their versions
+- The loaded libraries
+- The last lines of `LogOutput.log` and the startup log
+
+To get help, send the newest report. A report can contain your Mac user name and text from mods. Read it before you share it in a public place.
+
+These events write a report:
+
+- A crash signal: `SIGSEGV`, `SIGBUS`, `SIGILL`, `SIGFPE`, `SIGTRAP`, or `SIGABRT`
+- A C++ exception that nothing catches
+- A Lua panic
+- A stop because of a mod file error
+
+If the mod folder does not exist yet, the report goes in `~/Library/Logs/Hell2Pomegranate`. After the report, the crash goes to the next crash handler, so macOS also writes its own report.
+
 ## Build from source (development)
 
 This section is for building from source. Users should install with h2macmods when a release exists.

@@ -28,6 +28,7 @@ static const char *canonicalize_lovely_chunk_name(const char *name)
 
 static int hook_game_luaL_loadbufferx(lua_State *L, const char *original_file_content_ptr, size_t original_file_content_size, const char *name, char *mode)
 {
+	h2_crash_note_lua("Lua file, loading", name); // Hell2Pomegranate: crash reports (#81)
 	const auto *apply_buffer_result = lovely_apply_buffer_patches(
 	    original_file_content_ptr,
 	    original_file_content_size,

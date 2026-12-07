@@ -4,6 +4,7 @@
 // Hell2Pomegranate: no discord/discord_presence.hpp (Discord Rich Presence is outside the first slice).
 #include "hooks/hooking.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
+#include "hell2pomegranate/crash_lua.hpp" // Hell2Pomegranate: crash reports (#81)
 
 #include <hades2/pdb_symbol_map.hpp>
 #include <lua_extensions/lua_module_ext.hpp>
@@ -56,11 +57,14 @@ extern "C"
 
 extern "C"
 {
-	// Hell2Pomegranate: upstream logs a stack trace through its SEH exception handler; here the panic message is logged.
+	// Hell2Pomegranate: upstream logs a stack trace through its SEH exception handler; here the panic message is logged
+	// and a crash report is written with the Lua traceback (#81).
 	inline int lua_panic_debug(lua_State* L)
 	{
-		LOG(ERROR) << "Lua panic: " << (lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "(no message)");
+		const char* message = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : "(no message)";
+		LOG(ERROR) << "Lua panic: " << message;
 		Logger::FlushQueue();
+		h2_crash_report_lua_panic(L, message);
 		return 0;
 	}
 }

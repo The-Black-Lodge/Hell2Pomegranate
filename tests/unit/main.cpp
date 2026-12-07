@@ -76,7 +76,7 @@ namespace h2test
 	}
 } // namespace h2test
 
-int main()
+int main(int argc, char** argv)
 {
 	// Stop before any test if this isn't running in its own folder.
 	const char* run         = std::getenv("H2_TEST_RUN");
@@ -88,6 +88,11 @@ int main()
 	{
 		std::fprintf(stderr, "The test folder is not safe. Use ./run-tests.\n");
 		return 1;
+	}
+	// A child process that a crash report test started (crash_report_tests.cpp).
+	if (argc >= 2 && std::string(argv[1]) == "--crash-child")
+	{
+		return h2test::crash_child(argc, argv);
 	}
 
 	for (const auto& test : h2test::tests())
