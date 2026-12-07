@@ -60,9 +60,13 @@ namespace lua::hades::data
 	// Returns: string: Returns the string corresponding to the provided hash value.
 	static const char* get_string_from_hash_guid(lua_Number hash_guid)
 	{
-		static auto gStringBuffer = *big::hades2_symbol_to_address["sgg::HashGuid::gStringBuffer"].as<const char**>();
+		static auto gStringBuffer = big::hades2_symbol_to_address["sgg::HashGuid::gStringBuffer"].as<const char**>();
+		if (!gStringBuffer || !*gStringBuffer)
+		{
+			return "";
+		}
 
-		return &gStringBuffer[(HashGuidIdType)hash_guid];
+		return &(*gStringBuffer)[(HashGuidIdType)hash_guid];
 	}
 
 	// Lua API: Function
@@ -75,6 +79,10 @@ namespace lua::hades::data
 		// Hell2Pomegranate: Mac HashGuid::Lookup is `static HashGuid Lookup(const char*, size_t)` with the result in w0; upstream
 		// calls the MSVC hidden-return-pointer form Lookup(&res, str, len) (#4, mac-symbol-map.md section 4).
 		static auto Lookup = big::hades2_symbol_to_address["sgg::HashGuid::Lookup"].as_func<uint32_t(const char*, size_t)>();
+		if (!Lookup)
+		{
+			return 0;
+		}
 		sgg::HashGuid res{};
 		res.mId = Lookup(str.c_str(), str.size());
 

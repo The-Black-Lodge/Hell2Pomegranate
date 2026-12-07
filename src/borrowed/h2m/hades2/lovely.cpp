@@ -60,7 +60,8 @@ static int hook_game_luaL_loadbufferx(lua_State *L, const char *original_file_co
 // are enabled and so before the game loads any script.
 void h2_init_lovely()
 {
-	big::hooking::detour_hook_helper::add_queue<hook_game_luaL_loadbufferx>("", big::hades2_symbol_to_address["luaL_loadbufferx"]);
+	// The empty upstream name cannot be reported if this required hook fails.
+	big::hooking::detour_hook_helper::add_queue<hook_game_luaL_loadbufferx>("luaL_loadbufferx", big::hades2_symbol_to_address["luaL_loadbufferx"]);
 
 	const auto res = lovely_init((const char *)g_file_manager.get_project_folder("plugins").get_path().u8string().c_str());
 	LOG(INFO) << "lovely_init returned " << (int32_t)res;

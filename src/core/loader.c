@@ -3,6 +3,7 @@
 #include "frida-gum.h"
 #include "console.h"
 // Logs to ~/Library/Logs/Hell2Pomegranate/probe-*.log (probe.log points at the current file)
+#include "mod_state.h"
 #include "probe_log.h"
 #include "crash_report.h"
 #include "version.h"
@@ -207,7 +208,8 @@ static World_Update_fn orig_World_Update;
 
 static void hook_World_Update(void *world_ptr, float elapsed) {
 	const uint8_t *world = world_ptr;
-	if (world && (world[0] & 1) && !(g_lua_interface && !*g_lua_interface)) {
+	// LuaInterface must be found and non-null. A missing symbol must not skip that check.
+	if (world && (world[0] & 1) && g_lua_interface && *g_lua_interface) {
 		long n = __atomic_add_fetch(&g_world_updates, 1, __ATOMIC_RELAXED);
 		if (n == 1) {
 			logf_("hook: first script-running sgg::World::Update (thread %p, lua_State %p)", (void *)pthread_self(),
@@ -297,7 +299,12 @@ static void install_hooks(void) {
 	}
 	if (world_update) {
 		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(world_update), hook_World_Update, (gpointer *)&orig_World_Update, NULL);
-		logf_("replace sgg::World::Update: %s", rr == GUM_REPLACE_OK ? "OK" : "FAILED");
+		const int ok = rr == GUM_REPLACE_OK;
+		logf_("replace sgg::World::Update: %s", ok ? "OK" : "FAILED");
+		h2_note_required_hook("World::Update", ok);
+	} else {
+		logf_("replace sgg::World::Update: FAILED");
+		h2_note_required_hook("World::Update", 0);
 	}
 	if (poll) {
 		GumReplaceReturn rr = gum_interceptor_replace(g_interceptor, GSIZE_TO_POINTER(poll), hook_SDL_PollEvent, (gpointer *)&orig_SDL_PollEvent, NULL);

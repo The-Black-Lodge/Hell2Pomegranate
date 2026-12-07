@@ -157,7 +157,15 @@ namespace big::hades::lua
 		{
 			if (!strcmp(scriptFile, "Main.lua"))
 			{
-				hook_in(*big::hades2_symbol_to_address["sgg::ScriptManager::LuaInterface"].as<lua_State **>());
+				lua_State** iface = big::hades2_symbol_to_address["sgg::ScriptManager::LuaInterface"].as<lua_State**>();
+				if (iface && *iface)
+				{
+					hook_in(*iface);
+				}
+				else
+				{
+					LOG(ERROR) << "sgg::ScriptManager::LuaInterface was not found";
+				}
 			}
 
 			for (const auto &mod_ : g_lua_manager->m_modules)

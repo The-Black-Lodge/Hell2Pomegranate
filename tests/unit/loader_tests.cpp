@@ -296,3 +296,12 @@ TEST("a mod patch needs its exact file and text")
 		CHECK_FOR(!hell2pomegranate::mod_patches::apply((mod / "main.lua").string(), out), name);
 	}
 }
+
+TEST("a missing symbol lookup does not add an entry")
+{
+	const auto before = big::hades2_symbol_to_address.m_map.size();
+	const gmAddress missing = big::hades2_symbol_to_address["h2-missing-symbol-test"];
+	CHECK(static_cast<std::uint64_t>(missing) == 0);
+	CHECK(big::hades2_symbol_to_address.m_map.size() == before);
+	CHECK(!big::hades2_symbol_to_address.contains("h2-missing-symbol-test"));
+}

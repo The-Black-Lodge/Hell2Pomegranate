@@ -2,6 +2,7 @@
 #include "hooks/hooking.hpp"
 
 #include "logger/logger.hpp"
+#include "mod_state.h"
 
 #include <mutex>
 #include <unordered_map>
@@ -28,33 +29,55 @@ namespace big
 		std::mutex g_chains_mutex;
 	} // namespace
 
-	void h2_install_replacement(const std::string& name, void* target, void* detour, void** original)
+	bool h2_install_replacement(const std::string& name, void* target, void* detour, void** original)
 	{
 		*original = nullptr;
 		if (!target)
 		{
 			LOG(ERROR) << "Hook " << name << ": no target address";
-			return;
+			h2_note_required_hook(name.c_str(), 0);
+			return false;
 		}
 		std::scoped_lock lock(g_chains_mutex);
 		gum_init_embedded();
 		GumInterceptor* interceptor = gum_interceptor_obtain();
 
 		const auto existing = g_chains.find(target);
+		void* previous_top  = nullptr;
+		void** previous_holder = nullptr;
 		if (existing != g_chains.end())
 		{
 			// Re-point the target at the new detour; the oldest detour now calls the fresh trampoline to the game function.
+			previous_top    = existing->second.top_detour;
+			previous_holder = existing->second.trampoline_holder;
 			gum_interceptor_revert(interceptor, target);
 		}
 
 		gpointer trampoline = nullptr;
 		const auto rc       = gum_interceptor_replace(interceptor, target, detour, &trampoline, nullptr);
-		g_object_unref(interceptor);
 		if (rc != GUM_REPLACE_OK)
 		{
 			LOG(ERROR) << "Hook " << name << " at " << target << " failed (frida-gum " << (int)rc << ")";
-			return;
+			if (previous_top)
+			{
+				gpointer restored = nullptr;
+				const auto back   = gum_interceptor_replace(interceptor, target, previous_top, &restored, nullptr);
+				if (back == GUM_REPLACE_OK && previous_holder)
+				{
+					*previous_holder = restored;
+					LOG(ERROR) << "Hook " << name << ": put the previous detour back";
+				}
+				else
+				{
+					LOG(ERROR) << "Hook " << name << ": could not put the previous detour back";
+					g_chains.erase(target);
+				}
+			}
+			g_object_unref(interceptor);
+			h2_note_required_hook(name.c_str(), 0);
+			return false;
 		}
+		g_object_unref(interceptor);
 
 		if (existing != g_chains.end())
 		{
@@ -69,6 +92,8 @@ namespace big
 			g_chains[target] = {detour, original};
 			LOG(DEBUG) << "Hooked " << name << " at " << target;
 		}
+		h2_note_required_hook(name.c_str(), 1);
+		return true;
 	}
 
 	hooking::hooking()
