@@ -39,6 +39,7 @@ void h2_init_string_intern(); // borrowed hades2/string_intern.cpp
 void h2_init_lua_error_hook(); // borrowed hades2/lua_errors.cpp
 void h2_patch_pool_sizes();   // borrowed hades2/pool_sizes.cpp
 void h2_init_fmod_event_hook(); // borrowed hades2/fmod_events.cpp
+void h2_init_obstacle_guard();   // borrowed hades2/obstacle_guard.cpp
 void h2_init_audio_memory();    // seams hell2pomegranate/audio_memory.cpp
 
 namespace
@@ -182,6 +183,7 @@ static void rom_boot()
 	}
 	h2_patch_pool_sizes();     // bigger static vertex/index pools (Hell2Modding main.cpp:3226-3316)
 	h2_init_fmod_event_hook(); // "event:{guid}" names FMOD accepts (Hell2Modding main.cpp:1747-1794)
+	h2_init_obstacle_guard();  // obstacles with no animation (Hell2Modding main.cpp:2318-2326, 3185-3193)
 	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (Hell2Pomegranate)
 	// Overlay preferences, then the hotkeys file (Hell2Modding main.cpp:3506 gui::init_pref, 3516 init_hotkeys).
 	// gui_prefs makes the gui_toggle hotkey, so it must come first.
