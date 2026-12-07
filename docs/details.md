@@ -170,9 +170,9 @@ Use `./make-release` in a terminal. It does the same steps as `make-release` in 
 4. If `src/core/version.h` has a different version, the tool sets the version, and commits and pushes it.
 5. The tool runs the tests and `scripts/make-release.sh`. The release data keeps all earlier releases and gets a higher number.
 6. Close the game. Type y to install the exact release file. Then start the game, load a save, and test some mods. Type y if the build works. If the game version is new, add it to `src/core/game_build.c`.
-7. Read the release notes. Type `e` to change them, `y` to publish, or `n` to stop.
-8. The tool makes the GitHub release `vVERSION` with the dylib, its `.sha256` file, and the LGPL source zip. Versions before 1.0.0 and test versions are pre-releases.
-9. The tool downloads the published files and compares them with the built files. Then it commits and pushes `release-data/hell2pomegranate.signed`. h2macmods reads this file to find and check releases.
+7. Read the release notes. Type `e` to change them, `y` to upload, or `n` to stop.
+8. The tool uploads a draft. It downloads the draft and compares it with the built files.
+9. If the files match, the tool publishes the release. Then it commits and pushes `release-data/hell2pomegranate.signed`. h2macmods reads this file to find and check releases.
 
 For a test version, use `--version 0.2.0-test.1`. Use `--draft` to make a GitHub draft without a change to the release data. Use `--no-publish` to build and check the files only. Without a terminal, the tool never publishes. Use `--dry-run` to check the release data and show the next versions.
 
