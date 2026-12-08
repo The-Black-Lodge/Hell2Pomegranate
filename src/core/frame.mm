@@ -118,8 +118,20 @@ static void draw_main_menu_bar() {
 		h2_rom_draw_menu_bar_callbacks(); // one submenu per mod (ReturnOfModdingBase lua_manager.cpp:473)
 		ImGui::EndMenu();
 	}
+	if (ImGui::BeginMenu("Config")) {
+		h2_rom_draw_config_menu(); // Hell2Modding gui.cpp:292-295
+		ImGui::EndMenu();
+	}
+	if (ImGui::BeginMenu("Keybinds")) {
+		h2_rom_draw_keybinds_menu(); // Hell2Modding gui.cpp:299-333
+		ImGui::EndMenu();
+	}
 	if (ImGui::BeginMenu("Windows")) {
 		h2_rom_draw_windows_menu(); // Hell2Modding gui.cpp:349-390
+		ImGui::EndMenu();
+	}
+	if (ImGui::BeginMenu("Debug Draw")) {
+		h2_rom_draw_debug_draw_menu(); // Hell2Modding gui.cpp:380-437
 		ImGui::EndMenu();
 	}
 	ImGui::EndMainMenuBar();

@@ -54,6 +54,9 @@ void h2_rom_process_file_watcher_queue(); // ReLoad hot reload; every built fram
 void h2_rom_always_draw();                // rom.gui.add_always_draw_imgui; every built frame
 void h2_rom_draw_menu_bar_callbacks();    // rom.gui.add_to_menu_bar; one submenu per mod, inside "Mods"
 void h2_rom_draw_windows_menu();         // Hell2Modding's "Windows" menu (src/gui/gui.cpp:349-390)
+void h2_rom_draw_config_menu();          // Hell2Modding's "Config" menu (src/gui/gui.cpp:292-295)
+void h2_rom_draw_keybinds_menu();        // Hell2Modding's "Keybinds" menu (src/gui/gui.cpp:299-333)
+void h2_rom_draw_debug_draw_menu();      // Hell2Modding's "Debug Draw" menu (src/gui/gui.cpp:380-437), extents only on Mac
 void h2_rom_draw_independent_gui();       // rom.gui.add_imgui; only while the overlay is open
 
 // ---- rom_glue.cpp: overlay preferences (gui_prefs.cpp; Hell2Modding src/gui/gui.cpp) ----

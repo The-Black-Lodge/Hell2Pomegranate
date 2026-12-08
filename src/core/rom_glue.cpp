@@ -6,8 +6,11 @@
 // loads "Main.lua" (hades_lua.hpp hook_in).
 #include "hades2/hades_lua.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
+#include "lua_extensions/lua_module_ext.hpp"
 #include "lua_extensions/bindings/hades/audio.hpp"
+#include "lua_extensions/bindings/hades/extent.hpp"
 #include "lua_extensions/bindings/hades/inputs.hpp"
+#include "toml_v2/config_file.hpp"
 #include "lua_extensions/bindings/tolk/tolk.hpp"
 #include "discord/discord_presence.hpp"
 #include "hell2pomegranate/gui_prefs.hpp"
@@ -333,6 +336,95 @@ void h2_rom_draw_windows_menu()
 	if (big::g_lua_manager)
 	{
 		big::g_lua_manager->draw_windows_menu();
+	}
+}
+
+// Hell2Modding's Config, Keybinds and Debug Draw menus (src/gui/gui.cpp:292-437). Main thread, under h2_lua_mutex().
+
+void h2_rom_draw_config_menu()
+{
+	toml_v2::config_file::imgui_config_file();
+}
+
+// One keybind's callbacks: a header with the key and count, then one line per callback that matches the filter.
+static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind_callback>& cbs, const std::string& filter, const std::string& keybind)
+{
+	if (cbs.empty())
+	{
+		return;
+	}
+	auto matches = [&](const lua::hades::inputs::keybind_callback& cb)
+	{
+		return filter.empty() || cb.name.find(filter) != std::string::npos || keybind.find(filter) != std::string::npos;
+	};
+
+	bool printed_header = false;
+	for (const auto& cb : cbs)
+	{
+		if (matches(cb))
+		{
+			ImGui::Text("%s (%llu)", keybind.c_str(), (unsigned long long)cbs.size());
+			printed_header = true;
+			break;
+		}
+	}
+	for (const auto& cb : cbs)
+	{
+		if (matches(cb))
+		{
+			ImGui::Text("%s", cb.name.c_str());
+		}
+	}
+	if (printed_header)
+	{
+		ImGui::Separator();
+	}
+}
+
+void h2_rom_draw_keybinds_menu()
+{
+	ImGui::Checkbox("Enable Vanilla Debug Keybinds", &lua::hades::inputs::enable_vanilla_debug_keybinds);
+
+	static std::string filter_keybind_text;
+	ImGui::InputText("Filter", &filter_keybind_text);
+
+	if (ImGui::TreeNode(lua::hades::inputs::enable_vanilla_debug_keybinds ? "Vanilla" : "Vanilla (Disabled)"))
+	{
+		for (const auto& [keybind, cbs] : lua::hades::inputs::vanilla_key_callbacks)
+		{
+			draw_keybind_callbacks(cbs, filter_keybind_text, keybind);
+		}
+		ImGui::TreePop();
+	}
+
+	if (!big::g_lua_manager)
+	{
+		return;
+	}
+	for (const auto& mod_ : big::g_lua_manager->m_modules)
+	{
+		auto mod = (big::lua_module_ext*)mod_.get();
+		if (mod->m_data_ext.m_keybinds.size() && ImGui::TreeNode(mod->guid().c_str()))
+		{
+			for (const auto& [keybind, cbs] : mod->m_data_ext.m_keybinds)
+			{
+				draw_keybind_callbacks(cbs, filter_keybind_text, keybind);
+			}
+			ImGui::TreePop();
+		}
+	}
+}
+
+void h2_rom_draw_debug_draw_menu()
+{
+	if (ImGui::Checkbox("Draw Extents", &lua::hades::extent::g_draw_extents))
+	{
+		lua::hades::extent::set_internal_debugdraw_config();
+	}
+	if (ImGui::IsItemHovered())
+	{
+		// Hell2Pomegranate: the Mac build draws the game's own extents. Hell2Modding's per-type filters and colours are not ported.
+		ImGui::SetTooltip("Draws the collision shapes of game objects. Filters and colours are not on Mac yet.");
 	}
 }
 
