@@ -24,6 +24,10 @@
 #include <mutex>
 #include <ankerl/unordered_dense.h>
 #include <sstream>
+#include <format>
+#include <fstream>
+#include <vector>
+#include "hell2pomegranate/package_guid.hpp" // Hell2Pomegranate: owner GUID checks for LoadPackages (#99)
 
 // Defined in hades2/plugin_files.cpp (upstream main.cpp): file redirect maps for custom assets
 extern std::unordered_map<std::string, std::string> additional_granny_files;
@@ -449,6 +453,16 @@ namespace lua::hades::data
 		}
 	}
 
+	// Hell2Pomegranate: Hell2Modding shows a MessageBox and calls TerminateProcess (data.cpp). Here a crash report is
+	// written (#81), then an alert is shown before the stop.
+	[[noreturn]] static void fail_package(const std::string& message)
+	{
+		LOG(ERROR) << message;
+		Logger::FlushQueue();
+		h2_crash_report_event("Stop", message.c_str(), nullptr);
+		h2_fatal_stop(message.c_str());
+	}
+
 	void bind(sol::state_view& state, sol::table& lua_ext)
 	{
 		// Hell2Pomegranate: the file-stream hooks behind on_sjson_read_as_string (upstream data.cpp:497-522, Mac symbols).
@@ -615,6 +629,73 @@ namespace lua::hades::data
 		});
 
 		ns.set_function("add_package_file", add_package_file);
+
+		// Hell2Pomegranate: the owner GUID checks of Hell2Modding's game.LoadPackages override (data.cpp, #99). A bad
+		// package stops the game with a message, as Hell2Modding does. A package with no .pkg_manifest is not checked (#60).
+		state["sol.__h2m_LoadPackages__"] = state["LoadPackages"];
+		state["LoadPackages"]             = [](sol::table args, sol::this_state state_)
+		{
+			std::scoped_lock l(big::lua_manager_extension::g_manager_mutex);
+
+			for (const auto& [k, v] : args)
+			{
+				if (!k.is<std::string>() || !v.is<std::string>())
+				{
+					continue;
+				}
+				const auto key   = k.as<std::string>();
+				const auto value = v.as<std::string>();
+				if (key != "Name" || !value.contains("plugins_data"))
+				{
+					continue;
+				}
+
+				const std::filesystem::path package_path = value;
+				const std::string stem                   = (char*)package_path.stem().u8string().c_str();
+
+				std::vector<std::string> mod_guids;
+				if (big::g_lua_manager)
+				{
+					for (const auto& mod_ : big::g_lua_manager->m_modules)
+					{
+						mod_guids.push_back(mod_->guid());
+					}
+				}
+
+				if (!h2_package_guid::package_name_has_owner(package_path, mod_guids))
+				{
+					const auto message = std::format(
+					    "Hell2Pomegranate requires the .pkg file in the plugins_data folder to contain "
+					    "the owner mod guid in its filename.\nIt is used to guarantee the "
+					    "uniqueness of the name and for internal purposes.\nPackage File Path: {}",
+					    value);
+					fail_package(message);
+				}
+
+				// No .pkg_manifest file means no manifest check (#60).
+				const std::string manifest_path = value + ".pkg_manifest";
+				std::ifstream file(manifest_path, std::ios::binary | std::ios::ate);
+				if (file.is_open())
+				{
+					const auto size = file.tellg();
+					file.seekg(0, std::ios::beg);
+					std::string bytes(static_cast<size_t>(size), '\0');
+					file.read(bytes.data(), size);
+
+					if (!h2_package_guid::manifest_has_owner(bytes, stem))
+					{
+						const auto message = std::format(
+						    "Hell2Pomegranate requires the .pkg_manifest file in the plugins_data folder to "
+						    "contain the owner mod guid in its assets paths.\nPackage File Path: {}\nowner mod guid "
+						    "needed: {}",
+						    manifest_path, stem);
+						fail_package(message);
+					}
+				}
+			}
+
+			return sol::state_view(state_)["sol.__h2m_LoadPackages__"](args);
+		};
 
 		// Hell2Pomegranate: still unsupported (#30):
 		// - reload_game_data: on Mac, ReadGameData has the model and animation loading inlined into it
