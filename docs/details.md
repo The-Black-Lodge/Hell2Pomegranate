@@ -45,11 +45,15 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - `rom.gpk` and `rom.extent` (game collision extents only)
   - larger name table, 3D model buffers, Lua memory, and a lifted Mac audio memory pool
   - the guard for obstacles with no animation (Hades 1 lights in Zagreus Journey), which stops a crash in Elysium
+  - sprite outlines from `AddOutline` and `RemoveOutline`, with `HighlightTopAnimOnly`
+  - outlines and hit flashes on Bink animations, for example the elite outlines of Hades 1 enemies in Zagreus Journey. Outlines use the `OutlineBink` shader of the game, which loads in place of the level editor outline.
   - standard Lua libraries and `lpeg`
 - **Partly:**
   - `rom.data` omits `reload_game_data`, `draw_swap_to_variant`, and `draw_restore_stock` (inlined on Mac). Cast shadows can remain after hide calls.
   - `rom.memory` matches a known Windows pattern table (for example WeaponFusion). Other patterns find nothing. `dynamic_hook` works for integer and pointer signatures. `dynamic_hook_mid` works only for exact table entries. `pointer` reads and writes work.
-- **Not yet:** the three `rom.data` functions above raise "not yet supported on macOS". `rom.mod_settings` is not in Hell2Modding releases yet.
+- **Not yet:**
+  - The three `rom.data` functions above raise "not yet supported on macOS".
+  - `rom.mod_settings` is not in Hell2Modding releases yet.
 
 ### Mod-specific patches
 

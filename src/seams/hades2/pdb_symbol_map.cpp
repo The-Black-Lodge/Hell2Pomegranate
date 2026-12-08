@@ -114,4 +114,19 @@ namespace big
 		gum_module_enumerate_symbols(main_module, on_symbol, &e);
 		LOG(INFO) << "Symbol map: " << m_map.size() << " names from the game's symbol table";
 	}
+
+	gmAddress hades2_symbol_map::find_mangled(const std::string& mangled)
+	{
+		gum_init_embedded();
+		GumModule* main_module = gum_process_get_main_module();
+		// frida-gum can give Mach-O names with or without the leading underscore (see detect_convention).
+		for (const auto& name : {"_" + mangled, mangled})
+		{
+			if (const GumAddress address = gum_module_find_symbol_by_name(main_module, name.c_str()))
+			{
+				return static_cast<uint64_t>(address);
+			}
+		}
+		return 0;
+	}
 } // namespace big

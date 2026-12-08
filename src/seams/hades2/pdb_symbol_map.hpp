@@ -30,6 +30,11 @@ namespace big
 			load_if_needed();
 			return m_map.contains(name);
 		}
+
+		// Hell2Pomegranate: one exact symbol, by its mangled name without the Mach-O leading underscore, for example
+		// "_ZNK8LuaTable8GetByRefIlEEbPKcRT_". Overloads have the same name in the map, so use this for them.
+		// Returns 0 if the game does not have the symbol.
+		gmAddress find_mangled(const std::string& mangled);
 	};
 
 	inline hades2_symbol_map hades2_symbol_to_address;
