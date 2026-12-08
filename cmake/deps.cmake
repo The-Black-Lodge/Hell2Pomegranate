@@ -39,6 +39,7 @@ add_library(imgui STATIC
 	${imgui_SOURCE_DIR}/imgui_tables.cpp
 	${imgui_SOURCE_DIR}/imgui_widgets.cpp
 	${imgui_SOURCE_DIR}/imgui_demo.cpp
+	${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
 	${imgui_SOURCE_DIR}/backends/imgui_impl_metal.mm)
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/core)
 # Hell2Modding src/gui/imgui_config.hpp turns IM_ASSERT off. A Debug build must not stop the game.

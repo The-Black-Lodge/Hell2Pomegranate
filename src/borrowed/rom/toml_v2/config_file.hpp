@@ -488,7 +488,8 @@ namespace toml_v2
 				const std::string& stem     = cfg->m_config_file_stem_as_str;
 				const std::string header_id = "##header_" + path;
 
-				if (ImGui::CollapsingHeader((stem + header_id).c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+				// Hell2Pomegranate: each file starts collapsed (upstream starts it open).
+				if (ImGui::CollapsingHeader((stem + header_id).c_str()))
 				{
 					ImGui::Text("Path: %s", path.c_str());
 					ImGui::Text("Owner: %s", cfg->m_owner_guid.c_str());

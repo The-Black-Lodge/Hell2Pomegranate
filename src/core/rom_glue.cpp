@@ -6,8 +6,11 @@
 // loads "Main.lua" (hades_lua.hpp hook_in).
 #include "hades2/hades_lua.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
+#include "lua_extensions/lua_module_ext.hpp"
 #include "lua_extensions/bindings/hades/audio.hpp"
+#include "lua_extensions/bindings/hades/extent.hpp"
 #include "lua_extensions/bindings/hades/inputs.hpp"
+#include "toml_v2/config_file.hpp"
 #include "lua_extensions/bindings/tolk/tolk.hpp"
 #include "discord/discord_presence.hpp"
 #include "hell2pomegranate/gui_prefs.hpp"
@@ -333,6 +336,138 @@ void h2_rom_draw_windows_menu()
 	if (big::g_lua_manager)
 	{
 		big::g_lua_manager->draw_windows_menu();
+	}
+}
+
+// Hell2Modding's Config, Keybinds and Debug Draw menus (src/gui/gui.cpp:292-437). Main thread, under h2_lua_mutex().
+
+void h2_rom_draw_config_menu()
+{
+	toml_v2::config_file::imgui_config_file();
+}
+
+// The key name as it is printed on a Mac keyboard. The game's names come from Windows key names, so "D1" is the 1 key.
+// Hell2Pomegranate: display only. Matching still uses the game's name.
+static std::string mac_key_label(const std::string& keybind)
+{
+	static const std::map<std::string, std::string> labels = {
+	    {"D0", "0"},        {"D1", "1"},        {"D2", "2"},       {"D3", "3"},          {"D4", "4"},
+	    {"D5", "5"},        {"D6", "6"},        {"D7", "7"},       {"D8", "8"},          {"D9", "9"},
+	    {"OemMinus", "-"},  {"OemPeriod", "."}, {"OemComma", ","}, {"OemQuotes", "'"},
+	};
+	std::string out;
+	size_t start = 0;
+	while (start <= keybind.size())
+	{
+		size_t end = keybind.find(' ', start);
+		if (end == std::string::npos)
+		{
+			end = keybind.size();
+		}
+		std::string word = keybind.substr(start, end - start);
+		auto it          = labels.find(word);
+		out += it != labels.end() ? it->second : word;
+		if (end < keybind.size())
+		{
+			out += ' ';
+		}
+		start = end + 1;
+	}
+	return out;
+}
+
+// One keybind's callbacks: a header with the key and count, then one line per callback that matches the filter.
+static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind_callback>& cbs, const std::string& filter, const std::string& keybind, bool show_count)
+{
+	if (cbs.empty())
+	{
+		return;
+	}
+	auto matches = [&](const lua::hades::inputs::keybind_callback& cb)
+	{
+		return filter.empty() || cb.name.find(filter) != std::string::npos || keybind.find(filter) != std::string::npos;
+	};
+
+	bool any_match = false;
+	for (const auto& cb : cbs)
+	{
+		if (matches(cb))
+		{
+			any_match = true;
+			break;
+		}
+	}
+	if (!any_match)
+	{
+		return;
+	}
+
+	if (show_count)
+	{
+		ImGui::Text("%s (%llu)", mac_key_label(keybind).c_str(), (unsigned long long)cbs.size());
+	}
+	else
+	{
+		ImGui::Text("%s", mac_key_label(keybind).c_str());
+	}
+	for (const auto& cb : cbs)
+	{
+		if (matches(cb))
+		{
+			ImGui::Text("%s", cb.name.c_str());
+		}
+	}
+	ImGui::Separator();
+}
+
+void h2_rom_draw_keybinds_menu()
+{
+	// Hell2Pomegranate: the callback count after each key is off by default. The callback names always show.
+	static bool show_count = false;
+	ImGui::Checkbox("Show Callback Count", &show_count);
+
+	ImGui::Checkbox("Enable Vanilla Debug Keybinds", &lua::hades::inputs::enable_vanilla_debug_keybinds);
+
+	static std::string filter_keybind_text;
+	ImGui::InputText("Filter", &filter_keybind_text);
+
+	if (ImGui::TreeNode(lua::hades::inputs::enable_vanilla_debug_keybinds ? "Vanilla" : "Vanilla (Disabled)"))
+	{
+		for (const auto& [keybind, cbs] : lua::hades::inputs::vanilla_key_callbacks)
+		{
+			draw_keybind_callbacks(cbs, filter_keybind_text, keybind, show_count);
+		}
+		ImGui::TreePop();
+	}
+
+	if (!big::g_lua_manager)
+	{
+		return;
+	}
+	for (const auto& mod_ : big::g_lua_manager->m_modules)
+	{
+		auto mod = (big::lua_module_ext*)mod_.get();
+		if (mod->m_data_ext.m_keybinds.size() && ImGui::TreeNode(mod->guid().c_str()))
+		{
+			for (const auto& [keybind, cbs] : mod->m_data_ext.m_keybinds)
+			{
+				draw_keybind_callbacks(cbs, filter_keybind_text, keybind, show_count);
+			}
+			ImGui::TreePop();
+		}
+	}
+}
+
+void h2_rom_draw_debug_draw_menu()
+{
+	if (ImGui::Checkbox("Draw Extents", &lua::hades::extent::g_draw_extents))
+	{
+		lua::hades::extent::set_internal_debugdraw_config();
+	}
+	if (ImGui::IsItemHovered())
+	{
+		// Hell2Pomegranate: the Mac build draws the game's own extents. Hell2Modding's per-type filters and colours are not ported.
+		ImGui::SetTooltip("Draws the collision shapes of game objects. Filters and colours are not on Mac yet.");
 	}
 }
 
