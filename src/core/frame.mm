@@ -154,6 +154,7 @@ extern "C" void h2_overlay_build_frame(void) {
 	io.DeltaTime = g_last_time > 0 && now > g_last_time ? (float)(now - g_last_time) : 1.0f / 60.0f;
 	g_last_time = now;
 	bool open = g_open;
+	h2_game_overrides_frame(open);
 	io.MouseDrawCursor = open; // the game hides the OS cursor and draws its own; Hell2Modding does the same when open
 
 	ImGui::NewFrame();
