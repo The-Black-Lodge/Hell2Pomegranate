@@ -102,7 +102,7 @@ The build does not upload a game library. It does not change mods or saves by it
 - Long paths: a replacement game file path has a maximum of 511 bytes. Longer paths are skipped. The log gives the reason.
 - Special characters: if the log folder path has a control character, the console does not open. The game still starts.
 - Logs: each start writes `~/Library/Logs/Hell2Pomegranate/probe-YYYYMMDD-HHMMSS-<pid>.log`. `probe.log` links to the current file. Hell2Pomegranate keeps the 10 newest starts. `~/Library/Application Support/Hell2Pomegranate/LogOutput.log` is the mod loader log. Lovely uses `lovely.log` and `lovely_dump/` in the same folder.
-- Untested game: mods stay off. The tested list is in `src/core/game_build.c`. To allow mods, set `Allow Untested Build = true` under `[Game]` in `Hell2Pomegranate-General.cfg`.
+- Untested game: if the game build is not in the tested list (`src/core/game_build.c`), the log has a warning. Mods stay on.
 
 ## If the game crashes
 
