@@ -15,6 +15,7 @@
 #include "crash_report.h"
 #include "console.h"
 #include "game_build.h"
+#include "game_reports.h"
 #include "home.h"
 #include "mod_state.h"
 #include "overlay.h"
@@ -156,6 +157,27 @@ static void log_mod_state(const char* mods, const char* reason)
 	}
 }
 
+// ADR 0008: with mods on, the game sends no reports to Supergiant. The game calls +[Backtrace init] from
+// sgg::StartApp, after main() starts, so this boot step is early enough.
+static id no_backtrace_init(id self, SEL)
+{
+	return self;
+}
+
+static void no_bug_reporter(id, SEL)
+{
+	logf_("rom: the game bug reporter is off because mods are on (ADR 0008)");
+}
+
+static void stop_game_reports()
+{
+	const int crash = h2_replace_own_method("Backtrace", 1, "init", (IMP)no_backtrace_init);
+	const int bugs  = h2_replace_own_method("AppDelegate", 0, "launchBugReporter", (IMP)no_bug_reporter);
+	logf_("rom: game crash reports and metrics to Supergiant: %s. Bug reporter: %s.",
+	      crash ? "off" : "NOT STOPPED (+[Backtrace init] not found)",
+	      bugs ? "off" : "NOT STOPPED (-[AppDelegate launchBugReporter] not found)");
+}
+
 static void rom_boot()
 {
 	using namespace big;
@@ -167,6 +189,8 @@ static void rom_boot()
 		log_mod_state("off", nullptr);
 		return;
 	}
+
+	stop_game_reports();
 
 	// ADR 0007: an untested game build only gets a warning. Mods stay on.
 	char* game_version = h2_copy_game_short_version();
@@ -255,7 +279,7 @@ extern "C" void h2_rom_boot(void)
 	try
 	{
 		rom_boot();
-		// When mods were disabled or the game build is not tested, rom_boot already wrote mods=off.
+		// When mods were disabled, rom_boot already wrote mods=off.
 		if (rom::is_rom_enabled() && !g_final_state)
 		{
 			log_mod_state("on", nullptr);

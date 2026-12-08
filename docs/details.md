@@ -92,6 +92,8 @@ Hell2Pomegranate replaces one bundled library with a proxy library. The original
 
 The build does not upload a game library. It does not change mods or saves by itself.
 
+When mods are on, the game does not send crash reports, metrics or bug reports to Supergiant ([ADR 0008](adr/0008-no-game-reports-with-mods.md)). When mods are off (`rom_enabled=false`), the game sends them as usual.
+
 ## Known limits
 
 - Overlay: nothing shows at the main menu. After a save loads, F10 (or Fn+F10) opens the overlay.
