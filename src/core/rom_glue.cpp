@@ -40,6 +40,7 @@ void h2_init_string_intern(); // borrowed hades2/string_intern.cpp
 void h2_init_lua_error_hook(); // borrowed hades2/lua_errors.cpp
 void h2_patch_pool_sizes();   // borrowed hades2/pool_sizes.cpp
 void h2_patch_thread_frame_allocator(); // borrowed hades2/thread_frame_allocator.cpp
+void h2_init_text_buffers();   // borrowed hades2/text_buffers.cpp
 void h2_init_fmod_event_hook(); // borrowed hades2/fmod_events.cpp
 void h2_init_obstacle_guard();   // borrowed hades2/obstacle_guard.cpp
 void h2_init_bink_rendering();   // borrowed hades2/bink_rendering.cpp
@@ -191,6 +192,7 @@ static void rom_boot()
 	}
 	h2_patch_pool_sizes();     // bigger static vertex/index pools (Hell2Modding main.cpp:3226-3316)
 	h2_patch_thread_frame_allocator(); // 20 MB thread frame allocators (Hell2Modding main.cpp:3084-3106)
+	h2_init_text_buffers();    // 56 MB text buffers (Hell2Modding main.cpp:622-700)
 	h2_init_fmod_event_hook(); // "event:{guid}" names FMOD accepts (Hell2Modding main.cpp:1747-1794)
 	h2_init_obstacle_guard();  // obstacles with no animation (Hell2Modding main.cpp:2318-2326, 3185-3193)
 	h2_init_bink_rendering();  // flashes and outlines on Bink animations (Hell2Modding hades2/hooks.hpp:32)
