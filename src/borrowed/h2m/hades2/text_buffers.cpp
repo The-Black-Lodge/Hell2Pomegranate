@@ -17,12 +17,18 @@ namespace
 	state g_state{};
 	bool g_reported_full      = false;
 	bool g_reported_game_size = false;
+	// The largest temp length since ReadTextData started. ReadTextData resets the temp length while it loads.
+	size_t g_temp_peak = 0;
 
 	char* finish(result r, char* out, const char* function, size_t length)
 	{
 		switch (r)
 		{
 		case result::copied:
+			if (*g_state.using_temp && *g_state.temp_length > g_temp_peak)
+			{
+				g_temp_peak = *g_state.temp_length;
+			}
 			if (!g_reported_game_size && *g_state.length > k_game_size)
 			{
 				g_reported_game_size = true;
@@ -60,6 +66,15 @@ namespace
 		return finish(r, out, "CleanupAndCopyVerbatimString", length);
 	}
 
+	// Hell2Pomegranate: upstream does not hook this. It loads all text (at start-up and when the language changes), so
+	// after it the length of the buffer is the size of all the text.
+	void hook_read_text_data()
+	{
+		g_temp_peak = 0;
+		big::g_hooking->get_original<hook_read_text_data>()();
+		LOG(INFO) << usage_text(*g_state.length, g_temp_peak);
+	}
+
 	// Hell2Pomegranate: the hooks depend on how the game functions use the buffer. Before the hooks are installed, run
 	// each game function on sample text, as copy_through_game does, and check where and what it writes. The game has
 	// loaded no text yet, so this changes nothing that the game uses. The lengths are restored after each call.
@@ -95,6 +110,7 @@ void h2_init_text_buffers()
 	const auto length     = map.find_mangled("_ZN3sggL17sStringsBufferLenE");
 	const auto temp_len   = map.find_mangled("_ZN3sggL21sTempStringsBufferLenE");
 	const auto buffer     = map.find_mangled("_ZN3sggL14sStringsBufferE");
+	const auto read_text  = map.find_mangled("_ZN3sgg15GameDataManager12ReadTextDataEv");
 	if (!(copy && cleanup && using_temp && length && temp_len && buffer))
 	{
 		LOG(WARNING) << "Text buffers stay at 7 MB: a game symbol is missing";
@@ -139,4 +155,9 @@ void h2_init_text_buffers()
 		return;
 	}
 	LOG(INFO) << "Text buffers: 7 MB -> 56 MB, temp 256 KB -> 2 MB";
+	// Only for the log line, so the text buffers work without it.
+	if (read_text)
+	{
+		helper::add_now<hook_read_text_data>("sgg::GameDataManager::ReadTextData", read_text);
+	}
 }

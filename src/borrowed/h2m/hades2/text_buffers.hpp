@@ -17,7 +17,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace h2_text_buffers
 {
@@ -89,5 +91,18 @@ namespace h2_text_buffers
 		*used = start + written;
 		*out  = target + start;
 		return result::copied;
+	}
+
+	// Hell2Pomegranate: the log line after GameDataManager::ReadTextData loads the text, for example
+	// "Text buffers: 3.69 MB of 56 MB used (50% of the 7 MB of the game), temp text up to 12 KB of 2048 KB".
+	// MB here is 1,000,000 bytes, and the percentage is of the game buffer (7,340,032 bytes).
+	inline std::string usage_text(size_t used, size_t temp_peak)
+	{
+		char text[200];
+		std::snprintf(text, sizeof text,
+		              "Text buffers: %.2f MB of %zu MB used (%zu%% of the 7 MB of the game), temp text up to %zu KB of %zu KB",
+		              static_cast<double>(used) / 1e6, k_size / (1024 * 1024), used * 100 / k_game_size,
+		              (temp_peak + 1023) / 1024, k_temp_size / 1024);
+		return text;
 	}
 } // namespace h2_text_buffers

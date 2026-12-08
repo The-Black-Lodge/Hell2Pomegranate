@@ -134,3 +134,11 @@ TEST("the larger text buffers are 8 times the game buffers, as in Hell2Modding")
 	CHECK(k_game_size == 0x700000 && k_game_temp_size == 0x40000);
 	CHECK(k_size == 56 * 1024 * 1024 && k_temp_size == 2 * 1024 * 1024);
 }
+
+TEST("the text buffer log line gives the size of the text")
+{
+	CHECK(usage_text(3'690'000, 12 * 1024)
+	      == "Text buffers: 3.69 MB of 56 MB used (50% of the 7 MB of the game), temp text up to 12 KB of 2048 KB");
+	CHECK(usage_text(k_game_size + 1, 1) == "Text buffers: 7.34 MB of 56 MB used (100% of the 7 MB of the game), temp text up to 1 KB of 2048 KB");
+	CHECK(usage_text(0, 0) == "Text buffers: 0.00 MB of 56 MB used (0% of the 7 MB of the game), temp text up to 0 KB of 2048 KB");
+}
