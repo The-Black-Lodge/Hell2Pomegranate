@@ -168,21 +168,14 @@ static void rom_boot()
 		return;
 	}
 
-	// ADR 0007: an untested game build keeps mods off unless the player allows it.
+	// ADR 0007: an untested game build only gets a warning. Mods stay on.
 	char* game_version = h2_copy_game_short_version();
-	const char* home = h2_home_dir();
-	char* cfg = home ? h2_format("%s/Library/Application Support/Hell2Pomegranate/config/Hell2Pomegranate-General.cfg", home) : nullptr;
-	const int block = h2_untested_build_blocks_mods(game_version, cfg);
-	if (block)
+	if (!h2_game_build_is_tested(game_version))
 	{
-		logf_("rom: game build %s is not tested. Mods stay off.", game_version ? game_version : "unknown");
-		log_mod_state("off", "untested-game");
-		free(game_version);
-		free(cfg);
-		return;
+		logf_("rom: game build %s is not tested. Mods stay on. Report problems with this build.",
+		      game_version ? game_version : "unknown");
 	}
 	free(game_version);
-	free(cfg);
 
 	// Lua API: Namespace
 	// Name: rom

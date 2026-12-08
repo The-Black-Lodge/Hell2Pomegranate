@@ -15,7 +15,7 @@ hell2pomegranate-state pid=12345 start_unix=1700000000 version=0.1.0-dev mods=of
 | `version` | `HELL2POMEGRANATE_VERSION` |
 | `mods` | `unknown`, `on`, `off`, or `failed` |
 | `hook` | Present only when `mods` is `failed` because a required hook did not install. The value is the hook name. |
-| `reason` | Present only when `mods` is `off` for a reason other than the player switch. `untested-game` means the game build is not in the tested list. |
+| `reason` | Present only when `mods` is `off` for a reason other than the player switch. No current code writes a reason. |
 
 A required hook is one of these: `ScriptManager::Load`, `lua_pcallk`, `luaL_loadbufferx`, `InitLua`, `World::Update`.
 
