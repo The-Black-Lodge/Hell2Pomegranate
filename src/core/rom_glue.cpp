@@ -377,7 +377,7 @@ static std::string mac_key_label(const std::string& keybind)
 }
 
 // One keybind's callbacks: a header with the key and count, then one line per callback that matches the filter.
-static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind_callback>& cbs, const std::string& filter, const std::string& keybind)
+static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind_callback>& cbs, const std::string& filter, const std::string& keybind, bool show_callbacks)
 {
 	if (cbs.empty())
 	{
@@ -398,6 +398,10 @@ static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind
 			break;
 		}
 	}
+	if (!show_callbacks)
+	{
+		return;
+	}
 	for (const auto& cb : cbs)
 	{
 		if (matches(cb))
@@ -413,6 +417,10 @@ static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind
 
 void h2_rom_draw_keybinds_menu()
 {
+	// Hell2Pomegranate: off by default, so the menu shows only the keys until this is checked.
+	static bool show_callbacks = false;
+	ImGui::Checkbox("Show Callbacks", &show_callbacks);
+
 	ImGui::Checkbox("Enable Vanilla Debug Keybinds", &lua::hades::inputs::enable_vanilla_debug_keybinds);
 
 	static std::string filter_keybind_text;
@@ -422,7 +430,7 @@ void h2_rom_draw_keybinds_menu()
 	{
 		for (const auto& [keybind, cbs] : lua::hades::inputs::vanilla_key_callbacks)
 		{
-			draw_keybind_callbacks(cbs, filter_keybind_text, keybind);
+			draw_keybind_callbacks(cbs, filter_keybind_text, keybind, show_callbacks);
 		}
 		ImGui::TreePop();
 	}
@@ -438,7 +446,7 @@ void h2_rom_draw_keybinds_menu()
 		{
 			for (const auto& [keybind, cbs] : mod->m_data_ext.m_keybinds)
 			{
-				draw_keybind_callbacks(cbs, filter_keybind_text, keybind);
+				draw_keybind_callbacks(cbs, filter_keybind_text, keybind, show_callbacks);
 			}
 			ImGui::TreePop();
 		}
