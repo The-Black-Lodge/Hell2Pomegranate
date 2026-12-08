@@ -43,7 +43,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - `rom.tolk`: speech goes to VoiceOver when VoiceOver is on; otherwise to built-in speech
   - `rom.discord`: Rich Presence over Discord's local socket
   - `rom.gpk` and `rom.extent` (game collision extents only)
-  - larger name table, 3D model buffers, Lua memory, and a lifted Mac audio memory pool
+  - larger name table, 3D model buffers, Lua memory, thread frame allocators (20 MB), and a lifted Mac audio memory pool
   - the guard for obstacles with no animation (Hades 1 lights in Zagreus Journey), which stops a crash in Elysium
   - sprite outlines from `AddOutline` and `RemoveOutline`, with `HighlightTopAnimOnly`
   - outlines and hit flashes on Bink animations, for example the elite outlines of Hades 1 enemies in Zagreus Journey. Outlines use the `OutlineBink` shader of the game, which loads in place of the level editor outline.

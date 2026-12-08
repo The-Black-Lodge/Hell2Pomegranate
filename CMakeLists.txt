@@ -166,6 +166,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/probe_log_tests.cpp
 	tests/unit/sprite_outline_tests.cpp
 	tests/unit/bink_rendering_tests.cpp
+	tests/unit/thread_frame_allocator_tests.cpp
 	tests/unit/toml_tests.cpp
 
 
