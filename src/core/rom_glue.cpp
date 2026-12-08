@@ -346,6 +346,36 @@ void h2_rom_draw_config_menu()
 	toml_v2::config_file::imgui_config_file();
 }
 
+// The key name as it is printed on a Mac keyboard. The game's names come from Windows key names, so "D1" is the 1 key.
+// Hell2Pomegranate: display only. Matching still uses the game's name.
+static std::string mac_key_label(const std::string& keybind)
+{
+	static const std::map<std::string, std::string> labels = {
+	    {"D0", "0"},        {"D1", "1"},        {"D2", "2"},       {"D3", "3"},          {"D4", "4"},
+	    {"D5", "5"},        {"D6", "6"},        {"D7", "7"},       {"D8", "8"},          {"D9", "9"},
+	    {"OemMinus", "-"},  {"OemPeriod", "."}, {"OemComma", ","}, {"OemQuotes", "'"},
+	};
+	std::string out;
+	size_t start = 0;
+	while (start <= keybind.size())
+	{
+		size_t end = keybind.find(' ', start);
+		if (end == std::string::npos)
+		{
+			end = keybind.size();
+		}
+		std::string word = keybind.substr(start, end - start);
+		auto it          = labels.find(word);
+		out += it != labels.end() ? it->second : word;
+		if (end < keybind.size())
+		{
+			out += ' ';
+		}
+		start = end + 1;
+	}
+	return out;
+}
+
 // One keybind's callbacks: a header with the key and count, then one line per callback that matches the filter.
 static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind_callback>& cbs, const std::string& filter, const std::string& keybind)
 {
@@ -363,7 +393,7 @@ static void draw_keybind_callbacks(const std::vector<lua::hades::inputs::keybind
 	{
 		if (matches(cb))
 		{
-			ImGui::Text("%s (%llu)", keybind.c_str(), (unsigned long long)cbs.size());
+			ImGui::Text("%s (%llu)", mac_key_label(keybind).c_str(), (unsigned long long)cbs.size());
 			printed_header = true;
 			break;
 		}
