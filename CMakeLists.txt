@@ -118,6 +118,7 @@ add_library(hell2pomegranate SHARED
 	src/core/console.c
 	src/core/fatal.c
 	src/core/game_build.c
+	src/core/game_reports.c
 	src/core/home.c
 	src/core/mod_state.c
 	src/core/probe_log.c
@@ -158,6 +159,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/bits_string_tests.cpp
 	tests/unit/crash_report_tests.cpp
 	tests/unit/game_build_tests.cpp
+	tests/unit/game_reports_tests.cpp
 	tests/unit/gui_prefs_tests.cpp
 	tests/unit/home_tests.cpp
 	tests/unit/hooking_tests.cpp
@@ -184,6 +186,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	src/core/crash_terminate.cpp
 	src/core/fatal.c
 	src/core/game_build.c
+	src/core/game_reports.c
 	src/core/home.c
 	src/core/mod_state.c
 	src/core/probe_log.c
