@@ -164,6 +164,8 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/obstacle_guard_tests.cpp
 	tests/unit/path_tests.cpp
 	tests/unit/probe_log_tests.cpp
+	tests/unit/sprite_outline_tests.cpp
+	tests/unit/bink_rendering_tests.cpp
 	tests/unit/toml_tests.cpp
 
 
