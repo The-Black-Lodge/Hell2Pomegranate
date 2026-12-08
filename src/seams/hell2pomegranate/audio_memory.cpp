@@ -5,6 +5,8 @@
 // ordinary sounds and voice banks. With a size of 0 the game takes its other branch and gives FMOD its own
 // malloc/realloc/free callbacks (fmodAlloc, 0x1001087e0), so FMOD grows as it needs. This sets the size to 0 just
 // before AudioManager::Initialize runs.
+// AudioMemoryPoolVoiceSize is not set here. App::Initialize adds it to the pool size, but this hook sets the
+// final size to 0 after that, so the voice size has no effect on the Mac (checked in the binary, build 143476).
 #include "logger/logger.hpp"
 
 #include <hades2/pdb_symbol_map.hpp>

@@ -52,6 +52,7 @@ void h2_init_obstacle_guard();   // borrowed hades2/obstacle_guard.cpp
 void h2_init_bink_rendering();   // borrowed hades2/bink_rendering.cpp
 void h2_init_sprite_outline();   // borrowed hades2/sprite_outline.cpp
 void h2_init_audio_memory();    // seams hell2pomegranate/audio_memory.cpp
+void h2_init_game_overrides();  // seams hell2pomegranate/game_overrides.cpp
 
 namespace
 {
@@ -260,6 +261,7 @@ static void rom_boot()
 	h2_init_bink_rendering();  // flashes and outlines on Bink animations (Hell2Modding hades2/hooks.hpp:32)
 	h2_init_sprite_outline();  // outline requests for things that are not 3D models (Hell2Modding hades2/hooks.hpp:31)
 	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (Hell2Pomegranate)
+	h2_init_game_overrides();  // debug keys on, and V-Sync off while the overlay is open (Hell2Pomegranate)
 	// Overlay preferences, then the hotkeys file (Hell2Modding main.cpp:3506 gui::init_pref, 3516 init_hotkeys).
 	// gui_prefs makes the gui_toggle hotkey, so it must come first.
 	h2gui::init(g_file_manager.get_project_folder("config").get_path(), g_file_manager.get_project_file("./imgui.ini").get_path());

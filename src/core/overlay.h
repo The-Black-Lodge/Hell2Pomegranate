@@ -26,6 +26,9 @@ bool h2_overlay_hide_mouse_buttons(void);
 void h2_rom_boot(void);
 // Borrowed inputs.cpp (Hell2Pomegranate divergence): a key press the game will see, for rom.inputs.on_key_pressed.
 void h2_inputs_key_down(int sdl_keycode, int sdl_mod);
+// seams/hell2pomegranate/game_overrides.cpp: debug keys and V-Sync while the overlay is open (main thread).
+// Called every built frame, before the ImGui frame.
+void h2_game_overrides_frame(bool overlay_open);
 
 #ifdef __cplusplus
 }
@@ -44,6 +47,7 @@ void h2_gui_toggle();
 bool h2_frames_active();
 bool h2_want_capture_mouse();
 bool h2_want_capture_keyboard();
+
 
 // ---- rom_glue.cpp: the mods' ImGui callbacks (ReturnOfModdingBase lua_manager.cpp:473-562) ----
 void h2_rom_process_file_watcher_queue(); // ReLoad hot reload; every built frame
