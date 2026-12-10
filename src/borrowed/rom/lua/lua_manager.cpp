@@ -701,14 +701,22 @@ namespace big
 		for (const auto& module : m_modules)
 		{
 			bool has_errors = module->m_error_count > 0;
-			if (has_errors)
+			// Hell2Pomegranate: dev mode overlay (#111). A local mod project gets the "[local]" tag, in amber while
+			// it has no errors. The red error color wins over the amber tag.
+			const bool is_local = h2_local_mods::is_local_mod(module->info());
+			const bool tinted = has_errors || is_local;
+			if (tinted)
 			{
-				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.0f, 0.0f, 1.0f));
+				ImGui::PushStyleColor(ImGuiCol_Text, has_errors ? ImVec4(1.0f, 0.0f, 0.0f, 1.0f) : ImVec4(1.0f, 0.75f, 0.0f, 1.0f));
 			}
 
-			if (ImGui::BeginMenu(module->guid().c_str()))
+			// Hell2Pomegranate: the "##" part keeps the guid as the menu ID, so the ID does not change with the tag.
+			const std::string label = h2_local_mods::mod_menu_label(module->guid(), is_local);
+			const std::string menu_id = label + "##" + module->guid();
+
+			if (ImGui::BeginMenu(menu_id.c_str()))
 			{
-				if (has_errors)
+				if (tinted)
 				{
 					ImGui::PopStyleColor();
 					ImGui::Text("Error Count: %d (Hover for more details)", module->m_error_count);
@@ -729,6 +737,37 @@ namespace big
 					imgui_text("Version: %s", manifest.version_number);
 					imgui_text("Website URL: %s", manifest.website_url);
 					imgui_text("Description: %s", manifest.description);
+
+					// Hell2Pomegranate: dev mode overlay (#111). A local mod shows where its project folders are and which
+					// installed version it replaced. Installed mods show none of this. imgui_text draws only a non-empty
+					// string, so the empty folders pass "none".
+					if (is_local)
+					{
+						const auto& info = module->info();
+						ImGui::Text("Source: local project");
+						imgui_text("Project folder: %s", info.m_project_root.string());
+						imgui_text("Scripts folder: %s", info.m_folder_path.string());
+						imgui_text("Data folder: %s",
+						            info.m_data_folder_path.empty() ? std::string("none") : info.m_data_folder_path.string());
+						std::string lovely_folders = "none";
+						if (!info.m_lovely_dirs.empty())
+						{
+							lovely_folders.clear();
+							for (const auto& dir : info.m_lovely_dirs)
+							{
+								if (!lovely_folders.empty())
+								{
+									lovely_folders += ", ";
+								}
+								lovely_folders += dir.string();
+							}
+						}
+						imgui_text("Lovely folders: %s", lovely_folders);
+						if (!info.m_replaced_version.empty())
+						{
+							imgui_text("Replaced installed version: %s", info.m_replaced_version);
+						}
+					}
 
 					if (!manifest.dependencies.empty())
 					{
@@ -761,9 +800,22 @@ namespace big
 					posix_spawn(&pid, argv[0], nullptr, nullptr, (char* const*)argv, nullptr);
 				}
 
+				// Hell2Pomegranate: dev mode overlay (#111). For a local mod, this opens the project folder (the folder
+				// with the thunderstore.toml) in Finder. Same `open` pattern as above, no shell.
+				if (is_local)
+				{
+					if (ImGui::Button("Open Project Folder"))
+					{
+						const std::string folder = module->info().m_project_root.string();
+						const char* argv[]       = {"/usr/bin/open", folder.c_str(), nullptr};
+						pid_t pid;
+						posix_spawn(&pid, argv[0], nullptr, nullptr, (char* const*)argv, nullptr);
+					}
+				}
+
 				ImGui::EndMenu();
 			}
-			else if (has_errors)
+			else if (tinted)
 			{
 				ImGui::PopStyleColor();
 			}

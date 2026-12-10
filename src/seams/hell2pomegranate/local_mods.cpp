@@ -641,6 +641,12 @@ namespace h2_local_mods
 		return !info.m_project_root.empty();
 	}
 
+	std::string mod_menu_label(const std::string& guid, bool is_local)
+	{
+		// Hell2Pomegranate: dev mode overlay (#111). The tag marks a mod that came from a local project folder.
+		return is_local ? guid + " [local]" : guid;
+	}
+
 	std::vector<std::string> replaced_installed_folder_names(const std::filesystem::path& plugins_path,
 	                                                         const std::vector<local_mod>& local_mods)
 	{

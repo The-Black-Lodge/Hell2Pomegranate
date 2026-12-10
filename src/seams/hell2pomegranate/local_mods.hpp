@@ -164,6 +164,10 @@ namespace h2_local_mods
 	// The dev mode menu, the [local] tag, and the crash report lines use it. Pure.
 	bool is_local_mod(const big::module_info& info);
 
+	// The Mods menu label for a module (#111): the guid, plus " [local]" when the mod came from a local
+	// mod project. Pure.
+	std::string mod_menu_label(const std::string& guid, bool is_local);
+
 	// The installed mod folder names the lovely init must skip (#108): the folders under the installed plugins
 	// folder that a local mod replaces, matched ASCII case-insensitively, sorted. Returns empty and never throws when
 	// the plugins folder cannot be read, so a bad folder cannot stop the start.

@@ -714,3 +714,9 @@ TEST("the session scan runs one time")
 
 	reset_session_local_mods();
 }
+
+TEST("the mod menu label adds the [local] tag (#111)")
+{
+	CHECK(mod_menu_label("AuthorName-ModName", false) == "AuthorName-ModName");
+	CHECK(mod_menu_label("AuthorName-ModName", true) == "AuthorName-ModName [local]");
+}
