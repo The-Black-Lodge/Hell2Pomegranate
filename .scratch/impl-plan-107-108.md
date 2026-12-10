@@ -1,6 +1,6 @@
 # Implementation plan: #107 and #108 combined PR
 
-Status: done on branch `feat/107-108-109-local-mods` (10 local commits on top of `origin/main`, not pushed; the last one updates this plan file). Gate passed: #107 has `ready-for-agent`.
+Status: done on branch `feat/107-108-109-local-mods`, opened as PR #110 (pushed after E1 on maintainer instruction; the "do NOT push" rule below was overridden for that step only). Gate passed: #107 has `ready-for-agent`.
 
 **Rules for this work (from the user):**
 
@@ -90,3 +90,5 @@ Manual tests for the maintainer (the game paths that `run-tests` cannot cover):
 - DevMode off: the local scan does not run and the empty lists keep the old behavior.
 
 Issue #109 stays deferred; the approach is in `.scratch/issue-109-comment.md`.
+
+Update after E1: the maintainer asked for a pull request. The branch is pushed and PR #110 (https://github.com/The-Black-Lodge/Hell2Pomegranate/pull/110) is open against `main`, closing #107 and #108. No tag and no release were made. The manual game tests above still need to run and be recorded in `tests/README.md` before the merge.
