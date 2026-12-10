@@ -16,7 +16,7 @@ index be645d7..f4294b4 100644
 +    }
  }
 diff --git a/crates/lovely-lib/src/lib.rs b/crates/lovely-lib/src/lib.rs
-index 93fcf0b..82f49ad 100644
+index 93fcf0b..3025403 100644
 --- a/crates/lovely-lib/src/lib.rs
 +++ b/crates/lovely-lib/src/lib.rs
 @@ -40,7 +40,7 @@ mod sys_alloc {
@@ -77,7 +77,7 @@ index 93fcf0b..82f49ad 100644
      let (non_blocking, guard) = tracing_appender::non_blocking(file);
  
      unsafe { LOG_GUARD = Some(guard) };
-@@ -76,59 +107,130 @@ pub fn log_init(log_file_path: &PathBuf) {
+@@ -76,59 +107,143 @@ pub fn log_init(log_file_path: &PathBuf) {
          .with_line_number(true)
          .with_ansi(false);
  
@@ -205,14 +205,20 @@ index 93fcf0b..82f49ad 100644
 -            PATCH_TABLE = table;
 -            PatchTableLoadResult::Ok as i32
 +    // Hell2Pomegranate (#108): a bad local folder is logged and skipped; the rest of the table stays.
++    // Entries are mod folders (the folder's lovely.toml and lovely/*.toml), in load order.
++    let mut seen_local_dirs: HashSet<PathBuf> = HashSet::new();
 +    for index in 0..local_dirs_len {
 +        let Some(local_dir) = cstr_option(local_dirs_ptr, index) else {
 +            error!("Local mod entry {} is null, skipping it", index);
 +            continue;
 +        };
 +        let local_path = Path::new(&*local_dir);
++        // A mod can reach the same folder through two patch locations; load it once.
++        if !seen_local_dirs.insert(local_path.to_path_buf()) {
++            continue;
++        }
 +        info!("Local mod initializing, mod dir: {:?}", local_path);
-+        match PatchTable::load(local_path, &mut patches, &mut var_table, &[]) {
++        match PatchTable::load_local(local_path, &mut patches, &mut var_table) {
 +            Ok(()) => {}
 +            Err(e) => error!(
 +                "Failed to load local mod at {:?}, skipping it: {:?}",
@@ -239,10 +245,17 @@ index 93fcf0b..82f49ad 100644
 +        None => return false,
 +    };
 +    skip_lower.iter().any(|s| *s == name)
++}
++
++// Hell2Pomegranate (#108): moved out of PatchTable::load, now shared with collect_patch_files.
++fn filename_cmp(first: &Path, second: &Path) -> Ordering {
++    let first = first.file_name().unwrap().to_string_lossy().to_lowercase();
++    let second = second.file_name().unwrap().to_string_lossy().to_lowercase();
++    first.cmp(&second)
  }
  
  #[repr(i32)]
-@@ -282,6 +384,8 @@ static mut PATCH_TABLE: PatchTable = PatchTable {
+@@ -282,6 +397,8 @@ static mut PATCH_TABLE: PatchTable = PatchTable {
  };
  
  #[repr(i32)]
@@ -251,11 +264,17 @@ index 93fcf0b..82f49ad 100644
  pub enum PatchTableLoadResult {
      Ok = 0,
      CannotReadModDir = 1,
-@@ -314,7 +418,15 @@ impl PatchTable {
+@@ -314,13 +431,15 @@ impl PatchTable {
      /// within each subdirectory that matches either:
      /// - MOD_DIR/lovely.toml
      /// - MOD_DIR/lovely/*.toml
 -    fn load(mod_dir: &Path) -> Result<PatchTable, PatchTableLoadResult> {
+-        fn filename_cmp(first: &Path, second: &Path) -> Ordering {
+-            let first = first.file_name().unwrap().to_string_lossy().to_lowercase();
+-            let second = second.file_name().unwrap().to_string_lossy().to_lowercase();
+-            first.cmp(&second)
+-        }
+-
 +    // Hell2Pomegranate (#108): loads the patches of one folder into the shared tables, so a caller can
 +    // load installed folders and local folders in order. skip_lower is only used for the installed
 +    // folder (a local mod folder is never skipped).
@@ -265,10 +284,10 @@ index 93fcf0b..82f49ad 100644
 +        var_table: &mut HashMap<String, String>,
 +        skip_lower: &[String],
 +    ) -> Result<(), PatchTableLoadResult> {
-         fn filename_cmp(first: &Path, second: &Path) -> Ordering {
-             let first = first.file_name().unwrap().to_string_lossy().to_lowercase();
-             let second = second.file_name().unwrap().to_string_lossy().to_lowercase();
-@@ -342,6 +454,12 @@ impl PatchTable {
+         let mut mod_dirs_vec: Vec<PathBuf> = Vec::new();
+         let read_dir = fs::read_dir(mod_dir).map_err(|_| PatchTableLoadResult::CannotReadModDir)?;
+ 
+@@ -342,46 +461,83 @@ impl PatchTable {
                  continue;
              }
  
@@ -281,18 +300,106 @@ index 93fcf0b..82f49ad 100644
              mod_dirs_vec.push(path);
          }
  
-@@ -379,9 +497,8 @@ impl PatchTable {
-             }
+         mod_dirs_vec.sort_by(|a, b| filename_cmp(a, b));
+ 
+-        let mod_dirs = mod_dirs_vec.into_iter();
++        let mut patch_files: Vec<PathBuf> = Vec::new();
++
++        for dir in mod_dirs_vec {
++            Self::collect_patch_files(&dir, &mut patch_files)?;
++        }
++
++        Self::process_patch_files(patch_files, mod_dir, patches, var_table)
++    }
++
++    // Hell2Pomegranate (#108): load the patches of a local mod folder. The folder itself is the mod
++    // folder: lovely.toml and lovely/*.toml inside it. A .lovelyignore file in it skips the folder.
++    fn load_local(
++        mod_dir: &Path,
++        patches: &mut Vec<(Patch, Priority, PathBuf)>,
++        var_table: &mut HashMap<String, String>,
++    ) -> Result<(), PatchTableLoadResult> {
++        if mod_dir.join(".lovelyignore").is_file() {
++            info!("Skipping local mod {:?} (.lovelyignore)", mod_dir);
++            return Ok(());
++        }
+ 
+         let mut patch_files: Vec<PathBuf> = Vec::new();
++        Self::collect_patch_files(mod_dir, &mut patch_files)?;
++        Self::process_patch_files(patch_files, mod_dir, patches, var_table)
++    }
+ 
+-        for dir in mod_dirs {
+-            let lovely_toml = dir.join("lovely.toml");
+-            if lovely_toml.is_file() {
+-                patch_files.push(lovely_toml);
+-            }
++    // Hell2Pomegranate (#108): the lovely.toml and the lovely/*.toml files of one mod folder, in the
++    // order the installed scan used to collect them.
++    fn collect_patch_files(dir: &Path, patch_files: &mut Vec<PathBuf>) -> Result<(), PatchTableLoadResult> {
++        let lovely_toml = dir.join("lovely.toml");
++        if lovely_toml.is_file() {
++            patch_files.push(lovely_toml);
++        }
+ 
+-            let lovely_dir = dir.join("lovely");
+-            if lovely_dir.is_dir() {
+-                let rd = fs::read_dir(&lovely_dir)
+-                    .map_err(|_| PatchTableLoadResult::CannotReadLovelyDir)?;
+-
+-                let mut subfiles: Vec<PathBuf> = rd
+-                    .filter_map(|entry| entry.ok())
+-                    .map(|de| de.path())
+-                    .filter(|p| p.is_file())
+-                    .filter(|p| {
+-                        p.extension()
+-                            .and_then(|ext| ext.to_str())
+-                            .map(|s| s == "toml")
+-                            .unwrap_or(false)
+-                    })
+-                    .collect();
+-
+-                subfiles.sort_by(|a, b| filename_cmp(a, b));
+-                patch_files.extend(subfiles);
+-            }
++        let lovely_dir = dir.join("lovely");
++        if lovely_dir.is_dir() {
++            let rd = fs::read_dir(&lovely_dir).map_err(|_| PatchTableLoadResult::CannotReadLovelyDir)?;
++
++            let mut subfiles: Vec<PathBuf> = rd
++                .filter_map(|entry| entry.ok())
++                .map(|de| de.path())
++                .filter(|p| p.is_file())
++                .filter(|p| {
++                    p.extension()
++                        .and_then(|ext| ext.to_str())
++                        .map(|s| s == "toml")
++                        .unwrap_or(false)
++                })
++                .collect();
++
++            subfiles.sort_by(|a, b| filename_cmp(a, b));
++            patch_files.extend(subfiles);
          }
  
-+        // Hell2Pomegranate (#108): results accumulate in the caller's shared tables (params below).
++        Ok(())
++    }
++
++    // Hell2Pomegranate (#108): read and apply the collected patch files into the shared tables.
++    fn process_patch_files(
++        patch_files: Vec<PathBuf>,
++        mod_dir: &Path,
++        patches: &mut Vec<(Patch, Priority, PathBuf)>,
++        var_table: &mut HashMap<String, String>,
++    ) -> Result<(), PatchTableLoadResult> {
++        // Hell2Pomegranate (#108): results accumulate in the caller's shared tables (params above).
          let mut targets: HashSet<String> = HashSet::new();
 -        let mut patches: Vec<(Patch, Priority, PathBuf)> = Vec::new();
 -        let mut var_table: HashMap<String, String> = HashMap::new();
  
          // Load n > 0 patch files from the patch directory, collecting them for later processing.
          for patch_file_path in patch_files {
-@@ -479,10 +596,7 @@ impl PatchTable {
+@@ -479,10 +635,7 @@ impl PatchTable {
              var_table.extend(patch_file.vars);
          }
  
