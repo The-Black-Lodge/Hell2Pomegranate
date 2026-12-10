@@ -544,6 +544,18 @@ namespace h2_local_mods
 		}
 	} // namespace
 
+	std::string lowercase_ascii(const std::string& name)
+	{
+		std::string result;
+		result.reserve(name.size());
+		for (const char c : name)
+		{
+			// ASCII only, so UTF-8 names keep their bytes (the ASCII case-insensitive rule of #108).
+			result.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c);
+		}
+		return result;
+	}
+
 	bool is_valid_mod_guid(const std::string& name)
 	{
 		// The installed-mod rule (lua_manager.cpp get_module_info): the folder name is AuthorName-ModName, so exactly
