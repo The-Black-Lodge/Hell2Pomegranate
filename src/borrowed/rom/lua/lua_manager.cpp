@@ -21,6 +21,7 @@
 #include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
 #include "string/string.hpp"
 
+#include <algorithm>
 #include <deque>
 
 namespace big
@@ -150,8 +151,9 @@ namespace big
 
 	// Hell2Pomegranate: dev mode (#107). Merges the local mods into the installed mod map. The scan (the pure seam
 	// in src/seams/hell2pomegranate/local_mods.cpp) already skipped the bad project folders with a log line, and it
-	// sorted the result by mod ID. A local mod replaces an installed mod with the same guid: the map entry is
-	// overwritten, so the installed mod does not load. The installed-mod scan above is unchanged.
+	// sorted the result by mod ID. The merge itself is the pure seam merge_local_mods_into_module_map, so the tests
+	// check the replace rule without the game. A local mod replaces an installed mod with the same guid: the map
+	// entry is overwritten, so the installed mod does not load. The installed-mod scan above is unchanged.
 	void lua_manager::load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info)
 	{
 		if (!h2_dev_mode::enabled())
@@ -159,20 +161,16 @@ namespace big
 			return;
 		}
 
-		m_local_mods = h2_local_mods::scan_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths()); // Hell2Pomegranate: kept for the lovely init (#108) and the hot reload rebuild (#108, D1)
+		// One scan per session (review fix): the lovely init (hades2/lovely.cpp) calls session_local_mods first and
+		// shares this result, and the hot reload rebuild reuses it. The watcher below watches m_local_mods.
+		m_local_mods = h2_local_mods::session_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
 		const auto& local_mods = m_local_mods;
 		if (local_mods.empty())
 		{
 			return;
 		}
 
-		std::vector<std::string> installed_guids;
-		installed_guids.reserve(module_guid_to_module_info.size());
-		for (const auto& [guid, info] : module_guid_to_module_info)
-		{
-			installed_guids.push_back(guid);
-		}
-		const auto replaced = h2_local_mods::replaced_installed_guids(installed_guids, local_mods);
+		const auto replaced = h2_local_mods::merge_local_mods_into_module_map(module_guid_to_module_info, local_mods);
 		for (const auto& guid : replaced)
 		{
 			LOG(INFO) << "Dev mode: the local mod replaces the installed mod " << guid
@@ -182,14 +180,6 @@ namespace big
 		for (const auto& local_mod : local_mods)
 		{
 			const auto& info = local_mod.module_info;
-			if (module_guid_to_module_info.contains(info.m_guid))
-			{
-				module_guid_to_module_info[info.m_guid] = info; // the replace rule: the local mod wins
-			}
-			else
-			{
-				module_guid_to_module_info.insert({info.m_guid, info});
-			}
 			LOG(INFO) << "Dev mode: loading the local mod " << info.m_guid_with_version << " from "
 			          << reinterpret_cast<const char*>(local_mod.root.u8string().c_str());
 		}
@@ -283,8 +273,10 @@ namespace big
 		    })
 		    .detach();
 	}
-	// Hell2Pomegranate: dev mode (#107 "Hot reload", #108 "Hot reload"). Watches the scripts folders of the loaded
-	// local mods, like init_file_watcher does for the installed plugins folder. The rules from the issues:
+	// Hell2Pomegranate: dev mode (#107 "Hot reload", #108 "Hot reload"). Watches the folders of the loaded local
+	// mods, like init_file_watcher does for the installed plugins folder. Per mod it watches the scripts folder and
+	// every lovely patch folder the lovely init gets (review fix: a ./lovely copy entry can hold the patches outside
+	// the scripts folder). The rules from the issues:
 	// a .lua change routes through the existing reload queue (m_to_reload_queue, drained on the game thread by
 	// process_file_watcher_queue); a lovely.toml, lovely/*.toml or .lovelyignore change only sets the rebuild flag,
 	// because PATCH_TABLE is static mut inside lovely-lib and the game thread runs the rebuild. The watch never
@@ -299,7 +291,7 @@ namespace big
 		struct watched_mod
 		{
 			std::string guid;
-			std::filesystem::path scripts_dir;
+			std::vector<std::filesystem::path> folders; // the scripts folder and the lovely patch folders, deduped
 			h2_local_mods::local_mod_watch snapshot;
 		};
 
@@ -307,7 +299,22 @@ namespace big
 		watched.reserve(m_local_mods.size());
 		for (const auto& mod : m_local_mods)
 		{
-			watched.push_back(watched_mod{mod.guid, mod.scripts_dir, h2_local_mods::snapshot_local_mod_watch({mod.scripts_dir})});
+			// The scripts folder comes first; a lovely folder can be the same folder (the location 1 rule), so
+			// dedupe. The snapshot walks each folder recursively, so a change anywhere below it is seen.
+			std::vector<std::filesystem::path> folders{mod.scripts_dir};
+			for (const auto& dir : mod.lovely_dirs)
+			{
+				if (std::find(folders.begin(), folders.end(), dir) == folders.end())
+				{
+					folders.push_back(dir);
+				}
+			}
+
+			watched_mod w;
+			w.guid     = mod.guid;
+			w.folders  = std::move(folders);
+			w.snapshot = h2_local_mods::snapshot_local_mod_watch(w.folders);
+			watched.push_back(std::move(w));
 		}
 
 		std::thread(
@@ -319,7 +326,7 @@ namespace big
 			    {
 				    for (auto& w : watched)
 				    {
-					    auto after = h2_local_mods::snapshot_local_mod_watch({w.scripts_dir});
+					    auto after = h2_local_mods::snapshot_local_mod_watch(w.folders);
 
 					    bool lua_changed              = false;
 					    bool lovely_changed           = false;

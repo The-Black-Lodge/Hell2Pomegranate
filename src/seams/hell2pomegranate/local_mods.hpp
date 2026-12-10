@@ -6,6 +6,7 @@
 
 #include "lua/module_info.hpp" // big::module_info (the load path takes it by value)
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -64,7 +65,8 @@ namespace h2_local_mods
 	std::filesystem::path find_data_dir(const std::filesystem::path& root, const std::vector<copy_entry>& entries);
 
 	// The lovely patch folders to give lovely-lib (#108), in the decision's order:
-	// 1. <scripts folder>/lovely (its files and its lovely.toml), when that folder exists;
+	// 1. the scripts folder itself, when it holds a "lovely" subfolder or a lovely.toml file; lovely-lib reads both
+	//    from the folder it gets, so a mod with only a lovely.toml also loads its patches;
 	// 2. the source folder of a [[build.copy]] entry with target "./lovely".
 	// A folder whose name is not "lovely" cannot be passed with the lovely-lib signature, so the scan logs a warning
 	// and does not use it (the accepted limit). `warning` is empty when there is nothing to warn about.
@@ -122,4 +124,29 @@ namespace h2_local_mods
 	// plugins/<guid>/lovely folders (#108). Pure, so the tests can check it without the game.
 	std::vector<std::string> replaced_installed_guids(const std::vector<std::string>& installed_guids,
 	                                                   const std::vector<local_mod>& local_mods);
+
+	// The loader's replace rule (#107) as one pure step, so the tests can check it without the game: a local mod with
+	// the same ID replaces the installed mod in the map; a new ID joins the map. Returns the replaced installed IDs,
+	// in the installed order, for the log.
+	std::vector<std::string> merge_local_mods_into_module_map(std::map<std::string, big::module_info>& module_map,
+	                                                          const std::vector<local_mod>& local_mods);
+
+	// The installed mod folder names the lovely init must skip (#108): the folders under the installed plugins
+	// folder that a local mod replaces, matched ASCII case-insensitively, sorted. Returns empty and never throws when
+	// the plugins folder cannot be read, so a bad folder cannot stop the start.
+	std::vector<std::string> replaced_installed_folder_names(const std::filesystem::path& plugins_path,
+	                                                         const std::vector<local_mod>& local_mods);
+
+	// ---- The session scan (one scan per game start, shared by the lovely init and the loader) ----
+
+	// The scan result of this game session. The first call runs scan_local_mods with the given paths and stores the
+	// result; later calls return the stored result without scanning, so the boot, the loader, and the hot reload
+	// rebuild share one scan and the rebuild never walks the search folders again. Game thread only: the boot init,
+	// the loader, and the rebuild all run on the game thread. A project folder added after the first call joins the
+	// next game start, not this session, which matches the loader.
+	const std::vector<local_mod>& session_local_mods(const std::vector<std::filesystem::path>& from_paths,
+	                                                 const std::vector<std::filesystem::path>& exclude_paths);
+
+	// Test only: clears the session scan cache, so the next session_local_mods call scans again.
+	void reset_session_local_mods();
 } // namespace h2_local_mods

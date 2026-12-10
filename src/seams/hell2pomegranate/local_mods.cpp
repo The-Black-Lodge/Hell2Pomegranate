@@ -87,13 +87,19 @@ namespace
 		return !ec && status.type() == std::filesystem::file_type::directory;
 	}
 
+	// True when the file exists, is a regular file, and is not a link (the review fix: the scan never reads through a link).
+	bool is_real_file(const std::filesystem::path& path)
+	{
+		std::error_code ec;
+		const auto status = std::filesystem::symlink_status(path, ec);
+		return !ec && status.type() == std::filesystem::file_type::regular;
+	}
+
 	// The path of a main.lua file inside a folder, or empty. Uses symlink_status so a link to main.lua fails.
 	std::filesystem::path find_main_lua(const std::filesystem::path& folder)
 	{
 		auto main_lua = folder / "main.lua";
-		std::error_code ec;
-		const auto status = std::filesystem::symlink_status(main_lua, ec);
-		if (!ec && status.type() == std::filesystem::file_type::regular)
+		if (is_real_file(main_lua))
 		{
 			return main_lua;
 		}
@@ -172,15 +178,12 @@ namespace h2_local_mods
 
 	bool is_excluded(const std::filesystem::path& path, const std::vector<std::filesystem::path>& excludes)
 	{
-		std::error_code ec;
 		for (const auto& exclude : excludes)
 		{
-			// Lexical comparison: no canonical() here, because a link must not widen or shrink the rule.
-			auto relative = std::filesystem::relative(path, exclude, ec);
-			if (ec)
-			{
-				continue;
-			}
+			// Lexical comparison: path::lexically_relative, not the free relative(). The relative() overload
+			// consults the file system and can follow links, and a link must not widen or shrink the rule (the
+			// review fix).
+			const auto relative = path.lexically_relative(exclude);
 			if (relative.empty() || *(relative.begin()) != "..")
 			{
 				return true; // the path is the excluded folder or inside it
@@ -353,13 +356,16 @@ namespace h2_local_mods
 	{
 		warning.clear();
 		std::vector<std::filesystem::path> dirs;
-		// Location 1: <scripts folder>/lovely. The lovely-lib name rule needs the folder to be named "lovely".
+		// Location 1: <scripts folder>/lovely or <scripts folder>/lovely.toml. lovely-lib reads both from the folder
+		// it gets, so a mod with only a lovely.toml file also loads its patches (the review fix). The name rule
+		// still needs the "lovely" folder for the lovely/*.toml patches.
 		if (!scripts_dir.empty())
 		{
 			const auto folder = scripts_dir / "lovely";
-			if (is_real_directory(folder))
+			const auto toml   = scripts_dir / "lovely.toml";
+			if (is_real_directory(folder) || is_real_file(toml))
 			{
-				dirs.push_back(folder.parent_path());
+				dirs.push_back(scripts_dir);
 			}
 		}
 		// Location 2: the source folder of a [[build.copy]] entry with target "./lovely".
@@ -409,8 +415,9 @@ namespace h2_local_mods
 				return;
 			}
 
-			// One project per mod ID. The first one wins, like the installed-mod duplicate rule. seen_guids starts
-			// with the guids already loaded, so this also skips a local mod that repeats an installed mod's ID.
+			// One project per mod ID. The first one wins. seen_guids holds only the IDs this scan already took, so a
+			// second project folder that repeats a mod ID is skipped. An installed mod with the same ID is not skipped
+			// here: the loader's replace rule (#107) lets the local mod win.
 			if (std::find(ctx.seen_guids.begin(), ctx.seen_guids.end(), mod.guid) != ctx.seen_guids.end())
 			{
 				LOGF(WARNING, "Local mod not loaded ({}): the mod ID {} is already loaded", to_utf8(root), mod.guid);
@@ -460,7 +467,10 @@ namespace h2_local_mods
 
 			std::error_code ec;
 			const auto toml_path = folder / "thunderstore.toml";
-			if (std::filesystem::exists(toml_path, ec) && !ec)
+			// A link does not count (the CLAUDE.md rule, the review fix): the folder is a project only when the toml
+			// file is a real file, and the parser never reads through a link.
+			const auto toml_status = std::filesystem::symlink_status(toml_path, ec);
+			if (!ec && toml_status.type() == std::filesystem::file_type::regular)
 			{
 				take_project_folder(folder, ctx);
 				return;
@@ -588,6 +598,114 @@ namespace h2_local_mods
 			}
 		}
 		return replaced;
+	}
+
+	std::vector<std::string> merge_local_mods_into_module_map(std::map<std::string, big::module_info>& module_map,
+	                                                          const std::vector<local_mod>& local_mods)
+	{
+		// The replaced IDs follow the installed order, like replaced_installed_guids returns them.
+		std::vector<std::string> installed_guids;
+		installed_guids.reserve(module_map.size());
+		for (const auto& [guid, info] : module_map)
+		{
+			installed_guids.push_back(guid);
+		}
+		auto replaced = replaced_installed_guids(installed_guids, local_mods);
+
+		for (const auto& local_mod : local_mods)
+		{
+			const auto& info = local_mod.module_info;
+			if (module_map.contains(info.m_guid))
+			{
+				module_map[info.m_guid] = info; // the replace rule: the local mod wins
+			}
+			else
+			{
+				module_map.insert({info.m_guid, info});
+			}
+		}
+		return replaced;
+	}
+
+	std::vector<std::string> replaced_installed_folder_names(const std::filesystem::path& plugins_path,
+	                                                         const std::vector<local_mod>& local_mods)
+	{
+		std::vector<std::string> skip_names;
+		if (local_mods.empty())
+		{
+			return skip_names;
+		}
+
+		// The match rule (#108): ASCII case-insensitive, like the skip names inside lovely-lib. The local mod IDs
+		// come from thunderstore.toml and keep their case, so lowercase them here. The review fix: the old code kept
+		// the original case and matched it against the lowercase folder name, so the skip list stayed empty for
+		// every ID with a capital letter.
+		std::set<std::string> replaced_lower;
+		for (const auto& mod : local_mods)
+		{
+			replaced_lower.insert(lowercase_ascii(mod.guid));
+		}
+
+		// The review fix: never throw when the plugins folder cannot be read. The error_code overloads turn a bad
+		// folder into an empty list, so the start continues without the skip list.
+		std::error_code ec;
+		if (!std::filesystem::is_directory(plugins_path, ec) || ec)
+		{
+			return skip_names;
+		}
+
+		for (std::filesystem::directory_iterator it(plugins_path, std::filesystem::directory_options::skip_permission_denied, ec), end;
+		     !ec && it != end; it.increment(ec))
+		{
+			if (ec)
+			{
+				break;
+			}
+			// is_directory follows links, like the installed-mod scan in the loader (lua_manager.hpp), so a linked
+			// installed mod is skipped too.
+			std::error_code dir_ec;
+			if (!std::filesystem::is_directory(it->path(), dir_ec) || dir_ec)
+			{
+				continue;
+			}
+			const std::string name = to_utf8(it->path().filename());
+			if (replaced_lower.contains(lowercase_ascii(name)))
+			{
+				skip_names.push_back(name);
+			}
+		}
+
+		std::sort(skip_names.begin(), skip_names.end()); // a stable order, so the log and the tests are deterministic
+		return skip_names;
+	}
+
+	// ---- The session scan ----
+
+	namespace
+	{
+		// The scan result of this game session. The lovely init (hades2/lovely.cpp) and the loader (lua_manager.cpp
+		// load_local_mods) share it, and the hot reload rebuild reuses it. Game thread only: all three callers run on
+		// the game thread, so no lock is needed. The review fix: the rebuild used to scan the search folders again
+		// on the game thread, which could stop the game for a short time with a wide search folder.
+		std::vector<local_mod> g_session_local_mods;
+		bool                   g_session_scanned = false;
+	} // namespace
+
+	const std::vector<local_mod>& session_local_mods(const std::vector<std::filesystem::path>& from_paths,
+	                                                 const std::vector<std::filesystem::path>& exclude_paths)
+	{
+		if (!g_session_scanned)
+		{
+			g_session_local_mods = scan_local_mods(from_paths, exclude_paths);
+			g_session_scanned    = true;
+		}
+		return g_session_local_mods;
+	}
+
+	void reset_session_local_mods()
+	{
+		g_session_local_mods.clear();
+		g_session_scanned = false;
 	}
 
 	local_mod_watch snapshot_local_mod_watch(const std::vector<std::filesystem::path>& folders)

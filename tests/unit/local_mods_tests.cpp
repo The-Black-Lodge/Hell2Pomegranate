@@ -3,9 +3,12 @@
 
 #include "hell2pomegranate/local_mods.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <string>
+#include <vector>
 
 using namespace h2test;
 using namespace h2_local_mods;
@@ -261,12 +264,29 @@ TEST("the scan reads nothing into a read-only project folder")
 {
 	const auto root = new_folder("scan-readonly");
 	make_mod(root, "ReadOnlyMod");
+
+	// The folder listing before the scan, so the test can check that the scan wrote nothing (the review fix).
+	std::vector<std::string> listing_before;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(root / "ReadOnlyMod"))
+	{
+		listing_before.push_back(entry.path().string());
+	}
+	std::sort(listing_before.begin(), listing_before.end()); // a stable order, so the compare holds
+
 	std::error_code ec;
 	std::filesystem::permissions(root / "ReadOnlyMod", std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec,
 	                             std::filesystem::perm_options::replace);
 
 	const auto mods = scan_local_mods({ root }, {});
 	CHECK(mods.size() == 1);
+
+	std::vector<std::string> listing_after;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(root / "ReadOnlyMod"))
+	{
+		listing_after.push_back(entry.path().string());
+	}
+	std::sort(listing_after.begin(), listing_after.end());
+	CHECK(listing_before == listing_after); // the scan wrote nothing into the project folder
 
 	// Give the folder back its write bit, so the test folder can be removed afterwards.
 	std::filesystem::permissions(root / "ReadOnlyMod", std::filesystem::perms::owner_write, std::filesystem::perm_options::add);
@@ -360,4 +380,130 @@ TEST("the replace rule returns the installed IDs the local mods take")
 
 	CHECK(replaced_installed_guids({ "Other-Mod" }, { same }).empty());
 	CHECK(replaced_installed_guids({}, { same }).empty());
+}
+
+TEST("the loader merge replaces an installed mod and joins a new ID")
+{
+	std::map<std::string, big::module_info> module_map;
+
+	big::module_info installed;
+	installed.m_guid              = "AuthorName-SameMod";
+	installed.m_guid_with_version = "AuthorName-SameMod-1.0.0";
+	module_map["AuthorName-SameMod"] = installed;
+
+	big::module_info other;
+	other.m_guid = "Other-Mod";
+	module_map["Other-Mod"]     = other;
+
+	local_mod local;
+	local.guid                             = "AuthorName-SameMod";
+	local.module_info.m_guid               = "AuthorName-SameMod";
+	local.module_info.m_guid_with_version  = "AuthorName-SameMod-2.0.0";
+
+	local_mod fresh;
+	fresh.guid                             = "Fresh-Mod";
+	fresh.module_info.m_guid               = "Fresh-Mod";
+	fresh.module_info.m_guid_with_version  = "Fresh-Mod-1.0.0";
+
+	// The merge is the step the loader runs (lua_manager.cpp load_local_mods), pure so this checks it without the game.
+	const auto replaced = merge_local_mods_into_module_map(module_map, { local, fresh });
+	CHECK(replaced == std::vector<std::string>{ "AuthorName-SameMod" });
+	CHECK(module_map["AuthorName-SameMod"].m_guid_with_version == "AuthorName-SameMod-2.0.0"); // the local mod wins
+	CHECK(module_map["Other-Mod"].m_guid == "Other-Mod");                                      // the installed mod stays
+	CHECK(module_map.contains("Fresh-Mod"));                                                   // the new ID joins the map
+}
+
+TEST("the skip list matches installed folder names case-insensitively")
+{
+	const auto plugins = new_folder("skip-list") / "plugins";
+	std::error_code ec;
+	std::filesystem::create_directories(plugins / "NikkelM-Cosmetics_API", ec);
+	std::filesystem::create_directories(plugins / "other-mod", ec);
+	write(plugins / "not-a-folder.txt", "");
+
+	local_mod cosmetics;
+	cosmetics.guid = "NikkelM-Cosmetics_API"; // the toml keeps its own case
+	local_mod other;
+	other.guid = "OTHER-mod";
+
+	// A local ID in a different case matches the installed folder name (the review fix: the old code kept the
+	// original case, so the skip list stayed empty). The result keeps the folder name and is sorted.
+	const std::vector<std::string> expected{ "NikkelM-Cosmetics_API", "other-mod" };
+	CHECK(replaced_installed_folder_names(plugins, { cosmetics, other }) == expected);
+
+	// No local mods: nothing to skip, even with folders in the list.
+	CHECK(replaced_installed_folder_names(plugins, {}).empty());
+}
+
+TEST("the skip list is empty when the plugins folder cannot be read")
+{
+	local_mod mod;
+	mod.guid = "AuthorName-Mod";
+
+	// The old code threw here and stopped the start (the review fix). A missing folder gives an empty list.
+	CHECK(replaced_installed_folder_names(new_folder("skip-missing") / "gone", { mod }).empty());
+}
+
+TEST("a scripts folder with only lovely.toml is a lovely folder")
+{
+	const auto root    = new_folder("lovely-toml");
+	const auto scripts = root / "plugins";
+	write(scripts / "lovely.toml", "[target.x]\n");
+	std::string warning;
+
+	// lovely-lib reads the lovely.toml from the folder it gets, so the scripts folder is passed (the review fix:
+	// the old code needed a lovely/ subfolder, so this mod loaded without its patches).
+	const auto dirs = find_lovely_dirs(scripts, root, {}, warning);
+	CHECK(dirs.size() == 1);
+	CHECK(dirs[0] == scripts);
+	CHECK(warning.empty());
+
+	// A linked lovely.toml does not count: the scan never reads through a link.
+	std::filesystem::remove(scripts / "lovely.toml");
+	const auto other = new_folder("lovely-toml-target");
+	write(other / "real.toml", "[target.x]\n");
+	std::error_code ec;
+	std::filesystem::create_symlink(other / "real.toml", scripts / "lovely.toml", ec);
+	if (!ec)
+	{
+		CHECK(find_lovely_dirs(scripts, root, {}, warning).empty());
+	}
+}
+
+TEST("the watch snapshot covers a lovely folder outside the scripts folder")
+{
+	const auto root    = new_folder("watch-lovely-folder");
+	const auto scripts = root / "plugins";
+	write(scripts / "main.lua", "");
+	write(root / "src" / "lovely" / "patch.toml", "[target.x]\n");
+
+	// The watcher gives the scripts folder and the lovely patch folders (the review fix: a ./lovely copy entry
+	// can hold the patches outside the scripts folder, and those changes must rebuild too).
+	const auto folders = std::vector<std::filesystem::path>{ scripts, root / "src" };
+	auto       before  = snapshot_local_mod_watch(folders);
+	CHECK(before.problem.empty());
+
+	write(root / "src" / "lovely" / "patch.toml", "[target.y]\n");
+	auto after = snapshot_local_mod_watch(folders);
+	bool lua_changed     = false;
+	bool lovely_changed  = false;
+	std::vector<std::string> changed;
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(!lua_changed);
+	CHECK(lovely_changed);
+}
+
+TEST("the session scan runs one time")
+{
+	reset_session_local_mods();
+	const auto root = new_folder("session-scan");
+
+	CHECK(session_local_mods({ root }, {}).empty());
+
+	// A project added after the session scan does not join this session: the cached result stays (the review
+	// fix: the lovely init and the loader share one scan, and the rebuild does not scan the folders again).
+	make_mod(root, "LaterMod");
+	CHECK(session_local_mods({ root }, {}).empty());
+
+	reset_session_local_mods();
 }

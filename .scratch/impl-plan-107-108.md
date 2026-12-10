@@ -1,6 +1,6 @@
 # Implementation plan: #107 and #108 combined PR
 
-Status: done on branch `feat/107-108-109-local-mods`, opened as PR #110 (pushed after E1 on maintainer instruction; the "do NOT push" rule below was overridden for that step only). Gate passed: #107 has `ready-for-agent`.
+Status: done on branch `feat/107-108-109-local-mods`, opened as PR #110 (pushed after E1 on maintainer instruction; the "do NOT push" rule below was overridden for that step only). Gate passed: #107 has `ready-for-agent`. Review pass 1 addressed on top (commit below): skip-list case bug, lovely.toml-only mods, watcher folders, log_init guard, one scan per session, throw-safe directory read, plus docs and tests.
 
 **Rules for this work (from the user):**
 
@@ -92,3 +92,20 @@ Manual tests for the maintainer (the game paths that `run-tests` cannot cover):
 Issue #109 stays deferred; the approach is in `.scratch/issue-109-comment.md`.
 
 Update after E1: the maintainer asked for a pull request. The branch is pushed and PR #110 (https://github.com/The-Black-Lodge/Hell2Pomegranate/pull/110) is open against `main`, closing #107 and #108. No tag and no release were made. The manual game tests above still need to run and be recorded in `tests/README.md` before the merge.
+
+## Review pass 1 (PR #110, 2026-12-10)
+
+One commit on top of `dc23571`, addressing the PR review comments:
+
+1. Skip-list case bug (blocker): the old code kept the local mod IDs in their toml case and matched them against the lowercase folder name, so the skip list stayed empty for every ID with a capital letter. New seam `replaced_installed_folder_names` lowercases the IDs, keeps the folder name, sorts the result. `hades2/lovely.cpp` uses the seam.
+2. Lovely.toml-only mods (bug): `find_lovely_dirs` now passes the scripts folder when it holds a `lovely` subfolder OR a real `lovely.toml` file, because lovely-lib reads the toml from the folder it gets.
+3. Watcher missed patch folders outside scripts: the watcher now watches the scripts folder plus every `mod.lovely_dirs` entry, deduped.
+4. `log_init` ran again on every rebuild and dropped the logger: one-time guard (`LOG_DONE` AtomicBool) in the patched `lib.rs`; the patch file regenerated from the cloned source and verified to apply to the pristine tree (git worktree check).
+5. Double scan and rebuild rescan: new seam `session_local_mods` scans once per session; `hades2/lovely.cpp` and `lua_manager::load_local_mods` share it; the rebuild reuses `m_local_mods` instead of walking the folders again.
+6. `directory_iterator` could throw at boot: the seam uses the error_code overloads and never throws. `is_excluded` uses `path.lexically_relative` (the free `relative()` can follow links). The project detection uses `symlink_status`.
+7. Wrong `seen_guids` comment fixed; it now says the replace rule lets the local mod win.
+8. Missing trailing newlines added to the files the branch added (11 files).
+9. Tests: the loader merge (`merge_local_mods_into_module_map`), the skip-list case rule, the unreadable plugins folder, the lovely.toml-only mod, the linked lovely.toml, the watch snapshot for a folder outside scripts, the session scan one-time rule, and the read-only test now asserts the folder listing did not change.
+10. Docs: new `docs/details.md` section "Development: local mod projects".
+
+Gates: `cmake --build build` green; `./run-tests` green (149 tests, 2303 checks, 0 failed). The manual game tests still need the maintainer; the review reply records that.

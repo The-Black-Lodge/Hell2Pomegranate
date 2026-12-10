@@ -117,37 +117,20 @@ static void init_lovely_table()
 
 	if (h2_dev_mode::enabled())
 	{
-		const auto local_mods = h2_local_mods::scan_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
+		// One scan per session (review fix): the loader (lua_manager.cpp load_local_mods) shares this result, and
+		// the rebuild reuses it instead of walking the search folders again on the game thread. A project folder
+		// added after the start joins the next game start, which matches the loader.
+		const auto& local_mods = h2_local_mods::session_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
 
-		// The skip rule (#108): when a local mod replaces an installed mod, lovely-lib ignores all of the installed
-		// mod, including plugins/<guid>/lovely. An installed mod is a folder under the plugins folder that holds a
-		// main.lua, the same discovery the loader uses. The local mod IDs use the same namespace-name shape, matched
-		// ASCII case-insensitively, like the skip names inside lovely-lib.
-		std::set<std::string> replaced_guids;
-		for (const auto &mod : local_mods)
-		{
-			replaced_guids.insert(mod.guid);
-		}
-		if (!replaced_guids.empty() && std::filesystem::is_directory(plugins_path))
-		{
-			for (const auto &entry : std::filesystem::directory_iterator(plugins_path, std::filesystem::directory_options::skip_permission_denied))
-			{
-				if (!entry.is_directory())
-				{
-					continue;
-				}
-				const std::string name = path_to_utf8(entry.path().filename());
-				// Only skip when a local mod replaces this installed mod; a plain main.lua folder is kept.
-				if (replaced_guids.contains(h2_local_mods::lowercase_ascii(name)))
-				{
-					skip_names.push_back(name);
-				}
-			}
-		}
+		// The skip rule (#108): when a local mod replaces an installed mod, lovely-lib must ignore the installed
+		// mod, including plugins/<guid>/lovely. The seam builds the skip list from the folder names under the
+		// plugins folder, matched ASCII case-insensitively (review fix: the IDs keep their case from the toml
+		// file). It never throws, so an unreadable plugins folder cannot stop the start (review fix).
+		skip_names = h2_local_mods::replaced_installed_folder_names(plugins_path, local_mods);
 
-		for (const auto &mod : local_mods)
+		for (const auto& mod : local_mods)
 		{
-			for (const auto &dir : mod.lovely_dirs)
+			for (const auto& dir : mod.lovely_dirs)
 			{
 				// The safety rule (#108): the parent of a local folder must be a real folder inside a project
 				// folder, and lovely-lib must never treat a project path as its main folder. The check per the

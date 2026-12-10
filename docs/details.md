@@ -66,6 +66,21 @@ Some mods check for Windows-only paths in their own Lua. Hell2Pomegranate can pa
 
 Current patch: Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.exe` without the patch. With the patch it finds Steam's Mac Hades 1. If a mod update changes the file, the patch is skipped and the log says so.
 
+### Development: local mod projects
+
+Dev mode loads mod projects from your own folders. It is for mod authors who test changes with the game.
+
+To turn it on, set `DevMode = true` in the `[General]` section of `config/Hell2Pomegranate-General.cfg` in the mod folder. Two settings take folder lists that use `;` as the separator:
+
+- `AutoImportLocalModsFromPaths`: the folders to search. The loader searches each folder and all of its subfolders for `thunderstore.toml` files.
+- `AutoImportLocalModsExcludePaths`: the folders that the search does not enter.
+
+Each project folder gives one local mod. The mod loads its scripts folder from the `[[build.copy]]` entries. A local mod with the same ID replaces the installed mod. A `lovely.toml` file or a `lovely` folder in the project adds lovely patches. An optional `./plugins_data` entry gives the `_PLUGIN` data paths.
+
+With DevMode on, the loader watches the project folders. A `.lua` change reloads the mod. A lovely patch file change rebuilds the lovely patch table. A new project folder needs a game restart.
+
+The search does not follow links. The loader does not write into a project folder.
+
 ### Cannot run native Windows code on macOS
 
 Mods that ship `.asi`, `.dll`, or `.exe` files cannot run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and mods built on it (Coop, AGON). It also includes tools such as CG3HBuilder. Hell2Pomegranate still loads their Lua and warns that parts will not work. Those parts need Mac builds from their authors.
