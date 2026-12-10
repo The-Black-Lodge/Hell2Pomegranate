@@ -67,6 +67,10 @@ namespace big
 		const ts::v1::manifest& manifest() const;
 		const std::string& guid() const;
 
+		// Hell2Pomegranate: dev mode overlay (#111). The module info for the DEV MODE menu and the Mod Info
+		// window. m_info is protected and these callers are not friends, so they read it through this accessor.
+		const module_info& info() const { return m_info; }
+
 		load_module_result load_and_call_plugin(sol::state_view& state);
 
 		sol::environment& env();

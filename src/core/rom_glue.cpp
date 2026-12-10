@@ -41,6 +41,8 @@
 #include <paths/paths.hpp>
 
 #include <hell2pomegranate/dev_mode.hpp> // Hell2Pomegranate: dev mode config settings (#107)
+#include <hell2pomegranate/dev_mode_status.hpp> // Hell2Pomegranate: the dev mode overlay status (#111)
+#include <hell2pomegranate/local_mods.hpp>      // Hell2Pomegranate: is_local_mod (#111)
 
 #include <algorithm>
 #include <map>
@@ -472,6 +474,101 @@ void h2_rom_draw_debug_draw_menu()
 		// Hell2Pomegranate: the Mac build draws the game's own extents. Hell2Modding's per-type filters and colours are not ported.
 		ImGui::SetTooltip("Draws the collision shapes of game objects. Filters and colours are not on Mac yet.");
 	}
+}
+
+// Hell2Pomegranate: the dev mode overlay (#111). The DEV MODE menu sits at the right end of the main menu bar,
+// so it does not mix with the game and mod menus on the left. Main thread, under h2_lua_mutex(). Nothing draws
+// when DevMode is off, so a normal game never sees this menu.
+void h2_rom_draw_dev_mode_menu()
+{
+	if (!h2_dev_mode::enabled() || !big::g_lua_manager)
+	{
+		return;
+	}
+
+	// Collect the local mods under the module lock, then draw text only: the lock must not span the ImGui calls.
+	std::vector<std::pair<std::string, std::string>> local_mods; // guid and the replaced installed version, if any
+	{
+		std::scoped_lock guard(big::g_lua_manager->m_module_lock);
+		for (const auto& mod : big::g_lua_manager->m_modules)
+		{
+			const auto& info = mod->info();
+			if (h2_local_mods::is_local_mod(info))
+			{
+				local_mods.emplace_back(info.m_guid, info.m_replaced_version);
+			}
+		}
+	}
+
+	const auto status = h2_dev_mode_status::take_snapshot();
+
+	// The amber title at the right end of the bar. The style pops before the items draw, so the menu text keeps
+	// its normal color.
+	ImGui::SameLine(ImGui::GetWindowWidth() - 120.0f);
+	ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.0f, 1.0f));
+	const bool opened = ImGui::BeginMenu("DEV MODE");
+	ImGui::PopStyleColor();
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip("The local mod projects that DevMode loads and watches for changes.");
+	}
+
+	if (!opened)
+	{
+		return;
+	}
+
+	ImGui::Text("Local mods loaded: %zu", local_mods.size());
+	for (const auto& [guid, replaced] : local_mods)
+	{
+		if (replaced.empty())
+		{
+			ImGui::Text("%s", guid.c_str());
+		}
+		else
+		{
+			ImGui::Text("%s (replaces %s)", guid.c_str(), replaced.c_str());
+		}
+	}
+
+	ImGui::Separator();
+
+	if (status.has_reload)
+	{
+		ImGui::Text("Last reload: %s at %s", status.last_reload_guid.c_str(), h2_dev_mode_status::time_text(status.last_reload_time).c_str());
+	}
+	else
+	{
+		ImGui::Text("Last reload: none");
+	}
+
+	if (status.has_rebuild)
+	{
+		ImGui::Text("Last patch rebuild: %s", h2_dev_mode_status::time_text(status.last_rebuild_time).c_str());
+	}
+	else
+	{
+		ImGui::Text("Last patch rebuild: none");
+	}
+
+	if (!status.problem.empty())
+	{
+		// The same red the mod menus use for error counts; red wins over the amber title.
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.0f, 0.0f, 1.0f));
+		ImGui::Text("Watch problem: %s", status.problem.c_str());
+		ImGui::PopStyleColor();
+	}
+	else
+	{
+		ImGui::Text("Watch problem: none");
+	}
+
+	ImGui::Separator();
+
+	ImGui::Text("To turn dev mode off, set DevMode = false in config/Hell2Pomegranate-General.cfg.");
+
+	ImGui::EndMenu();
 }
 
 void h2_rom_draw_independent_gui()
