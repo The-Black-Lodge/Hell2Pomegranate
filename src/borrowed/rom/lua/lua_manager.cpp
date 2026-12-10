@@ -716,9 +716,16 @@ namespace big
 
 			if (ImGui::BeginMenu(menu_id.c_str()))
 			{
+				// Hell2Pomegranate: pop the tint (red or amber) here, so the menu items keep the normal text color.
 				if (tinted)
 				{
 					ImGui::PopStyleColor();
+				}
+
+				// Hell2Pomegranate: like upstream, the error count shows only for a mod with errors. A local mod
+				// with 0 errors keeps its amber tag, but it has no error line.
+				if (has_errors)
+				{
 					ImGui::Text("Error Count: %d (Hover for more details)", module->m_error_count);
 					if (ImGui::IsItemHovered())
 					{
