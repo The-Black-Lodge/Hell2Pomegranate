@@ -634,6 +634,17 @@ TEST("a missing scripts folder is still a problem")
 	CHECK(!watch.problem.empty());
 }
 
+TEST("only the newest watcher generation is current")
+{
+	const auto first = start_watcher_generation();
+	CHECK(is_current_watcher_generation(first));
+
+	const auto second = start_watcher_generation();
+	CHECK(second != first);
+	CHECK(!is_current_watcher_generation(first));
+	CHECK(is_current_watcher_generation(second));
+}
+
 TEST("the session scan runs one time")
 {
 	reset_session_local_mods();

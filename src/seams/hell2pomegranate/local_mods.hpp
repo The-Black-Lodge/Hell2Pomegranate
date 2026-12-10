@@ -125,6 +125,12 @@ namespace h2_local_mods
 	// The snapshot of one mod's watch targets.
 	local_mod_watch snapshot_local_mod_watch(const mod_watch_targets& targets);
 
+	// The watcher generation. The game can make its Lua manager again, and each one starts a local mod watcher.
+	// Each start takes a new generation. A watcher thread stops when its generation is not the current one, so
+	// only the newest watcher acts on a change. Safe to call from any thread.
+	unsigned long long start_watcher_generation();
+	bool is_current_watcher_generation(unsigned long long generation);
+
 	// Compares two snapshots. Returns false when the folder state cannot be read (problem names the cause).
 	// Sets lua_changed and lovely_changed and lists the changed file names for the log.
 	bool compare_local_mod_watch(const local_mod_watch& before,

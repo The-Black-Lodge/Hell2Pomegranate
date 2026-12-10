@@ -7,6 +7,7 @@
 #include <toml.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <map>
 #include <pwd.h>
@@ -835,6 +836,21 @@ namespace h2_local_mods
 			}
 		}
 		return watch;
+	}
+
+	namespace
+	{
+		std::atomic<unsigned long long> g_watcher_generation{0};
+	} // namespace
+
+	unsigned long long start_watcher_generation()
+	{
+		return ++g_watcher_generation;
+	}
+
+	bool is_current_watcher_generation(unsigned long long generation)
+	{
+		return g_watcher_generation.load() == generation;
 	}
 
 	bool compare_local_mod_watch(const local_mod_watch& before,

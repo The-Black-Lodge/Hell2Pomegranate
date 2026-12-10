@@ -282,6 +282,10 @@ namespace big
 	// follows links (the snapshot seam skips them) and only reads.
 	void lua_manager::init_local_mods_file_watcher()
 	{
+		// The game can make its Lua manager again, and each one calls this. Take a new generation first, also when
+		// there are no local mods, so the watcher of an older manager stops and each change is handled one time.
+		const auto generation = h2_local_mods::start_watcher_generation();
+
 		if (m_local_mods.empty())
 		{
 			return;
@@ -311,14 +315,18 @@ namespace big
 		}
 
 		std::thread(
-		    [watched = std::move(watched)]() mutable
+		    [watched = std::move(watched), generation]() mutable
 		    {
 			    big::threads::g_rom_thread_ids.insert(GetCurrentThreadId());
 
-			    while (g_lua_manager)
+			    while (g_lua_manager && h2_local_mods::is_current_watcher_generation(generation))
 			    {
 				    for (auto& w : watched)
 				    {
+					    if (!h2_local_mods::is_current_watcher_generation(generation))
+					    {
+						    break; // a newer watcher started; it handles the changes from now on
+					    }
 					    auto after = h2_local_mods::snapshot_local_mod_watch(w.targets);
 
 					    // A snapshot that cannot be read does not replace the last good one. When the folder can
