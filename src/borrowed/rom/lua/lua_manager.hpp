@@ -239,6 +239,11 @@ namespace big
 				}
 			}
 
+			// Hell2Pomegranate: dev mode (#107). The local mods join the installed mods here, so the replace rule,
+			// the dependency sort and the missing-dependency check below run over both. Local mods load through the
+			// same load_module path: their module_info comes from the in-memory manifest (no manifest.json file).
+			load_local_mods(module_guid_to_module_info);
+
 			// Get all the guids to prepare for sorting depending on their dependencies.
 			std::vector<std::string> module_guids;
 			for (const auto& [guid, info] : module_guid_to_module_info)
@@ -344,6 +349,10 @@ namespace big
 		}
 
 		static std::optional<module_info> get_module_info(const std::filesystem::path& module_path);
+
+		// Hell2Pomegranate: dev mode (#107). Merges the local mods from the project folders into the installed mod
+		// map. A local mod replaces an installed mod with the same guid. Nothing happens when DevMode is false.
+		void load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info);
 
 		void draw_menu_bar_callbacks();
 		void draw_windows_menu(); // Hell2Pomegranate: Hell2Modding's "Windows" menu (src/gui/gui.cpp:349-390)

@@ -442,6 +442,8 @@ namespace h2_local_mods
 			// The module_info the loader uses: the in-memory manifest, the scripts folder, and the guid.
 			mod.module_info.m_path        = find_main_lua(mod.scripts_dir);
 			mod.module_info.m_folder_path = mod.scripts_dir;
+			mod.module_info.m_data_folder_path =
+			    mod.data_dir; // Hell2Pomegranate: dev mode (#107), the _PLUGIN data paths (empty when there is no data entry)
 
 			ctx.seen_guids.push_back(mod.guid);
 			ctx.result->push_back(std::move(mod));

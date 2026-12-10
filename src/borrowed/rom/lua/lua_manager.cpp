@@ -16,6 +16,8 @@
 #include "fatal.h" // Hell2Pomegranate
 #include "logger/logger.hpp"
 #include "hell2pomegranate/crash_lua.hpp" // Hell2Pomegranate: crash reports (#81)
+#include "hell2pomegranate/dev_mode.hpp"  // Hell2Pomegranate: dev mode (#107)
+#include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107)
 #include "string/string.hpp"
 
 #include <deque>
@@ -143,6 +145,52 @@ namespace big
 		    .m_guid_with_version = guid + "-" + manifest.version_number,
 		    .m_manifest          = manifest,
 		}};
+	}
+
+	// Hell2Pomegranate: dev mode (#107). Merges the local mods into the installed mod map. The scan (the pure seam
+	// in src/seams/hell2pomegranate/local_mods.cpp) already skipped the bad project folders with a log line, and it
+	// sorted the result by mod ID. A local mod replaces an installed mod with the same guid: the map entry is
+	// overwritten, so the installed mod does not load. The installed-mod scan above is unchanged.
+	void lua_manager::load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info)
+	{
+		if (!h2_dev_mode::enabled())
+		{
+			return;
+		}
+
+		const auto local_mods = h2_local_mods::scan_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
+		if (local_mods.empty())
+		{
+			return;
+		}
+
+		std::vector<std::string> installed_guids;
+		installed_guids.reserve(module_guid_to_module_info.size());
+		for (const auto& [guid, info] : module_guid_to_module_info)
+		{
+			installed_guids.push_back(guid);
+		}
+		const auto replaced = h2_local_mods::replaced_installed_guids(installed_guids, local_mods);
+		for (const auto& guid : replaced)
+		{
+			LOG(INFO) << "Dev mode: the local mod replaces the installed mod " << guid
+			          << ". The installed mod does not load.";
+		}
+
+		for (const auto& local_mod : local_mods)
+		{
+			const auto& info = local_mod.module_info;
+			if (module_guid_to_module_info.contains(info.m_guid))
+			{
+				module_guid_to_module_info[info.m_guid] = info; // the replace rule: the local mod wins
+			}
+			else
+			{
+				module_guid_to_module_info.insert({info.m_guid, info});
+			}
+			LOG(INFO) << "Dev mode: loading the local mod " << info.m_guid_with_version << " from "
+			          << reinterpret_cast<const char*>(local_mod.root.u8string().c_str());
+		}
 	}
 
 	lua_manager::lua_manager(lua_State* game_lua_state, std::string_view version_number, folder config_folder, folder plugins_data_folder, folder plugins_folder, on_lua_state_init_t on_lua_state_init, get_env_for_module_t get_env_for_module) :
