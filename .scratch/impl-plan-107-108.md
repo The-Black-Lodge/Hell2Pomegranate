@@ -118,3 +118,5 @@ The reviewer confirmed all 10 pass-1 items are done. Two follow-ups, one commit 
 2. Docs said too much about writes: the "Development: local mod projects" section now says a mod can still write into the project folder, because the `_PLUGIN` data paths point at the `./plugins_data` entry inside the project (the #109 warning).
 
 Gates: `cmake --build build` green; `./run-tests` green (150 tests, 2313 checks, 0 failed, all groups). The reviewer's "For the game test" items are manual checklist entries for the maintainer; the PR reply records that. Results go into `tests/README.md` when the checklist runs.
+
+Update 2026-12-10: the manual tests ran in the game and passed. The results are in `tests/README.md` ("Dev mode: local mods"). The test found two problems, fixed in `b9f0205` and `390041a`. The dev mode UI follow-up is #111.

@@ -37,3 +37,34 @@ Add tests for each code change. If the code needs the game or Steam, test it man
   - `Hell2Pomegranate-LuaErrorTest`: Lua errors from the `rom.toml` binding (#19). Every call fails with a normal Lua error, and once a save is loaded the log must not contain the warning about a C++ exception still marked as caught.
   - `Hell2Pomegranate-DrawTest`: the `rom.data` draw functions and `rom.gpk` (#21, #30, #32). Its "DrawTest" overlay window works on Melinoe's staff by default. With the staff equipped: Hide/Show mesh (`draw_set_mesh_visible`) and Hide/Show entry (`draw_set_visible`) must remove and restore it; Pool stats (`draw_dump_pool_stats`) and Populate textures (`draw_populate_entry_textures`) log their results; Decompress gpk (`rom.gpk.decompress_file`) writes the game's DiscoBall model as `.gr2` files under `plugins_data/Hell2Pomegranate-DrawTest/gpk`.
   - `Hell2Pomegranate-SocketTest`: LuaSocket (#25). Start `nc -l 127.0.0.1 47123` before launching the game; once the mods load, nc prints "Hell2Pomegranate SocketTest: LuaSocket 3.1.0, time ...", and the log shows each `require` succeeding.
+
+### Dev mode: local mods (#107, #108)
+
+Results of the manual test for PR #110, on 2026-12-10, with commit `390041a` installed by `scripts/install.sh`.
+
+Setup: `DevMode = true`. `AutoImportLocalModsFromPaths` had a folder of test projects and a clone of JowdayDamageMeter. `AutoImportLocalModsExcludePaths` had one subfolder of the test projects. The test projects were:
+
+- a new local mod with a `./plugins_data` entry;
+- a local copy of an installed mod with lovely patches (NikkelM-Cosmetics_API 3.0.2);
+- a project with `lovely/` and `lovely.toml` at the project root (the zannc-Droppable_Gods layout);
+- a project with only `lovely.toml` in the scripts folder;
+- bad projects: no `main.lua`, a broken toml file, no `package.name`;
+- a second project with a mod ID that was already loaded;
+- a project in the excluded folder, and a link to it in the search folder.
+
+Results. All steps passed.
+
+1. The new local mod loaded. `_PLUGIN.plugins_data_mod_folder_path` and `_PLUGIN.sjson_data_path` pointed to the data folder of the project.
+2. The local JowdayDamageMeter and the local Cosmetics_API replaced the installed mods. The log said so. JowdayDamageMeter worked in the game.
+3. `lovely.log` skipped the patch folders of the two replaced installed mods. The local Cosmetics_API patches applied one time.
+4. The patches from the root `lovely/`, the root `lovely.toml`, and the scripts folder `lovely.toml` applied. `lovely_dump` showed them.
+5. Each bad project and the second project with the same mod ID were skipped with a log line. The excluded project and the link did not load.
+6. A `.lua` change reloaded the mod one time, without a restart.
+7. A change to a lovely patch file rebuilt the patch table one time. `lovely.log` continued to get lines after the rebuild.
+8. Changes to other files in the project (a `.txt` file and a `.lua` file in `build/`) did nothing.
+9. When the root `lovely.toml` was removed, the patch table was rebuilt one time, with no warning. The `.lua` reload continued to work. When the file was put back, the patch table was rebuilt one time and the file loaded again.
+10. With `DevMode = false`, no local mod loaded, and no dev mode line was in the log. The installed mods and their lovely patches loaded as usual.
+
+The test found two problems, and both were fixed before this record. A missing patch file stopped the watcher (fixed in `b9f0205`). Each change was handled two times, because the game makes its Lua manager two times and each one started a watcher (fixed in `390041a`).
+
+A rebuilt patch table applies only to the scripts that the game loads after the rebuild. To see a patch change in scripts that are already loaded, restart the game.
