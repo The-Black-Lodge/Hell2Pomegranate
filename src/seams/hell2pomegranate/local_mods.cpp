@@ -452,6 +452,10 @@ namespace h2_local_mods
 			mod.module_info.m_folder_path = mod.scripts_dir;
 			mod.module_info.m_data_folder_path =
 			    mod.data_dir; // Hell2Pomegranate: dev mode (#107), the _PLUGIN data paths (empty when there is no data entry)
+			// Hell2Pomegranate: dev mode overlay (#111). The project folder and the lovely patch folders, for the Mod
+			// Info window and the dev mode menu. The project root is also the local-mod flag (is_local_mod).
+			mod.module_info.m_project_root = mod.root;
+			mod.module_info.m_lovely_dirs  = mod.lovely_dirs;
 
 			ctx.seen_guids.push_back(mod.guid);
 			ctx.result->push_back(std::move(mod));
@@ -615,10 +619,13 @@ namespace h2_local_mods
 
 		for (const auto& local_mod : local_mods)
 		{
-			const auto& info = local_mod.module_info;
-			if (module_map.contains(info.m_guid))
+			// Hell2Pomegranate: dev mode overlay (#111). A copy, so the merge can record the replaced installed
+			// version before the local mod takes the map slot.
+			auto info = local_mod.module_info;
+			if (const auto installed = module_map.find(info.m_guid); installed != module_map.end())
 			{
-				module_map[info.m_guid] = info; // the replace rule: the local mod wins
+				info.m_replaced_version = installed->second.m_manifest.version_number; // the replace rule: the local mod wins
+				installed->second       = info;
 			}
 			else
 			{
@@ -626,6 +633,12 @@ namespace h2_local_mods
 			}
 		}
 		return replaced;
+	}
+
+	bool is_local_mod(const big::module_info& info)
+	{
+		// Hell2Pomegranate: dev mode overlay (#111). The project root is set only for a local mod project folder.
+		return !info.m_project_root.empty();
 	}
 
 	std::vector<std::string> replaced_installed_folder_names(const std::filesystem::path& plugins_path,

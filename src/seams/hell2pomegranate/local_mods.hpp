@@ -154,10 +154,15 @@ namespace h2_local_mods
 	                                                   const std::vector<local_mod>& local_mods);
 
 	// The loader's replace rule (#107) as one pure step, so the tests can check it without the game: a local mod with
-	// the same ID replaces the installed mod in the map; a new ID joins the map. Returns the replaced installed IDs,
-	// in the installed order, for the log.
+	// the same ID replaces the installed mod in the map; a new ID joins the map. Before the replace, the merge copies
+	// the installed version number into the local copy's m_replaced_version (#111). Returns the replaced installed
+	// IDs, in the installed order, for the log.
 	std::vector<std::string> merge_local_mods_into_module_map(std::map<std::string, big::module_info>& module_map,
 	                                                          const std::vector<local_mod>& local_mods);
+
+	// True when the module info came from a local mod project (#111): the project root is set only for local mods.
+	// The dev mode menu, the [local] tag, and the crash report lines use it. Pure.
+	bool is_local_mod(const big::module_info& info);
 
 	// The installed mod folder names the lovely init must skip (#108): the folders under the installed plugins
 	// folder that a local mod replaces, matched ASCII case-insensitively, sorted. Returns empty and never throws when
