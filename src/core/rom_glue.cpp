@@ -511,15 +511,16 @@ void h2_rom_draw_dev_mode_menu()
 	const auto status = h2_dev_mode_status::take_snapshot();
 
 	// The amber title at the right end of the bar. The style pops before the items draw, so the menu text keeps
-	// its normal color.
-	ImGui::SameLine(ImGui::GetWindowWidth() - 120.0f);
+	// its normal color. The width comes from the label text and the style padding, not a fixed number.
+	const float title_width = ImGui::CalcTextSize("DEV MODE").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+	ImGui::SameLine(ImGui::GetWindowWidth() - title_width - ImGui::GetStyle().WindowPadding.x);
 	ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.0f, 1.0f));
 	const bool opened = ImGui::BeginMenu("DEV MODE");
 	ImGui::PopStyleColor();
 
 	if (ImGui::IsItemHovered())
 	{
-		ImGui::SetTooltip("The local mod projects that DevMode loads and watches for changes.");
+		ImGui::SetTooltip("Dev mode is on. Local mods load from your project folders.");
 	}
 
 	if (!opened)
@@ -527,7 +528,18 @@ void h2_rom_draw_dev_mode_menu()
 		return;
 	}
 
-	ImGui::Text("Local mods loaded: %zu", local_mods.size());
+	if (local_mods.empty())
+	{
+		ImGui::Text("No local mods");
+	}
+	else if (local_mods.size() == 1)
+	{
+		ImGui::Text("1 local mod");
+	}
+	else
+	{
+		ImGui::Text("%zu local mods", local_mods.size());
+	}
 	for (const auto& [guid, replaced] : local_mods)
 	{
 		if (replaced.empty())
@@ -544,7 +556,7 @@ void h2_rom_draw_dev_mode_menu()
 
 	if (status.has_reload)
 	{
-		ImGui::Text("Last reload: %s at %s", status.last_reload_guid.c_str(), h2_dev_mode_status::time_text(status.last_reload_time).c_str());
+		ImGui::Text("Last reload: %s %s", status.last_reload_guid.c_str(), h2_dev_mode_status::time_text(status.last_reload_time).c_str());
 	}
 	else
 	{

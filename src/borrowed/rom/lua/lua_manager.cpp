@@ -746,34 +746,21 @@ namespace big
 					imgui_text("Description: %s", manifest.description);
 
 					// Hell2Pomegranate: dev mode overlay (#111). A local mod shows where its project folders are and which
-					// installed version it replaced. Installed mods show none of this. imgui_text draws only a non-empty
-					// string, so the empty folders pass "none".
+					// installed version it replaces. Installed mods show none of this. imgui_text draws only a non-empty
+					// string, so the data folder and the replaced version pass only when they are set. Each lovely folder
+					// gets its own line.
 					if (is_local)
 					{
 						const auto& info = module->info();
 						ImGui::Text("Source: local project");
 						imgui_text("Project folder: %s", info.m_project_root.string());
 						imgui_text("Scripts folder: %s", info.m_folder_path.string());
-						imgui_text("Data folder: %s",
-						            info.m_data_folder_path.empty() ? std::string("none") : info.m_data_folder_path.string());
-						std::string lovely_folders = "none";
-						if (!info.m_lovely_dirs.empty())
+						imgui_text("Data folder: %s", info.m_data_folder_path.string());
+						for (const auto& dir : info.m_lovely_dirs)
 						{
-							lovely_folders.clear();
-							for (const auto& dir : info.m_lovely_dirs)
-							{
-								if (!lovely_folders.empty())
-								{
-									lovely_folders += ", ";
-								}
-								lovely_folders += dir.string();
-							}
+							imgui_text("Lovely folder: %s", dir.string());
 						}
-						imgui_text("Lovely folders: %s", lovely_folders);
-						if (!info.m_replaced_version.empty())
-						{
-							imgui_text("Replaced installed version: %s", info.m_replaced_version);
-						}
+						imgui_text("Replaces installed version: %s", info.m_replaced_version);
 					}
 
 					if (!manifest.dependencies.empty())
