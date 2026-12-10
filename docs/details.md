@@ -79,7 +79,7 @@ Each project folder gives one local mod. The mod loads its scripts folder from t
 
 With DevMode on, the loader watches the project folders. A `.lua` change reloads the mod. A lovely patch file change rebuilds the lovely patch table. A new project folder needs a game restart.
 
-The search does not follow links. The loader does not write into a project folder.
+The search does not follow links. The loader does not write into a project folder. A mod can still write into it. The `_PLUGIN` data paths point at the `./plugins_data` entry inside the project. A mod that saves its own config or data puts those files in the project folder.
 
 ### Cannot run native Windows code on macOS
 

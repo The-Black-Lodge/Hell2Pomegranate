@@ -75,6 +75,14 @@ namespace h2_local_mods
 	                                                    const std::vector<copy_entry>& entries,
 	                                                    std::string& warning);
 
+	// The watch targets for one mod (the review pass 2 fix): the scripts folder, and for every other folder that
+	// the lovely scan found, only <dir>/lovely and <dir>/lovely.toml. The watch then never reads the rest of the
+	// project, such as .git, node_modules, or the build output. A target joins only when it is the real kind for
+	// its place: a directory for <dir>/lovely, a file for <dir>/lovely.toml. Links never join. The scripts folder
+	// stays in the list whole, because the loader reloads every script below it.
+	std::vector<std::filesystem::path> watch_targets_for_mod(const std::filesystem::path& scripts_dir,
+	                                                         const std::vector<std::filesystem::path>& lovely_dirs);
+
 	// ---- The scan ----
 
 	// Searches each from path (and its subfolders) for thunderstore.toml files. Skips the excluded paths, links,
@@ -94,7 +102,9 @@ namespace h2_local_mods
 		std::filesystem::file_time_type written;
 	};
 
-	// One snapshot of the watched folders. The watcher thread takes snapshots. The game thread compares them.
+	// One snapshot of the watch targets. A folder target is walked recursively. A file target, the
+	// <dir>/lovely.toml entry, joins as one watched file. The watcher thread takes snapshots. The game thread
+	// compares them.
 	struct local_mod_watch
 	{
 		std::vector<watched_path> files;

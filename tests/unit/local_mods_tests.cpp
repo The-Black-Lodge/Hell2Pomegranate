@@ -470,24 +470,69 @@ TEST("a scripts folder with only lovely.toml is a lovely folder")
 	}
 }
 
-TEST("the watch snapshot covers a lovely folder outside the scripts folder")
+TEST("the watch targets cover a lovely folder outside the scripts folder")
 {
 	const auto root    = new_folder("watch-lovely-folder");
 	const auto scripts = root / "plugins";
 	write(scripts / "main.lua", "");
 	write(root / "src" / "lovely" / "patch.toml", "[target.x]\n");
 
-	// The watcher gives the scripts folder and the lovely patch folders (the review fix: a ./lovely copy entry
-	// can hold the patches outside the scripts folder, and those changes must rebuild too).
-	const auto folders = std::vector<std::filesystem::path>{ scripts, root / "src" };
-	auto       before  = snapshot_local_mod_watch(folders);
+	// The watch targets come from the seam: the scripts folder, and only <dir>/lovely and <dir>/lovely.toml for
+	// the patch folders outside it (the review pass 2 fix).
+	const auto targets = watch_targets_for_mod(scripts, { root / "src" });
+	const std::vector<std::filesystem::path> expected{ scripts, root / "src" / "lovely" };
+	CHECK(targets == expected);
+
+	auto before = snapshot_local_mod_watch(targets);
 	CHECK(before.problem.empty());
 
 	write(root / "src" / "lovely" / "patch.toml", "[target.y]\n");
-	auto after = snapshot_local_mod_watch(folders);
+	auto after = snapshot_local_mod_watch(targets);
 	bool lua_changed     = false;
 	bool lovely_changed  = false;
 	std::vector<std::string> changed;
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(!lua_changed);
+	CHECK(lovely_changed);
+}
+
+TEST("the watch targets skip the rest of the project")
+{
+	const auto root    = new_folder("watch-project-root");
+	const auto scripts = root / "plugins";
+	write(scripts / "main.lua", "");
+	// The zannc-Droppable_Gods layout: a ./lovely copy entry with the source "lovely" at the package root. The
+	// lovely scan stores the parent folder, so the watcher must not read the whole project (the review pass 2 fix).
+	write(root / "lovely" / "patch.toml", "");
+	write(root / "lovely.toml", "");
+	write(root / "notes.txt", "");
+	write(root / "build" / "output.lua", "");
+	write(root / "node_modules" / "pkg" / "index.lua", "");
+
+	const auto targets = watch_targets_for_mod(scripts, { root });
+	const std::vector<std::filesystem::path> expected{ scripts, root / "lovely", root / "lovely.toml" };
+	CHECK(targets == expected);
+
+	auto before = snapshot_local_mod_watch(targets);
+	CHECK(before.problem.empty());
+	// main.lua, patch.toml, and lovely.toml only. The .txt file and the .lua files outside the patch folders do
+	// not join, so they do not start a reload and do not cost a read on every snapshot.
+	CHECK(before.files.size() == 3);
+
+	write(root / "build" / "output.lua", "local a = 1");
+	write(root / "notes.txt", "x");
+	auto after = snapshot_local_mod_watch(targets);
+	bool lua_changed     = false;
+	bool lovely_changed  = false;
+	std::vector<std::string> changed;
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(!lua_changed);
+	CHECK(!lovely_changed);
+
+	// The two patch locations still rebuild.
+	write(root / "lovely" / "patch.toml", "[target.y]\n");
+	write(root / "lovely.toml", "[target.z]\n");
+	after = snapshot_local_mod_watch(targets);
 	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
 	CHECK(!lua_changed);
 	CHECK(lovely_changed);

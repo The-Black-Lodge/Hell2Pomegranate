@@ -708,6 +708,43 @@ namespace h2_local_mods
 		g_session_scanned = false;
 	}
 
+	std::vector<std::filesystem::path> watch_targets_for_mod(const std::filesystem::path& scripts_dir,
+	                                                         const std::vector<std::filesystem::path>& lovely_dirs)
+	{
+		std::vector<std::filesystem::path> targets;
+		if (!scripts_dir.empty())
+		{
+			targets.push_back(scripts_dir);
+		}
+
+		// A target joins only when it is the real kind for its place: a directory for <dir>/lovely, a file for
+		// <dir>/lovely.toml. Links and anything else stay out (the CLAUDE.md rule, the review pass 2 fix).
+		const auto add_if_real = [&targets](const std::filesystem::path& target, std::filesystem::file_type expected)
+		{
+			std::error_code ec;
+			const auto status = std::filesystem::symlink_status(target, ec);
+			if (ec || status.type() != expected)
+			{
+				return;
+			}
+			if (std::find(targets.begin(), targets.end(), target) == targets.end())
+			{
+				targets.push_back(target);
+			}
+		};
+
+		for (const auto& dir : lovely_dirs)
+		{
+			if (std::find(targets.begin(), targets.end(), dir) != targets.end())
+			{
+				continue; // the scripts folder itself (the location 1 rule); the watch already covers it whole
+			}
+			add_if_real(dir / "lovely", std::filesystem::file_type::directory);
+			add_if_real(dir / "lovely.toml", std::filesystem::file_type::regular);
+		}
+		return targets;
+	}
+
 	local_mod_watch snapshot_local_mod_watch(const std::vector<std::filesystem::path>& folders)
 	{
 		local_mod_watch watch;
@@ -719,7 +756,24 @@ namespace h2_local_mods
 
 			std::error_code ec;
 			const auto folder_status = std::filesystem::symlink_status(folder, ec);
-			if (ec || folder_status.type() != std::filesystem::file_type::directory)
+			if (ec)
+			{
+				watch.problem = "cannot read the watched folder: " + folder.string();
+				return watch;
+			}
+			if (folder_status.type() == std::filesystem::file_type::regular)
+			{
+				// A single watched file: the <dir>/lovely.toml target (the review pass 2 fix). A file that
+				// cannot be read is skipped; a missing folder stays a problem below.
+				std::error_code tec;
+				const auto written = std::filesystem::last_write_time(folder, tec);
+				if (!tec)
+				{
+					watch.files.push_back(watched_path{folder, folder.filename().string(), written});
+				}
+				continue;
+			}
+			if (folder_status.type() != std::filesystem::file_type::directory)
 			{
 				watch.problem = "cannot read the watched folder: " + folder.string();
 				return watch;

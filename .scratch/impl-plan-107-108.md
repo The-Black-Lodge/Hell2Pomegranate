@@ -109,3 +109,12 @@ One commit on top of `dc23571`, addressing the PR review comments:
 10. Docs: new `docs/details.md` section "Development: local mod projects".
 
 Gates: `cmake --build build` green; `./run-tests` green (149 tests, 2303 checks, 0 failed). The manual game tests still need the maintainer; the review reply records that.
+
+## Review pass 2 (PR #110, 2026-12-10)
+
+The reviewer confirmed all 10 pass-1 items are done. Two follow-ups, one commit on top of `a5fc184`:
+
+1. A root `lovely/` folder made the watcher read the full project (the zannc-Droppable_Gods layout: `find_lovely_dirs` location 2 stores the project root, so the snapshot walked `.git`, `node_modules`, and build output twice per second). New seam `watch_targets_for_mod` (`src/seams/hell2pomegranate/local_mods.{hpp,cpp}`) computes the watch targets: the scripts folder stays whole, and every other lovely folder contributes only `<dir>/lovely` (when it is a real directory) and `<dir>/lovely.toml` (when it is a real file). Links never join and the list is deduped. `snapshot_local_mod_watch` now also accepts a single file target for the toml. `init_local_mods_file_watcher` uses the seam; the inline dedupe loop and the `<algorithm>` include are gone from `lua_manager.cpp`. Tests: the outside-scripts test now goes through the seam; the new "the watch targets skip the rest of the project" test builds the zannc layout with `build/output.lua`, `node_modules`, and a stray `.txt` file, and checks that the snapshot holds only the three script/patch files, that changes outside the patch folders set no flags, and that both patch locations still rebuild.
+2. Docs said too much about writes: the "Development: local mod projects" section now says a mod can still write into the project folder, because the `_PLUGIN` data paths point at the `./plugins_data` entry inside the project (the #109 warning).
+
+Gates: `cmake --build build` green; `./run-tests` green (150 tests, 2313 checks, 0 failed, all groups). The reviewer's "For the game test" items are manual checklist entries for the maintainer; the PR reply records that. Results go into `tests/README.md` when the checklist runs.

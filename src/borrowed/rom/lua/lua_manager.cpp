@@ -21,7 +21,6 @@
 #include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
 #include "string/string.hpp"
 
-#include <algorithm>
 #include <deque>
 
 namespace big
@@ -275,8 +274,8 @@ namespace big
 	}
 	// Hell2Pomegranate: dev mode (#107 "Hot reload", #108 "Hot reload"). Watches the folders of the loaded local
 	// mods, like init_file_watcher does for the installed plugins folder. Per mod it watches the scripts folder and
-	// every lovely patch folder the lovely init gets (review fix: a ./lovely copy entry can hold the patches outside
-	// the scripts folder). The rules from the issues:
+	// the two patch locations of every other lovely folder the lovely init gets (<dir>/lovely and <dir>/lovely.toml,
+	// the review pass 2 fix: the watch does not read the rest of the project). The rules from the issues:
 	// a .lua change routes through the existing reload queue (m_to_reload_queue, drained on the game thread by
 	// process_file_watcher_queue); a lovely.toml, lovely/*.toml or .lovelyignore change only sets the rebuild flag,
 	// because PATCH_TABLE is static mut inside lovely-lib and the game thread runs the rebuild. The watch never
@@ -291,7 +290,7 @@ namespace big
 		struct watched_mod
 		{
 			std::string guid;
-			std::vector<std::filesystem::path> folders; // the scripts folder and the lovely patch folders, deduped
+			std::vector<std::filesystem::path> folders; // the watch targets from the seam
 			h2_local_mods::local_mod_watch snapshot;
 		};
 
@@ -299,16 +298,11 @@ namespace big
 		watched.reserve(m_local_mods.size());
 		for (const auto& mod : m_local_mods)
 		{
-			// The scripts folder comes first; a lovely folder can be the same folder (the location 1 rule), so
-			// dedupe. The snapshot walks each folder recursively, so a change anywhere below it is seen.
-			std::vector<std::filesystem::path> folders{mod.scripts_dir};
-			for (const auto& dir : mod.lovely_dirs)
-			{
-				if (std::find(folders.begin(), folders.end(), dir) == folders.end())
-				{
-					folders.push_back(dir);
-				}
-			}
+			// The watch targets come from the seam: the scripts folder, and only <dir>/lovely and
+			// <dir>/lovely.toml for each lovely patch folder outside it (the review pass 2 fix: the watch does
+			// not read the rest of the project, such as .git or the build output). The snapshot walks each
+			// folder target recursively, so a change anywhere below it is seen.
+			auto folders = h2_local_mods::watch_targets_for_mod(mod.scripts_dir, mod.lovely_dirs);
 
 			watched_mod w;
 			w.guid     = mod.guid;
