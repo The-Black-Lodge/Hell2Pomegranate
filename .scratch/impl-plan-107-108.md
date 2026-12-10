@@ -1,6 +1,6 @@
 # Implementation plan: #107 and #108 combined PR
 
-Status: in progress on branch `feat/107-108-109-local-mods`. Gate passed: #107 has `ready-for-agent`.
+Status: done on branch `feat/107-108-109-local-mods` (10 local commits on top of `origin/main`, not pushed; the last one updates this plan file). Gate passed: #107 has `ready-for-agent`.
 
 **Rules for this work (from the user):**
 
@@ -18,7 +18,7 @@ Status: in progress on branch `feat/107-108-109-local-mods`. Gate passed: #107 h
 - [x] C1: extend `cmake/patches/lovely-lib-macos.patch`: `lovely_init_with_local_mods(main, local_dirs[], len, skip_names[], len)`; `lovely_init` becomes a wrapper; ASCII case-insensitive skip names; per-local-folder error log+skip; symlink hardening at `lovely_dump`/`lovely.log` (symlink_metadata, unlink links, remove_dir_all only on a real dir). Done: lib.rs reworked (load() appends into shared tables, is_skipped, Debug on PatchTableLoadResult, try_init so repeated init does not panic); patch regenerated from the pinned source's git diff; re-fetched + patched from scratch; `lovely_build` green; `nm` shows `_lovely_init` and `_lovely_init_with_local_mods`.
 - [x] C2: C++ side (commit 0cb91be): `hades_lua.hpp` declares `lovely_init_with_local_mods`; `lovely.cpp h2_init_lovely` always calls it (empty lists when DevMode off); checks parent(plugins) == mod root before the call and logs an error + returns otherwise; skip_names = replaced installed mods (lowercase, matched inside lovely-lib). Added the missing `lowercase_ascii` definition to local_mods.cpp. `cmake --build build --target hell2pomegranate` green; `./run-tests` green (141 tests, 2279 checks, 0 failed).
 - [x] D1: hot reload done. `src/seams/hell2pomegranate/lovely_rebuild.{hpp,cpp}`: atomic request/take rebuild flag. `init_local_mods_file_watcher` (lua_manager.cpp, started from `setup_file_watchers`): 500 ms thread snapshots each local scripts folder (name, size, mtime); a `.lua` change goes through the existing reload queue (`queue_module_file_change` + `try_process_file_watcher_queue`); a `lovely.toml`, `lovely/*.toml` or `.lovelyignore` change only sets the flag, because PATCH_TABLE is static mut inside lovely-lib and the game thread owns the rebuild. `h2_lovely_rebuild::rebuild_if_requested()` runs on the game thread from `process_file_watcher_queue` and calls `init_lovely_table` in lovely.cpp (split out of `h2_init_lovely`; re-runs the local scan each rebuild). Adds `tests/unit/lovely_rebuild_tests.cpp` (2 tests: one-request handoff, concurrent merge) and CMake registration. Build green; `./run-tests` green (143 tests, 2285 checks, 0 failed). `rebuild_if_requested` itself needs the game: manual test only.
-- [ ] E1: full `./run-tests` green; `cmake --build build` green; local commit(s); final note in this file. NO release, NO push.
+- [x] E1: `cmake --build build` green (all targets: imgui, h2lua, AsyncLogger, lovely_build, h2rom, link_stub, hell2pomegranate); `./run-tests` green (143 tests, 2285 checks, 0 failed, 2026-12-10). Local commits only. NO release, NO push. Closing note below.
 
 ## Key facts for resuming
 
@@ -65,3 +65,28 @@ One combined PR for #107 (load in-development mods) and #108 (lovely patches fro
 - C2 follow-up: the two declarations added with C2 (`hades_lua.hpp` extern for `lovely_init_with_local_mods`, `local_mods.hpp` `lowercase_ascii`) were left out of commit 0cb91be. They ship in a fixup commit before D1. The C2 plan line above was updated after the fact; the plan file update rides with the D1 commit.
 - Lovely-lib patch refactor after C1: `PatchTable::load` split into `collect_patch_files` + `process_patch_files`; new `load_local` honors `.lovelyignore` for local folders and dedupes a folder reached through two patch locations (`seen_local_dirs`); `filename_cmp` moved out of `load`. Verified: recompiled `liblovely_lib.a` (newer than the patched source, `nm` shows `load_local` and `collect_patch_files`), dylib exports `_lovely_init` and `_lovely_init_with_local_mods`, `./run-tests` green.
 - D1 test rule (CLAUDE.md "Add tests for each code change"): the rebuild flag seam got unit tests in `tests/unit/lovely_rebuild_tests.cpp`. The rebuild itself (PATCH_TABLE is static mut, game thread only) cannot run in `h2_tests`; it is a manual test, recorded here.
+
+## Closing note (E1, 2026-12-10)
+
+The combined #107/#108 work is complete on branch `feat/107-108-109-local-mods`, 9 work commits on top of `origin/main` (375a6fe), not pushed. A 10th commit carries this closing note:
+
+1. `381b147` Add the local mod scan rules and their tests (#107, #108). Chunk A1/A2.
+2. `b4dbf91` Bind the dev mode config settings (#107). Chunk B1.
+3. `c1d94e0` Load the local mods like installed mods (#107). Chunks B2/B3.
+4. `2cca1ee` Extend the lovely-lib patch: lovely_init_with_local_mods, skip names, symlink hardening (#108). Chunk C1.
+5. `0cb91be` Call lovely_init_with_local_mods with the local mod folders (#108, C2).
+6. `e8792d1` Declare the lovely export and the lowercase helper (#108 fixup).
+7. `b78a281` Split the lovely patch loaders and dedupe local folders (#108).
+8. `c0a0fcd` Watch the local mod folders and rebuild the lovely table (#107, #108, D1).
+9. `0b5f77a` Record the issue decisions for #107, #108, and #109.
+
+Final gates: `cmake --build build` green (all targets); `./run-tests` green (143 tests, 2285 checks, 0 failed, all groups: safety, unit, memory_support, text_core, text, scripts, build).
+
+Manual tests for the maintainer (the game paths that `run-tests` cannot cover):
+
+- Local mod replaces an installed mod with the same ID: the local `scripts/` and `lovely/` load; the installed `plugins/<guid>/lovely` is skipped; the log names the local folders in load order.
+- `_PLUGIN.plugins_data_mod_folder_path` and `_PLUGIN.sjson_data_path` point to the local mod folder when it replaces an installed mod (Zagreus_Journey style mods write there).
+- Hot reload: editing a `.lua` file in a local scripts folder reloads it; editing `lovely.toml`, a `lovely/*.toml`, or `.lovelyignore` rebuilds the lovely patch table without a restart (the rebuild runs on the game thread).
+- DevMode off: the local scan does not run and the empty lists keep the old behavior.
+
+Issue #109 stays deferred; the approach is in `.scratch/issue-109-comment.md`.
