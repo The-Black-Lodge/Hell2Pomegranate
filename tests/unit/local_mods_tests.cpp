@@ -720,3 +720,11 @@ TEST("the mod menu label adds the [local] tag (#111)")
 	CHECK(mod_menu_label("AuthorName-ModName", false) == "AuthorName-ModName");
 	CHECK(mod_menu_label("AuthorName-ModName", true) == "AuthorName-ModName [local]");
 }
+
+TEST("the crash mod line marks local mods and errors (#111)")
+{
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 0, false) == "Author-Mod 1.0.0");
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 0, true) == "Author-Mod 1.0.0 [local]");
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 2, false) == "Author-Mod 1.0.0 (2 errors)");
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 2, true) == "Author-Mod 1.0.0 [local] (2 errors)");
+}

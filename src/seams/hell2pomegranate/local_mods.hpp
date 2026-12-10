@@ -168,6 +168,11 @@ namespace h2_local_mods
 	// mod project. Pure.
 	std::string mod_menu_label(const std::string& guid, bool is_local);
 
+	// One line of the crash report mod list (#111): the guid, the version, the " [local]" tag for a local
+	// mod project, and the error count when it is not zero. Pure, and no project paths: a crash report can
+	// be shared with other people.
+	std::string crash_mod_line(const std::string& guid, const std::string& version, size_t error_count, bool is_local);
+
 	// The installed mod folder names the lovely init must skip (#108): the folders under the installed plugins
 	// folder that a local mod replaces, matched ASCII case-insensitively, sorted. Returns empty and never throws when
 	// the plugins folder cannot be read, so a bad folder cannot stop the start.

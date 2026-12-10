@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <format> // Hell2Pomegranate: std::format for the crash report line (#111)
 #include <map>
 #include <pwd.h>
 #include <set>
@@ -645,6 +646,22 @@ namespace h2_local_mods
 	{
 		// Hell2Pomegranate: dev mode overlay (#111). The tag marks a mod that came from a local project folder.
 		return is_local ? guid + " [local]" : guid;
+	}
+
+	std::string crash_mod_line(const std::string& guid, const std::string& version, size_t error_count, bool is_local)
+	{
+		// Hell2Pomegranate: dev mode overlay (#111). One line of the crash report mod list. No project paths:
+		// a crash report can be shared with other people.
+		std::string line = guid + " " + version;
+		if (is_local)
+		{
+			line += " [local]";
+		}
+		if (error_count)
+		{
+			line += std::format(" ({} errors)", error_count);
+		}
+		return line;
 	}
 
 	std::vector<std::string> replaced_installed_folder_names(const std::filesystem::path& plugins_path,

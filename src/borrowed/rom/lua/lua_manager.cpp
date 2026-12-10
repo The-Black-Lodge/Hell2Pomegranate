@@ -884,18 +884,28 @@ namespace big
 	void lua_manager::update_crash_mod_list()
 	{
 		std::string text;
+		// Hell2Pomegranate: dev mode overlay (#111). The first line marks a dev mode session, so a crash report
+		// from a dev session never looks like a normal game report.
+		if (h2_dev_mode::enabled())
+		{
+			text += "Dev mode: on\n";
+		}
 		for (const auto& module : m_modules)
 		{
-			text += module->guid() + " " + module->manifest().version_number;
-			if (module->m_error_count)
-			{
-				text += std::format(" ({} errors)", module->m_error_count);
-			}
+			// Hell2Pomegranate: dev mode overlay (#111). The pure helper adds the " [local]" tag before the error
+			// count. No project paths: a crash report can be shared with other people.
+			text += h2_local_mods::crash_mod_line(
+			                                      module->guid(),
+			                                      module->manifest().version_number,
+			                                      module->m_error_count,
+			                                      h2_local_mods::is_local_mod(module->info()));
 			text += "\n";
 		}
-		if (text.empty())
+		if (m_modules.empty())
 		{
-			text = "(no mods are loaded)\n";
+			// Hell2Pomegranate: (#111) the check reads m_modules now, because the dev mode line above can make the
+			// text non-empty while no mod is loaded.
+			text += "(no mods are loaded)\n";
 		}
 		h2_crash_set_mod_list(text.c_str());
 	}
