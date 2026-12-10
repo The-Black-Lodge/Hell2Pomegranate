@@ -40,6 +40,8 @@
 #include <lua/lua_manager.hpp>
 #include <paths/paths.hpp>
 
+#include <hell2pomegranate/dev_mode.hpp> // Hell2Pomegranate: dev mode config settings (#107)
+
 #include <algorithm>
 #include <map>
 
@@ -212,6 +214,7 @@ static void rom_boot()
 	g_file_manager.init(paths::get_project_root_folder());
 	paths::init_dump_file_path();
 	config::init_general();
+	h2_dev_mode::init(); // Hell2Pomegranate: binds DevMode and the local mod path lists (#107); right after the general config
 
 	static auto logger_instance = std::make_unique<logger>("hell2pomegranate", g_file_manager.get_project_file("./LogOutput.log"));
 	// The mod folder can be moved with rom_modding_root_folder, so use the real one now (#81).
