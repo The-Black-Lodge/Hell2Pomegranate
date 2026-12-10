@@ -53,6 +53,14 @@ struct lovely_ApplyBufferPatchesResult
 extern "C"
 {
 	lovely_PatchTableLoadResultEnum lovely_init(const char *plugins_directory_path_ptr);
+	// Hell2Pomegranate: lovely patches from local mods (#108). The arrays are C string arrays (argv-like); a null
+	// array with length 0 means empty. local_dirs are mod root folders in load order; skip_names are installed mod
+	// folder names to skip, matched ASCII case-insensitively.
+	lovely_PatchTableLoadResultEnum lovely_init_with_local_mods(const char *plugins_directory_path_ptr,
+	                                                            const char **local_dirs_ptr,
+	                                                            size_t local_dirs_len,
+	                                                            const char **skip_names_ptr,
+	                                                            size_t skip_names_len);
 	lovely_ApplyBufferPatchesResult *lovely_apply_buffer_patches(const char *buf_ptr, size_t size, const char *name_ptr, const char *plugins_directory_path_ptr);
 }
 

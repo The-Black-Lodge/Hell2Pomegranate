@@ -111,6 +111,9 @@ namespace h2_local_mods
 
 	// ---- The mod folder ID rules (lua_manager.cpp get_module_info) ----
 
+	// The ASCII lowercase of a name, for the skip name matching (#108, ASCII case-insensitive rule).
+	std::string lowercase_ascii(const std::string& name);
+
 	// True when the folder name is a mod folder ID: one '-' and no empty part.
 	bool is_valid_mod_guid(const std::string& name);
 
