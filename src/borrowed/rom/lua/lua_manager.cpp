@@ -19,6 +19,7 @@
 #include "hell2pomegranate/dev_mode.hpp"  // Hell2Pomegranate: dev mode (#107)
 #include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107)
 #include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
+#include "hell2pomegranate/dev_mode_status.hpp" // Hell2Pomegranate: the dev mode overlay status (#111)
 #include "string/string.hpp"
 
 #include <deque>
@@ -338,6 +339,7 @@ namespace big
 						    {
 							    LOGF(WARNING, "Dev mode: {} The local mod {} keeps its last watch state.", after.problem, w.guid);
 							    w.last_problem = after.problem;
+							    h2_dev_mode_status::record_problem(after.problem); // Hell2Pomegranate: the overlay shows the problem (#111)
 						    }
 						    continue;
 					    }
@@ -345,6 +347,7 @@ namespace big
 					    {
 						    LOGF(INFO, "Dev mode: the watched folders of the local mod {} can be read again.", w.guid);
 						    w.last_problem.clear();
+						    h2_dev_mode_status::record_problem(""); // Hell2Pomegranate: the overlay clears the problem line (#111)
 					    }
 
 					    bool lua_changed              = false;
@@ -369,6 +372,7 @@ namespace big
 									    g_lua_manager->m_to_reload_queue.push(mod.get());
 									    g_lua_manager->m_to_reload_duplicate_checker.insert(w.guid);
 									    g_lua_manager->m_hot_reloading_generation_count++;
+									    h2_dev_mode_status::record_reload(w.guid); // Hell2Pomegranate: the overlay shows the last reload (#111). The status mutex is a leaf, so this is safe under the module locks.
 									    break;
 								    }
 							    }
