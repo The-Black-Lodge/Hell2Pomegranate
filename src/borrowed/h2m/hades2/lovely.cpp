@@ -4,6 +4,7 @@
 
 #include "hell2pomegranate/dev_mode.hpp"   // Hell2Pomegranate: dev mode (#107)
 #include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107)
+#include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
 
 #include <file_manager/file_manager.hpp>
 #include <hades2/pdb_symbol_map.hpp>
@@ -65,6 +66,19 @@ static int hook_game_luaL_loadbufferx(lua_State *L, const char *original_file_co
 	return res;
 }
 
+static void init_lovely_table();
+
+// Hell2Pomegranate: the game thread calls this from process_file_watcher_queue (lua_manager.cpp). It rebuilds the
+// lovely patch table only once per request from the local mod watcher thread (hell2pomegranate/lovely_rebuild.hpp).
+// The watcher thread must never touch the patch table: PATCH_TABLE is static mut inside lovely-lib.
+void h2_lovely_rebuild::rebuild_if_requested()
+{
+	if (h2_lovely_rebuild::take())
+	{
+		init_lovely_table();
+	}
+}
+
 // Hell2Pomegranate: upstream queues the hook among its Lua hooks (main.cpp:2927-2928) and calls lovely_init later in its
 // startup (main.cpp:3485-3486); here both happen in one call from the boot (src/core/rom_glue.cpp), before the hooks
 // are enabled and so before the game loads any script.
@@ -73,6 +87,15 @@ void h2_init_lovely()
 	// The empty upstream name cannot be reported if this required hook fails.
 	big::hooking::detour_hook_helper::add_queue<hook_game_luaL_loadbufferx>("luaL_loadbufferx", big::hades2_symbol_to_address["luaL_loadbufferx"]);
 
+	init_lovely_table();
+}
+
+// Hell2Pomegranate (#108 "Hot reload"): builds the patch table from the installed plugins folder and the local mod
+// scan. h2_init_lovely calls it once at boot; h2_lovely_rebuild::rebuild_if_requested calls it again on the game
+// thread when the watcher flag is set (hell2pomegranate/lovely_rebuild.hpp). Calling it again is safe: the
+// lovely-lib patch replaces the table on each init.
+static void init_lovely_table()
+{
 	const auto plugins_path = g_file_manager.get_project_folder("plugins").get_path();
 
 	// Hell2Pomegranate (#108 safety rule): the main folder passed to lovely-lib must be a folder inside the mod root,

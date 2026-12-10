@@ -169,6 +169,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/loader_tests.cpp
 	tests/unit/local_mods_tests.cpp
 	tests/unit/logger_tests.cpp
+	tests/unit/lovely_rebuild_tests.cpp
 	tests/unit/mod_state_tests.cpp
 	tests/unit/mod_window_wrap_tests.cpp
 	tests/unit/obstacle_guard_tests.cpp
@@ -204,6 +205,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	src/seams/hell2pomegranate/package_guid.cpp
 	src/seams/hell2pomegranate/gui_prefs.cpp
 	src/seams/hell2pomegranate/local_mods.cpp
+	src/seams/hell2pomegranate/lovely_rebuild.cpp
 	src/seams/hell2pomegranate/mod_patches.cpp
 	src/seams/hooks/hooking.cpp
 	src/seams/lua/bindings/memory_known_patterns.cpp

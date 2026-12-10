@@ -6,6 +6,7 @@
 #include "module_info.hpp"
 #include "rom/rom.hpp"
 #include "crash_report.h" // Hell2Pomegranate: crash reports (#81)
+#include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107, #108)
 
 #include <ankerl/unordered_dense.h>
 #include <file_manager/folder.hpp>
@@ -45,6 +46,10 @@ namespace big
 		std::vector<std::unique_ptr<lua_module>> m_modules;
 
 		std::vector<std::string> m_modules_loading_order;
+
+		// Hell2Pomegranate: dev mode (#107). The local mod scan result, kept for the hot reload rebuild (#108, D1).
+		// Empty when DevMode is off or no mod project folder was found.
+		std::vector<h2_local_mods::local_mod> m_local_mods;
 
 		std::string m_version_number;
 		folder m_config_folder;
@@ -96,6 +101,7 @@ namespace big
 			if (is_file_watcher_enabled)
 			{
 				init_file_watcher(m_plugins_folder.get_path());
+				init_local_mods_file_watcher(); // Hell2Pomegranate: dev mode (#107 "Hot reload")
 			}
 		}
 
@@ -353,6 +359,12 @@ namespace big
 		// Hell2Pomegranate: dev mode (#107). Merges the local mods from the project folders into the installed mod
 		// map. A local mod replaces an installed mod with the same guid. Nothing happens when DevMode is false.
 		void load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info);
+
+		// Hell2Pomegranate: dev mode (#107 "Hot reload", #108 "Hot reload"). Watches the scripts folders of the
+		// loaded local mods. A .lua change queues that mod for the existing reload queue; a lovely.toml,
+		// lovely/*.toml or .lovelyignore change sets the lovely rebuild flag (hell2pomegranate/lovely_rebuild.hpp),
+		// which the game thread takes in process_file_watcher_queue. Does nothing when no local mods are loaded.
+		void init_local_mods_file_watcher();
 
 		void draw_menu_bar_callbacks();
 		void draw_windows_menu(); // Hell2Pomegranate: Hell2Modding's "Windows" menu (src/gui/gui.cpp:349-390)
