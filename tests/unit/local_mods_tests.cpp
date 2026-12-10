@@ -480,8 +480,10 @@ TEST("the watch targets cover a lovely folder outside the scripts folder")
 	// The watch targets come from the seam: the scripts folder, and only <dir>/lovely and <dir>/lovely.toml for
 	// the patch folders outside it (the review pass 2 fix).
 	const auto targets = watch_targets_for_mod(scripts, { root / "src" });
-	const std::vector<std::filesystem::path> expected{ scripts, root / "src" / "lovely" };
-	CHECK(targets == expected);
+	const std::vector<std::filesystem::path> expected_folders{ scripts };
+	const std::vector<std::filesystem::path> expected_patch_paths{ root / "src" / "lovely", root / "src" / "lovely.toml" };
+	CHECK(targets.folders == expected_folders);
+	CHECK(targets.patch_paths == expected_patch_paths);
 
 	auto before = snapshot_local_mod_watch(targets);
 	CHECK(before.problem.empty());
@@ -510,8 +512,10 @@ TEST("the watch targets skip the rest of the project")
 	write(root / "node_modules" / "pkg" / "index.lua", "");
 
 	const auto targets = watch_targets_for_mod(scripts, { root });
-	const std::vector<std::filesystem::path> expected{ scripts, root / "lovely", root / "lovely.toml" };
-	CHECK(targets == expected);
+	const std::vector<std::filesystem::path> expected_folders{ scripts };
+	const std::vector<std::filesystem::path> expected_patch_paths{ root / "lovely", root / "lovely.toml" };
+	CHECK(targets.folders == expected_folders);
+	CHECK(targets.patch_paths == expected_patch_paths);
 
 	auto before = snapshot_local_mod_watch(targets);
 	CHECK(before.problem.empty());
@@ -536,6 +540,98 @@ TEST("the watch targets skip the rest of the project")
 	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
 	CHECK(!lua_changed);
 	CHECK(lovely_changed);
+}
+
+TEST("the watch targets do not repeat the scripts folder")
+{
+	const auto root    = new_folder("watch-scripts-lovely");
+	const auto scripts = root / "plugins";
+	write(scripts / "main.lua", "");
+	write(scripts / "lovely.toml", "");
+
+	// The location 1 rule gives the scripts folder itself. The folder watch already covers it.
+	const auto targets = watch_targets_for_mod(scripts, { scripts });
+	CHECK(targets.folders.size() == 1);
+	CHECK(targets.patch_paths.empty());
+}
+
+TEST("a deleted patch file is a change, not a problem")
+{
+	const auto root    = new_folder("watch-removed-patch");
+	const auto scripts = root / "plugins";
+	write(scripts / "main.lua", "");
+	write(root / "lovely.toml", "[target.x]\n");
+
+	const auto targets = watch_targets_for_mod(scripts, { root });
+	const auto before  = snapshot_local_mod_watch(targets);
+	CHECK(before.problem.empty());
+
+	std::filesystem::remove(root / "lovely.toml");
+	const auto after = snapshot_local_mod_watch(targets);
+	CHECK(after.problem.empty());
+
+	bool lua_changed    = false;
+	bool lovely_changed = false;
+	std::vector<std::string> changed;
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(!lua_changed);
+	CHECK(lovely_changed);
+}
+
+TEST("a patch file added after the start is a change")
+{
+	const auto root    = new_folder("watch-add-patch");
+	const auto scripts = root / "plugins";
+	write(scripts / "main.lua", "");
+	write(root / "lovely" / "a.toml", "");
+
+	// lovely.toml does not exist at the start, but it is still a watch target.
+	const auto targets = watch_targets_for_mod(scripts, { root });
+	const auto before  = snapshot_local_mod_watch(targets);
+	CHECK(before.problem.empty());
+	CHECK(before.files.size() == 2);
+
+	write(root / "lovely.toml", "[target.x]\n");
+	const auto after = snapshot_local_mod_watch(targets);
+	bool lua_changed    = false;
+	bool lovely_changed = false;
+	std::vector<std::string> changed;
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(lovely_changed);
+}
+
+TEST("a linked patch path is not watched")
+{
+	const auto root    = new_folder("watch-linked-patch");
+	const auto scripts = root / "plugins";
+	write(scripts / "main.lua", "");
+	write(root / "real" / "lovely.toml", "");
+	write(root / "real" / "lovely" / "a.toml", "");
+
+	std::error_code ec;
+	std::filesystem::create_symlink(root / "real" / "lovely.toml", root / "lovely.toml", ec);
+	if (ec)
+	{
+		return; // the platform refused the link; nothing to check here.
+	}
+	std::filesystem::create_directory_symlink(root / "real" / "lovely", root / "lovely", ec);
+	if (ec)
+	{
+		return;
+	}
+
+	const auto targets = watch_targets_for_mod(scripts, { root });
+	const auto watch   = snapshot_local_mod_watch(targets);
+	CHECK(watch.problem.empty());
+	CHECK(watch.files.size() == 1); // main.lua only
+}
+
+TEST("a missing scripts folder is still a problem")
+{
+	const auto root    = new_folder("watch-missing-scripts");
+	const auto targets = watch_targets_for_mod(root / "gone", { root });
+	const auto watch   = snapshot_local_mod_watch(targets);
+	CHECK(!watch.problem.empty());
 }
 
 TEST("the session scan runs one time")

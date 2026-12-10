@@ -75,13 +75,20 @@ namespace h2_local_mods
 	                                                    const std::vector<copy_entry>& entries,
 	                                                    std::string& warning);
 
-	// The watch targets for one mod (the review pass 2 fix): the scripts folder, and for every other folder that
-	// the lovely scan found, only <dir>/lovely and <dir>/lovely.toml. The watch then never reads the rest of the
-	// project, such as .git, node_modules, or the build output. A target joins only when it is the real kind for
-	// its place: a directory for <dir>/lovely, a file for <dir>/lovely.toml. Links never join. The scripts folder
-	// stays in the list whole, because the loader reloads every script below it.
-	std::vector<std::filesystem::path> watch_targets_for_mod(const std::filesystem::path& scripts_dir,
-	                                                         const std::vector<std::filesystem::path>& lovely_dirs);
+	// The watch targets for one mod.
+	// - folders: the scripts folder. It must exist. If it cannot be read, the snapshot has a problem.
+	// - patch_paths: for every other folder that the lovely scan found, <dir>/lovely and <dir>/lovely.toml. These
+	//   paths are always in the list, also when they do not exist yet. The snapshot treats a missing path or a link
+	//   as empty, not as a problem. Thus a patch file that the author deletes or adds later is a change.
+	// The watch never reads the rest of the project, such as .git, node_modules, or the build output.
+	struct mod_watch_targets
+	{
+		std::vector<std::filesystem::path> folders;
+		std::vector<std::filesystem::path> patch_paths;
+	};
+
+	mod_watch_targets watch_targets_for_mod(const std::filesystem::path& scripts_dir,
+	                                        const std::vector<std::filesystem::path>& lovely_dirs);
 
 	// ---- The scan ----
 
@@ -102,16 +109,21 @@ namespace h2_local_mods
 		std::filesystem::file_time_type written;
 	};
 
-	// One snapshot of the watch targets. A folder target is walked recursively. A file target, the
-	// <dir>/lovely.toml entry, joins as one watched file. The watcher thread takes snapshots. The game thread
-	// compares them.
+	// One snapshot of the watch targets. The watcher thread takes snapshots and compares them.
 	struct local_mod_watch
 	{
 		std::vector<watched_path> files;
 		std::string problem; // set when a watched folder cannot be read; empty when it can
 	};
 
-	local_mod_watch snapshot_local_mod_watch(const std::vector<std::filesystem::path>& folders);
+	// Walks each folder recursively. A folder that is missing or cannot be read sets problem.
+	// Each patch path is optional: a real file joins as one watched file, and a real folder is walked. A missing
+	// path, a link, or another kind of entry adds nothing and is not a problem.
+	local_mod_watch snapshot_local_mod_watch(const std::vector<std::filesystem::path>& folders,
+	                                         const std::vector<std::filesystem::path>& patch_paths = {});
+
+	// The snapshot of one mod's watch targets.
+	local_mod_watch snapshot_local_mod_watch(const mod_watch_targets& targets);
 
 	// Compares two snapshots. Returns false when the folder state cannot be read (problem names the cause).
 	// Sets lua_changed and lovely_changed and lists the changed file names for the log.

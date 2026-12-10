@@ -708,47 +708,78 @@ namespace h2_local_mods
 		g_session_scanned = false;
 	}
 
-	std::vector<std::filesystem::path> watch_targets_for_mod(const std::filesystem::path& scripts_dir,
-	                                                         const std::vector<std::filesystem::path>& lovely_dirs)
+	mod_watch_targets watch_targets_for_mod(const std::filesystem::path& scripts_dir,
+	                                        const std::vector<std::filesystem::path>& lovely_dirs)
 	{
-		std::vector<std::filesystem::path> targets;
+		mod_watch_targets targets;
 		if (!scripts_dir.empty())
 		{
-			targets.push_back(scripts_dir);
+			targets.folders.push_back(scripts_dir);
 		}
 
-		// A target joins only when it is the real kind for its place: a directory for <dir>/lovely, a file for
-		// <dir>/lovely.toml. Links and anything else stay out (the CLAUDE.md rule, the review pass 2 fix).
-		const auto add_if_real = [&targets](const std::filesystem::path& target, std::filesystem::file_type expected)
+		// The patch paths are always in the list, also when they do not exist now. The snapshot treats a missing
+		// path or a link as empty, so a delete or a new file is a change, and the watch never follows a link.
+		const auto add_once = [&targets](const std::filesystem::path& path)
 		{
-			std::error_code ec;
-			const auto status = std::filesystem::symlink_status(target, ec);
-			if (ec || status.type() != expected)
+			if (std::find(targets.patch_paths.begin(), targets.patch_paths.end(), path) == targets.patch_paths.end())
 			{
-				return;
-			}
-			if (std::find(targets.begin(), targets.end(), target) == targets.end())
-			{
-				targets.push_back(target);
+				targets.patch_paths.push_back(path);
 			}
 		};
 
 		for (const auto& dir : lovely_dirs)
 		{
-			if (std::find(targets.begin(), targets.end(), dir) != targets.end())
+			if (dir == scripts_dir)
 			{
-				continue; // the scripts folder itself (the location 1 rule); the watch already covers it whole
+				continue; // the location 1 rule: the watch of the scripts folder already covers it
 			}
-			add_if_real(dir / "lovely", std::filesystem::file_type::directory);
-			add_if_real(dir / "lovely.toml", std::filesystem::file_type::regular);
+			add_once(dir / "lovely");
+			add_once(dir / "lovely.toml");
 		}
 		return targets;
 	}
 
-	local_mod_watch snapshot_local_mod_watch(const std::vector<std::filesystem::path>& folders)
+	local_mod_watch snapshot_local_mod_watch(const mod_watch_targets& targets)
+	{
+		return snapshot_local_mod_watch(targets.folders, targets.patch_paths);
+	}
+
+	local_mod_watch snapshot_local_mod_watch(const std::vector<std::filesystem::path>& folders,
+	                                         const std::vector<std::filesystem::path>& patch_paths)
 	{
 		local_mod_watch watch;
 		std::vector<std::filesystem::path> stack(folders.begin(), folders.end());
+
+		// The optional patch paths. A missing path is empty, not a problem: the author can delete a patch file or
+		// add one later. A link or another kind of entry is skipped, because the watch never follows links.
+		for (const auto& path : patch_paths)
+		{
+			std::error_code ec;
+			const auto status = std::filesystem::symlink_status(path, ec);
+			if (status.type() == std::filesystem::file_type::not_found)
+			{
+				continue;
+			}
+			if (ec)
+			{
+				watch.problem = "cannot read the watched path: " + path.string();
+				return watch;
+			}
+			if (status.type() == std::filesystem::file_type::directory)
+			{
+				stack.push_back(path);
+			}
+			else if (status.type() == std::filesystem::file_type::regular)
+			{
+				std::error_code tec;
+				const auto written = std::filesystem::last_write_time(path, tec);
+				if (!tec)
+				{
+					watch.files.push_back(watched_path{path, path.filename().string(), written});
+				}
+			}
+		}
+
 		while (!stack.empty())
 		{
 			const auto folder = stack.back();
@@ -756,24 +787,7 @@ namespace h2_local_mods
 
 			std::error_code ec;
 			const auto folder_status = std::filesystem::symlink_status(folder, ec);
-			if (ec)
-			{
-				watch.problem = "cannot read the watched folder: " + folder.string();
-				return watch;
-			}
-			if (folder_status.type() == std::filesystem::file_type::regular)
-			{
-				// A single watched file: the <dir>/lovely.toml target (the review pass 2 fix). A file that
-				// cannot be read is skipped; a missing folder stays a problem below.
-				std::error_code tec;
-				const auto written = std::filesystem::last_write_time(folder, tec);
-				if (!tec)
-				{
-					watch.files.push_back(watched_path{folder, folder.filename().string(), written});
-				}
-				continue;
-			}
-			if (folder_status.type() != std::filesystem::file_type::directory)
+			if (ec || folder_status.type() != std::filesystem::file_type::directory)
 			{
 				watch.problem = "cannot read the watched folder: " + folder.string();
 				return watch;

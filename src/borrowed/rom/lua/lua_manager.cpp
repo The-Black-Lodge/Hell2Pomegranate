@@ -290,8 +290,9 @@ namespace big
 		struct watched_mod
 		{
 			std::string guid;
-			std::vector<std::filesystem::path> folders; // the watch targets from the seam
-			h2_local_mods::local_mod_watch snapshot;
+			h2_local_mods::mod_watch_targets targets; // the watch targets from the seam
+			h2_local_mods::local_mod_watch snapshot;  // the last snapshot that could be read
+			std::string last_problem;                 // logged one time, not on every poll
 		};
 
 		std::vector<watched_mod> watched;
@@ -299,15 +300,13 @@ namespace big
 		for (const auto& mod : m_local_mods)
 		{
 			// The watch targets come from the seam: the scripts folder, and only <dir>/lovely and
-			// <dir>/lovely.toml for each lovely patch folder outside it (the review pass 2 fix: the watch does
-			// not read the rest of the project, such as .git or the build output). The snapshot walks each
-			// folder target recursively, so a change anywhere below it is seen.
-			auto folders = h2_local_mods::watch_targets_for_mod(mod.scripts_dir, mod.lovely_dirs);
-
+			// <dir>/lovely.toml for each lovely patch folder outside it. The watch does not read the rest of the
+			// project, such as .git or the build output. A missing patch path is empty, not a problem, so a
+			// deleted or new patch file is a change.
 			watched_mod w;
 			w.guid     = mod.guid;
-			w.folders  = std::move(folders);
-			w.snapshot = h2_local_mods::snapshot_local_mod_watch(w.folders);
+			w.targets  = h2_local_mods::watch_targets_for_mod(mod.scripts_dir, mod.lovely_dirs);
+			w.snapshot = h2_local_mods::snapshot_local_mod_watch(w.targets);
 			watched.push_back(std::move(w));
 		}
 
@@ -320,7 +319,25 @@ namespace big
 			    {
 				    for (auto& w : watched)
 				    {
-					    auto after = h2_local_mods::snapshot_local_mod_watch(w.folders);
+					    auto after = h2_local_mods::snapshot_local_mod_watch(w.targets);
+
+					    // A snapshot that cannot be read does not replace the last good one. When the folder can
+					    // be read again, the compare uses the last good snapshot, so no change is lost. Log each
+					    // problem one time, not two times each second.
+					    if (!after.problem.empty())
+					    {
+						    if (after.problem != w.last_problem)
+						    {
+							    LOGF(WARNING, "Dev mode: {} The local mod {} keeps its last watch state.", after.problem, w.guid);
+							    w.last_problem = after.problem;
+						    }
+						    continue;
+					    }
+					    if (!w.last_problem.empty())
+					    {
+						    LOGF(INFO, "Dev mode: the watched folders of the local mod {} can be read again.", w.guid);
+						    w.last_problem.clear();
+					    }
 
 					    bool lua_changed              = false;
 					    bool lovely_changed           = false;
@@ -348,10 +365,6 @@ namespace big
 								    }
 							    }
 						    }
-					    }
-					    else if (!after.problem.empty())
-					    {
-						    LOGF(WARNING, "Dev mode: {} The local mod {} keeps its last watch state.", after.problem, w.guid);
 					    }
 					    w.snapshot = std::move(after);
 				    }
