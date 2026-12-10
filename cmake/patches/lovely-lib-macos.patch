@@ -16,7 +16,7 @@ index be645d7..f4294b4 100644
 +    }
  }
 diff --git a/crates/lovely-lib/src/lib.rs b/crates/lovely-lib/src/lib.rs
-index 93fcf0b..435efa7 100644
+index 93fcf0b..82f49ad 100644
 --- a/crates/lovely-lib/src/lib.rs
 +++ b/crates/lovely-lib/src/lib.rs
 @@ -40,7 +40,7 @@ mod sys_alloc {
@@ -28,3 +28,279 @@ index 93fcf0b..435efa7 100644
      extern "C" {
          fn malloc(size: usize) -> *mut c_void;
      }
+@@ -56,14 +56,45 @@ unsafe fn ptr_to_path(ptr: *const u8) -> &'static Path {
+     Path::new(str_slice)
+ }
+ 
++// Hell2Pomegranate (#108): convert one C string from a NULL-terminated array, without panicking.
++unsafe fn cstr_option<'a>(ptr: *const *const u8, index: usize) -> Option<std::borrow::Cow<'static, str>> {
++    let p = *ptr.add(index);
++    if p.is_null() {
++        return None;
++    }
++    let s = CStr::from_ptr(p as _);
++    match s.to_str() {
++        Ok(x) => Some(std::borrow::Cow::Borrowed(x)),
++        Err(_) => Some(std::borrow::Cow::Owned(s.to_string_lossy().into_owned())),
++    }
++}
++
+ static mut LOG_GUARD: Option<tracing_appender::non_blocking::WorkerGuard> = None;
+ 
+ pub fn log_init(log_file_path: &PathBuf) {
+-    if log_file_path.is_file() {
+-        std::fs::remove_file(log_file_path).ok();
++    // Hell2Pomegranate (#108): never write through a link. A symlink or an odd file at the log path is
++    // unlinked, so File::create below makes a real file.
++    match fs::symlink_metadata(log_file_path) {
++        Ok(meta) if meta.is_dir() => {
++            error!("Refusing to write the log over a directory: {:?}", log_file_path);
++            return;
++        }
++        Ok(_) => {
++            if let Err(err) = fs::remove_file(log_file_path) {
++                error!("Failed to remove log file {:?}: {}", log_file_path, err);
++                return;
++            }
++        }
++        Err(_) => {}
+     }
+ 
+-    let file = std::fs::File::create(&log_file_path).expect("Failed to create log file");
++    let file = match std::fs::File::create(&log_file_path) {
++        Ok(f) => f,
++        Err(err) => {
++            eprintln!("Failed to create log file {:?}: {}", log_file_path, err);
++            return;
++        }
++    };
+     let (non_blocking, guard) = tracing_appender::non_blocking(file);
+ 
+     unsafe { LOG_GUARD = Some(guard) };
+@@ -76,59 +107,130 @@ pub fn log_init(log_file_path: &PathBuf) {
+         .with_line_number(true)
+         .with_ansi(false);
+ 
+-    tracing_subscriber::registry().with(file_layer).init();
++    let _ = tracing_subscriber::registry().with(file_layer).try_init();
+ }
+ 
+-#[no_mangle]
+-pub unsafe extern "C" fn lovely_init(dir_ptr: *const u8) -> i32 {
+-    if dir_ptr.is_null() {
+-        return PatchTableLoadResult::BadDirEntry as i32;
+-    }
+-
+-    let dir = ptr_to_path(dir_ptr);
+-
+-    log_init(
+-        &dir.parent()
+-            .expect("Failed to get parent plugins dir")
+-            .join("lovely.log"),
+-    );
+-
+-    info!("lovely lib initializing, mod dir: {:?}", dir);
+-
+-    {
+-        let patch_dump_folder = dir.parent().unwrap().join("lovely_dump");
+-
+-        if patch_dump_folder.is_dir() {
+-            if let Err(err) = fs::remove_dir_all(&patch_dump_folder) {
++// Hell2Pomegranate (#108): clear the patch dump folder. Check with symlink_metadata first: a symlink or a
++// file is unlinked, remove_dir_all runs only on a real directory, and links are never followed.
++fn clear_patch_dump_folder(patch_dump_folder: &Path) {
++    match fs::symlink_metadata(patch_dump_folder) {
++        Ok(meta) if meta.is_dir() => {
++            if let Err(err) = fs::remove_dir_all(patch_dump_folder) {
+                 error!(
+                     "Failed to remove patch dump directory {:?}: {}",
+                     patch_dump_folder, err
+                 );
+             }
+-        } else if patch_dump_folder.is_file() {
+-            if let Err(err) = fs::remove_file(&patch_dump_folder) {
++        }
++        Ok(_) => {
++            if let Err(err) = fs::remove_file(patch_dump_folder) {
+                 error!(
+                     "Failed to remove patch dump file (should be a directory in the first place) {:?}: {}",
+                     patch_dump_folder, err
+                 );
+             }
+         }
++        Err(_) => {}
++    }
+ 
+-        if let Err(err) = fs::create_dir_all(&patch_dump_folder) {
+-            error!(
+-                "Failed to create patch dump folder {:?}: {}",
+-                patch_dump_folder, err
+-            );
++    if let Err(err) = fs::create_dir_all(patch_dump_folder) {
++        error!(
++            "Failed to create patch dump folder {:?}: {}",
++            patch_dump_folder, err
++        );
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn lovely_init(dir_ptr: *const u8) -> i32 {
++    // Hell2Pomegranate (#108): the old signature is a wrapper over the new one with no local mods.
++    lovely_init_with_local_mods(dir_ptr, core::ptr::null(), 0, core::ptr::null(), 0)
++}
++
++// Hell2Pomegranate (#108): init with local mod folders and skip names.
++// main: the installed plugins folder, as before.
++// local_dirs: an array of mod root folders (like lovely_init's dir), in load order. A null array with
++// length 0 means empty.
++// skip_names: an array of installed mod folder names to skip, matched ASCII case-insensitively.
++#[no_mangle]
++pub unsafe extern "C" fn lovely_init_with_local_mods(
++    dir_ptr: *const u8,
++    local_dirs_ptr: *const *const u8,
++    local_dirs_len: usize,
++    skip_names_ptr: *const *const u8,
++    skip_names_len: usize,
++) -> i32 {
++    if dir_ptr.is_null() {
++        return PatchTableLoadResult::BadDirEntry as i32;
++    }
++
++    let dir = ptr_to_path(dir_ptr);
++
++    let parent = match dir.parent() {
++        Some(p) => p,
++        None => {
++            error!("Failed to get the parent plugins dir: {:?}", dir);
++            return PatchTableLoadResult::MissingParentDir as i32;
+         }
++    };
++
++    log_init(&parent.join("lovely.log"));
++
++    info!("lovely lib initializing, mod dir: {:?}", dir);
++
++    clear_patch_dump_folder(&parent.join("lovely_dump"));
++
++    // Hell2Pomegranate (#108): installed mods first, in the folder order the loader sorted them.
++    let mut patches: Vec<(Patch, Priority, PathBuf)> = Vec::new();
++    let mut var_table: HashMap<String, String> = HashMap::new();
++
++    // Hell2Pomegranate (#108): skip names are matched against the first path component under the
++    // installed plugins folder, ASCII case-insensitively.
++    let skip_lower: Vec<String> = (0..skip_names_len)
++        .filter_map(|i| cstr_option(skip_names_ptr, i))
++        .map(|s| s.to_ascii_lowercase())
++        .collect();
++
++    // Hell2Pomegranate (#108): the skip list only applies to the installed folder scan.
++    match PatchTable::load(&dir, &mut patches, &mut var_table, &skip_lower) {
++        Ok(()) => {}
++        Err(e) => return e as i32,
+     }
+ 
+-    match PatchTable::load(&dir) {
+-        Ok(table) => {
+-            PATCH_TABLE = table;
+-            PatchTableLoadResult::Ok as i32
++    // Hell2Pomegranate (#108): a bad local folder is logged and skipped; the rest of the table stays.
++    for index in 0..local_dirs_len {
++        let Some(local_dir) = cstr_option(local_dirs_ptr, index) else {
++            error!("Local mod entry {} is null, skipping it", index);
++            continue;
++        };
++        let local_path = Path::new(&*local_dir);
++        info!("Local mod initializing, mod dir: {:?}", local_path);
++        match PatchTable::load(local_path, &mut patches, &mut var_table, &[]) {
++            Ok(()) => {}
++            Err(e) => error!(
++                "Failed to load local mod at {:?}, skipping it: {:?}",
++                local_path, e
++            ),
+         }
+-        Err(e) => e as i32,
+     }
++
++    // Hell2Pomegranate (#108): the priority sort in apply_patches is stable, so the local patches
++    // come after the installed ones at equal priority.
++    PATCH_TABLE = PatchTable {
++        patches,
++        vars: Some(var_table),
++    };
++    PatchTableLoadResult::Ok as i32
++}
++
++// Hell2Pomegranate (#108): whether an installed mod folder (a top-level name under the plugins
++// folder) is in the skip list. ASCII case-insensitive.
++fn is_skipped(installed_dir: &Path, skip_lower: &[String]) -> bool {
++    let name = match installed_dir.file_name().and_then(|n| n.to_str()) {
++        Some(n) => n.to_ascii_lowercase(),
++        None => return false,
++    };
++    skip_lower.iter().any(|s| *s == name)
+ }
+ 
+ #[repr(i32)]
+@@ -282,6 +384,8 @@ static mut PATCH_TABLE: PatchTable = PatchTable {
+ };
+ 
+ #[repr(i32)]
++// Hell2Pomegranate (#108): Debug, so the local mod error log can name the failure.
++#[derive(Debug)]
+ pub enum PatchTableLoadResult {
+     Ok = 0,
+     CannotReadModDir = 1,
+@@ -314,7 +418,15 @@ impl PatchTable {
+     /// within each subdirectory that matches either:
+     /// - MOD_DIR/lovely.toml
+     /// - MOD_DIR/lovely/*.toml
+-    fn load(mod_dir: &Path) -> Result<PatchTable, PatchTableLoadResult> {
++    // Hell2Pomegranate (#108): loads the patches of one folder into the shared tables, so a caller can
++    // load installed folders and local folders in order. skip_lower is only used for the installed
++    // folder (a local mod folder is never skipped).
++    fn load(
++        mod_dir: &Path,
++        patches: &mut Vec<(Patch, Priority, PathBuf)>,
++        var_table: &mut HashMap<String, String>,
++        skip_lower: &[String],
++    ) -> Result<(), PatchTableLoadResult> {
+         fn filename_cmp(first: &Path, second: &Path) -> Ordering {
+             let first = first.file_name().unwrap().to_string_lossy().to_lowercase();
+             let second = second.file_name().unwrap().to_string_lossy().to_lowercase();
+@@ -342,6 +454,12 @@ impl PatchTable {
+                 continue;
+             }
+ 
++            // Hell2Pomegranate (#108): an installed mod the local scan replaces is skipped.
++            if is_skipped(&path, skip_lower) {
++                info!("Skipping patch folder {:?} (a local mod replaces it)", path);
++                continue;
++            }
++
+             mod_dirs_vec.push(path);
+         }
+ 
+@@ -379,9 +497,8 @@ impl PatchTable {
+             }
+         }
+ 
++        // Hell2Pomegranate (#108): results accumulate in the caller's shared tables (params below).
+         let mut targets: HashSet<String> = HashSet::new();
+-        let mut patches: Vec<(Patch, Priority, PathBuf)> = Vec::new();
+-        let mut var_table: HashMap<String, String> = HashMap::new();
+ 
+         // Load n > 0 patch files from the patch directory, collecting them for later processing.
+         for patch_file_path in patch_files {
+@@ -479,10 +596,7 @@ impl PatchTable {
+             var_table.extend(patch_file.vars);
+         }
+ 
+-        Ok(PatchTable {
+-            vars: Some(var_table),
+-            patches,
+-        })
++        Ok(())
+     }
+ 
+     /// Apply one or more patches onto the target's buffer.
