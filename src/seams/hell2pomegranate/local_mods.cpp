@@ -1,0 +1,928 @@
+// Hell2Pomegranate: the local mod scan (#107) and its lovely patch folders (#108). See local_mods.hpp.
+#include "hell2pomegranate/local_mods.hpp"
+
+#include "lua/module_info.hpp" // big::module_info (semver comes with it)
+
+#include "logger/logger.hpp" // LOGF, like the other seam files
+#include <toml.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdlib>
+#include <map>
+#include <pwd.h>
+#include <set>
+#include <string>
+#include <unistd.h>
+
+namespace
+{
+	// The target strings the issue names, in their bare form. A target compares equal with or without a
+	// leading "./", so "plugins" and "./plugins" are the same target.
+	constexpr std::string_view k_plugins_target = "plugins";
+	constexpr std::string_view k_root_target    = "";
+	constexpr std::string_view k_data_target    = "plugins_data";
+	constexpr std::string_view k_lovely_target  = "lovely";
+
+	// "./plugins" and "plugins" both read as "plugins"; "./" and "." both read as the root.
+	std::string normalized_target(std::string_view target)
+	{
+		if (target.starts_with("./"))
+		{
+			target = target.substr(2);
+		}
+		if (target == ".")
+		{
+			target = "";
+		}
+		return std::string(target);
+	}
+
+	bool is_target(std::string_view target, std::string_view name)
+	{
+		return normalized_target(target) == normalized_target(name);
+	}
+
+	std::string to_utf8(const std::filesystem::path& p)
+	{
+		const auto u8 = p.u8string();
+		return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+	}
+
+	std::string trimmed(std::string_view s)
+	{
+		while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r' || s.front() == '\n'))
+		{
+			s.remove_prefix(1);
+		}
+		while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r' || s.back() == '\n'))
+		{
+			s.remove_suffix(1);
+		}
+		return std::string(s);
+	}
+
+	// The string value of a TOML node, when it is a string. A null node or a node that is not a string gives an
+	// empty string, so a non-string namespace or name reads as missing.
+	std::string node_string(const toml::node* node)
+	{
+		if (!node)
+		{
+			return {};
+		}
+		const auto* str = node->as_string();
+		return str ? trimmed(str->ref<std::string>()) : std::string{};
+	}
+
+	// The same for a node view. A null view gives an empty string too.
+	std::string node_string(const toml::node_view<const toml::node>& view)
+	{
+		return node_string(view.node());
+	}
+
+	// True when the folder exists, is a real directory, and is not a link.
+	bool is_real_directory(const std::filesystem::path& path)
+	{
+		std::error_code ec;
+		const auto status = std::filesystem::symlink_status(path, ec);
+		return !ec && status.type() == std::filesystem::file_type::directory;
+	}
+
+	// True when the file exists, is a regular file, and is not a link (the review fix: the scan never reads through a link).
+	bool is_real_file(const std::filesystem::path& path)
+	{
+		std::error_code ec;
+		const auto status = std::filesystem::symlink_status(path, ec);
+		return !ec && status.type() == std::filesystem::file_type::regular;
+	}
+
+	// The path of a main.lua file inside a folder, or empty. Uses symlink_status so a link to main.lua fails.
+	std::filesystem::path find_main_lua(const std::filesystem::path& folder)
+	{
+		auto main_lua = folder / "main.lua";
+		if (is_real_file(main_lua))
+		{
+			return main_lua;
+		}
+		return {};
+	}
+} // namespace
+
+namespace h2_local_mods
+{
+	std::filesystem::path home_folder()
+	{
+		if (const char* home = std::getenv("HOME"); home && *home)
+		{
+			return std::filesystem::path(home);
+		}
+		// $HOME is not set: the user database, as the issue says.
+		if (const auto* pw = getpwuid(getuid()))
+		{
+			if (pw->pw_dir && *pw->pw_dir)
+			{
+				return std::filesystem::path(pw->pw_dir);
+			}
+		}
+		return {};
+	}
+
+	std::filesystem::path expand_home(const std::filesystem::path& path)
+	{
+		const auto text = path.native();
+		if (text == "~")
+		{
+			return home_folder();
+		}
+		if (text.starts_with("~/"))
+		{
+			const auto home = home_folder();
+			if (home.empty())
+			{
+				return {};
+			}
+			return home / path.string().substr(2);
+		}
+		return path;
+	}
+
+	std::vector<std::filesystem::path> split_path_list(const std::string& value)
+	{
+		std::vector<std::filesystem::path> paths;
+		size_t start = 0;
+		while (start <= value.size())
+		{
+			size_t end = value.find(';', start);
+			if (end == std::string::npos)
+			{
+				end = value.size();
+			}
+			const auto part = trimmed(std::string_view(value).substr(start, end - start));
+			if (!part.empty())
+			{
+				paths.emplace_back(part);
+			}
+			if (end == value.size())
+			{
+				break;
+			}
+			start = end + 1;
+		}
+		return paths;
+	}
+
+	bool is_searchable(const std::filesystem::path& path)
+	{
+		const auto expanded = expand_home(path);
+		return !expanded.empty() && expanded.is_absolute();
+	}
+
+	bool is_excluded(const std::filesystem::path& path, const std::vector<std::filesystem::path>& excludes)
+	{
+		for (const auto& exclude : excludes)
+		{
+			// Lexical comparison: path::lexically_relative, not the free relative(). The relative() overload
+			// consults the file system and can follow links, and a link must not widen or shrink the rule (the
+			// review fix).
+			const auto relative = path.lexically_relative(exclude);
+			if (relative.empty() || *(relative.begin()) != "..")
+			{
+				return true; // the path is the excluded folder or inside it
+			}
+		}
+		return false;
+	}
+
+	// ---- thunderstore.toml rules ----
+
+	bool parse_thunderstore_toml(const std::filesystem::path& toml_path, local_mod& mod, std::string& problem)
+	{
+		// parse_file takes a std::string path; on macOS that is the UTF-8 path text. This build uses TOML_EXCEPTIONS,
+		// so a bad file throws toml::parse_error (hotkey.cpp does the same).
+		toml::table table;
+		try
+		{
+			table = toml::parse_file(to_utf8(toml_path));
+		}
+		catch (const std::exception& e)
+		{
+			problem = std::string("cannot parse the file: ") + e.what();
+			return false;
+		}
+
+		const auto package_view = table["package"];
+		const auto* package     = package_view.as_table();
+		if (!package)
+		{
+			problem = "the file has no [package] table";
+			return false;
+		}
+
+		const std::string namespace_name = node_string(package->operator[]("namespace"));
+		const std::string name           = node_string(package->operator[]("name"));
+		if (namespace_name.empty() || name.empty())
+		{
+			problem = "the file has no package.namespace or no package.name";
+			return false;
+		}
+
+		mod.guid                          = namespace_name + "-" + name;
+		mod.root                          = toml_path.parent_path();
+		mod.module_info.m_guid            = mod.guid;
+		mod.module_info.m_guid_with_version = mod.guid + "-" + node_string(package->operator[]("versionNumber"));
+
+		mod.module_info.m_manifest.name           = mod.guid;
+		mod.module_info.m_manifest.version_number = node_string(package->operator[]("versionNumber"));
+		mod.module_info.m_manifest.description    = node_string(package->operator[]("description"));
+		if (!mod.module_info.m_manifest.version_number.empty())
+		{
+			try
+			{
+				mod.module_info.m_manifest.version = semver::version::parse(mod.module_info.m_manifest.version_number);
+			}
+			catch (const std::exception&)
+			{
+				// A bad version number keeps the mod loading: the sort falls back to the version string.
+			}
+		}
+
+		// The dependencies: "[package.dependencies]" entries are "namespace-name = \"version\"" pairs. The load
+		// order uses the installed-mod string format "AuthorName-ModName-1.0.0", which is key and version joined.
+		// The no-version list gets the key on its own, which the sort and the missing check use.
+		if (const auto* dependencies = package->operator[]("dependencies").as_table(); dependencies)
+		{
+			for (const auto& [key, node] : *dependencies)
+			{
+				// key.str() is a string_view, so make a std::string before the joins.
+				const std::string dep_key{ key.str() };
+				const std::string version = node_string(toml::node_view{ node });
+				if (version.empty())
+				{
+					mod.module_info.m_manifest.dependencies.push_back(dep_key);
+					mod.module_info.m_manifest.dependencies_no_version_number.push_back(dep_key);
+				}
+				else
+				{
+					mod.module_info.m_manifest.dependencies.push_back(dep_key + "-" + version);
+					mod.module_info.m_manifest.dependencies_no_version_number.push_back(dep_key);
+				}
+			}
+		}
+
+		// The [[build.copy]] entries. Each source is relative to the folder of the thunderstore.toml.
+		std::vector<copy_entry> entries;
+		if (const auto* copies = table["build"]["copy"].as_array(); copies && !copies->empty())
+		{
+			for (const auto& copy : *copies)
+			{
+				const auto* copy_table = copy.as_table();
+				if (!copy_table)
+				{
+					continue;
+				}
+				copy_entry entry;
+				entry.source = node_string(copy_table->operator[]("source"));
+				entry.target = node_string(copy_table->operator[]("target"));
+				if (!entry.source.empty())
+				{
+					entries.push_back(entry);
+				}
+			}
+		}
+		mod.copy_entries = entries; // kept so the caller can find the lovely source folder later
+		return true;
+	}
+
+	std::filesystem::path find_scripts_dir(const std::filesystem::path& root,
+	                                       const std::vector<copy_entry>& entries,
+	                                       std::string& target)
+	{
+		target.clear();
+		// Rule 1: the entry with target "./plugins".
+		for (const auto& entry : entries)
+		{
+			if (is_target(entry.target, k_plugins_target))
+			{
+				target = entry.target;
+				return root / entry.source;
+			}
+		}
+		// Rule 2: the entries with target "./" that have main.lua.
+		const copy_entry* first_root_entry = nullptr;
+		for (const auto& entry : entries)
+		{
+			if (!is_target(entry.target, k_root_target))
+			{
+				continue;
+			}
+			if (!first_root_entry)
+			{
+				first_root_entry = &entry;
+			}
+			if (is_real_directory(root / entry.source) && find_main_lua(root / entry.source).empty())
+			{
+				continue;
+			}
+			if (!find_main_lua(root / entry.source).empty())
+			{
+				target = entry.target;
+				return root / entry.source;
+			}
+		}
+		// Rule 3: the first "./" entry, even without main.lua. The caller logs the missing main.lua.
+		if (first_root_entry)
+		{
+			target = first_root_entry->target;
+			return root / first_root_entry->source;
+		}
+		return {};
+	}
+
+	std::filesystem::path find_data_dir(const std::filesystem::path& root, const std::vector<copy_entry>& entries)
+	{
+		for (const auto& entry : entries)
+		{
+			if (is_target(entry.target, k_data_target))
+			{
+				return root / entry.source;
+			}
+		}
+		return {};
+	}
+
+	std::vector<std::filesystem::path> find_lovely_dirs(const std::filesystem::path& scripts_dir,
+	                                                    const std::filesystem::path& root,
+	                                                    const std::vector<copy_entry>& entries,
+	                                                    std::string& warning)
+	{
+		warning.clear();
+		std::vector<std::filesystem::path> dirs;
+		// Location 1: <scripts folder>/lovely or <scripts folder>/lovely.toml. lovely-lib reads both from the folder
+		// it gets, so a mod with only a lovely.toml file also loads its patches (the review fix). The name rule
+		// still needs the "lovely" folder for the lovely/*.toml patches.
+		if (!scripts_dir.empty())
+		{
+			const auto folder = scripts_dir / "lovely";
+			const auto toml   = scripts_dir / "lovely.toml";
+			if (is_real_directory(folder) || is_real_file(toml))
+			{
+				dirs.push_back(scripts_dir);
+			}
+		}
+		// Location 2: the source folder of a [[build.copy]] entry with target "./lovely".
+		for (const auto& entry : entries)
+		{
+			if (!is_target(entry.target, k_lovely_target))
+			{
+				continue;
+			}
+			const auto folder = root / entry.source;
+			if (!is_real_directory(folder))
+			{
+				continue;
+			}
+			if (folder.filename() != "lovely")
+			{
+				// The accepted limit (#108): lovely-lib takes only folders named "lovely".
+				warning = "the ./lovely source folder \"" + to_utf8(folder) + "\" is not named \"lovely\"; the mod loads without its lovely patches";
+				continue;
+			}
+			dirs.push_back(folder.parent_path());
+		}
+		return dirs;
+	}
+
+	// ---- The scan ----
+
+	namespace
+	{
+		// Collects the scan state: the exclude list, the IDs seen in this scan, and the result.
+		struct scan_context
+		{
+			const std::vector<std::filesystem::path>* excludes;
+			std::vector<std::string> seen_guids;
+			std::vector<local_mod>* result;
+		}
+		;
+
+		// Takes one project folder (the folder of a thunderstore.toml), or logs why it is skipped.
+		void take_project_folder(const std::filesystem::path& root, scan_context& ctx)
+		{
+			local_mod mod;
+			std::string problem;
+			if (!parse_thunderstore_toml(root / "thunderstore.toml", mod, problem))
+			{
+				LOGF(WARNING, "Local mod not loaded ({}): {}", to_utf8(root), problem);
+				return;
+			}
+
+			// One project per mod ID. The first one wins. seen_guids holds only the IDs this scan already took, so a
+			// second project folder that repeats a mod ID is skipped. An installed mod with the same ID is not skipped
+			// here: the loader's replace rule (#107) lets the local mod win.
+			if (std::find(ctx.seen_guids.begin(), ctx.seen_guids.end(), mod.guid) != ctx.seen_guids.end())
+			{
+				LOGF(WARNING, "Local mod not loaded ({}): the mod ID {} is already loaded", to_utf8(root), mod.guid);
+				return;
+			}
+
+			std::string target;
+			mod.scripts_dir = find_scripts_dir(root, mod.copy_entries, target);
+			if (mod.scripts_dir.empty())
+			{
+				LOGF(WARNING, "Local mod not loaded ({}): no [[build.copy]] entry gives a scripts folder", to_utf8(root));
+				return;
+			}
+			if (find_main_lua(mod.scripts_dir).empty())
+			{
+				LOGF(WARNING, "Local mod not loaded ({}): the scripts folder ({}) has no main.lua", to_utf8(root), to_utf8(mod.scripts_dir));
+				return;
+			}
+
+			mod.data_dir = find_data_dir(root, mod.copy_entries);
+
+			std::string warning;
+			mod.lovely_dirs = find_lovely_dirs(mod.scripts_dir, root, mod.copy_entries, warning);
+			if (!warning.empty())
+			{
+				LOGF(WARNING, "Local mod {} ({}): {}", mod.guid, to_utf8(root), warning);
+			}
+
+			// The module_info the loader uses: the in-memory manifest, the scripts folder, and the guid.
+			mod.module_info.m_path        = find_main_lua(mod.scripts_dir);
+			mod.module_info.m_folder_path = mod.scripts_dir;
+			mod.module_info.m_data_folder_path =
+			    mod.data_dir; // Hell2Pomegranate: dev mode (#107), the _PLUGIN data paths (empty when there is no data entry)
+
+			ctx.seen_guids.push_back(mod.guid);
+			ctx.result->push_back(std::move(mod));
+		}
+
+		// Walks one folder for thunderstore.toml files. Does not follow links (the CLAUDE.md rule), skips the
+		// excluded folders, and stops at a project folder: a thunderstore.toml inside one is not a second mod.
+		void scan_folder(const std::filesystem::path& folder, scan_context& ctx)
+		{
+			if (is_excluded(folder, *ctx.excludes))
+			{
+				return;
+			}
+
+			std::error_code ec;
+			const auto toml_path = folder / "thunderstore.toml";
+			// A link does not count (the CLAUDE.md rule, the review fix): the folder is a project only when the toml
+			// file is a real file, and the parser never reads through a link.
+			const auto toml_status = std::filesystem::symlink_status(toml_path, ec);
+			if (!ec && toml_status.type() == std::filesystem::file_type::regular)
+			{
+				take_project_folder(folder, ctx);
+				return;
+			}
+
+			std::vector<std::filesystem::path> subfolders;
+			for (std::filesystem::directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, ec), end; !ec
+			     && it != end;
+			     it.increment(ec))
+			{
+				const auto status = it->symlink_status();
+				if (ec || status.type() != std::filesystem::file_type::directory)
+				{
+					continue; // links and everything else are skipped; the scan never follows them
+				}
+				subfolders.push_back(it->path());
+			}
+			std::sort(subfolders.begin(), subfolders.end()); // a stable order, so the log and the first-wins rule hold
+			for (const auto& sub : subfolders)
+			{
+				scan_folder(sub, ctx);
+			}
+		}
+	} // namespace
+
+	std::vector<local_mod> scan_local_mods(const std::vector<std::filesystem::path>& from_paths,
+	                                       const std::vector<std::filesystem::path>& exclude_paths)
+	{
+		std::vector<local_mod> result;
+		scan_context ctx{&exclude_paths, {}, &result};
+
+		for (const auto& from : from_paths)
+		{
+			const auto expanded = expand_home(from);
+			if (expanded.empty() || !expanded.is_absolute())
+			{
+				LOGF(WARNING, "Local mod search path skipped, it is not absolute after home expansion: {}", to_utf8(from));
+				continue;
+			}
+			if (is_excluded(expanded, exclude_paths))
+			{
+				continue;
+			}
+
+			std::error_code ec;
+			const auto status = std::filesystem::symlink_status(expanded, ec);
+			if (ec || status.type() != std::filesystem::file_type::directory)
+			{
+				LOGF(WARNING, "Local mod search path skipped, it is not a folder: {}", to_utf8(from));
+				continue;
+			}
+
+			scan_folder(expanded, ctx);
+		}
+
+		// The load order rule: sorted by mod ID.
+		std::sort(result.begin(), result.end(), [](const local_mod& a, const local_mod& b) { return a.guid < b.guid; });
+		return result;
+	}
+
+	// ---- Hot reload watching ----
+
+	namespace
+	{
+		// True for the files whose change rebuilds the lovely patch table (#108): lovely.toml, any *.toml inside a
+		// folder named "lovely", and .lovelyignore. These are the files lovely-lib scans, so a change to one of them
+		// means the patch table may be stale.
+		bool is_lovely_file(const std::filesystem::path& path)
+		{
+			const auto name = path.filename().string();
+			if (name == "lovely.toml" || name == ".lovelyignore")
+			{
+				return true;
+			}
+			return path.extension() == ".toml" && path.parent_path().filename() == "lovely";
+		}
+
+		bool is_lua_file(const std::filesystem::path& path)
+		{
+			return path.extension() == ".lua";
+		}
+	} // namespace
+
+	std::string lowercase_ascii(const std::string& name)
+	{
+		std::string result;
+		result.reserve(name.size());
+		for (const char c : name)
+		{
+			// ASCII only, so UTF-8 names keep their bytes (the ASCII case-insensitive rule of #108).
+			result.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c);
+		}
+		return result;
+	}
+
+	bool is_valid_mod_guid(const std::string& name)
+	{
+		// The installed-mod rule (lua_manager.cpp get_module_info): the folder name is AuthorName-ModName, so exactly
+		// one '-' and no empty part.
+		const auto pos = name.find('-');
+		if (pos == std::string::npos)
+		{
+			return false; // no '-'
+		}
+		if (name.find('-', pos + 1) != std::string::npos)
+		{
+			return false; // more than one '-'
+		}
+		return pos > 0 && pos + 1 < name.size(); // both parts are non-empty
+	}
+
+	std::vector<std::string> replaced_installed_guids(const std::vector<std::string>& installed_guids,
+	                                                   const std::vector<local_mod>& local_mods)
+	{
+		std::vector<std::string> replaced;
+		for (const auto& guid : installed_guids)
+		{
+			for (const auto& local : local_mods)
+			{
+				if (local.guid == guid)
+				{
+					replaced.push_back(guid);
+					break;
+				}
+			}
+		}
+		return replaced;
+	}
+
+	std::vector<std::string> merge_local_mods_into_module_map(std::map<std::string, big::module_info>& module_map,
+	                                                          const std::vector<local_mod>& local_mods)
+	{
+		// The replaced IDs follow the installed order, like replaced_installed_guids returns them.
+		std::vector<std::string> installed_guids;
+		installed_guids.reserve(module_map.size());
+		for (const auto& [guid, info] : module_map)
+		{
+			installed_guids.push_back(guid);
+		}
+		auto replaced = replaced_installed_guids(installed_guids, local_mods);
+
+		for (const auto& local_mod : local_mods)
+		{
+			const auto& info = local_mod.module_info;
+			if (module_map.contains(info.m_guid))
+			{
+				module_map[info.m_guid] = info; // the replace rule: the local mod wins
+			}
+			else
+			{
+				module_map.insert({info.m_guid, info});
+			}
+		}
+		return replaced;
+	}
+
+	std::vector<std::string> replaced_installed_folder_names(const std::filesystem::path& plugins_path,
+	                                                         const std::vector<local_mod>& local_mods)
+	{
+		std::vector<std::string> skip_names;
+		if (local_mods.empty())
+		{
+			return skip_names;
+		}
+
+		// The match rule (#108): ASCII case-insensitive, like the skip names inside lovely-lib. The local mod IDs
+		// come from thunderstore.toml and keep their case, so lowercase them here. The review fix: the old code kept
+		// the original case and matched it against the lowercase folder name, so the skip list stayed empty for
+		// every ID with a capital letter.
+		std::set<std::string> replaced_lower;
+		for (const auto& mod : local_mods)
+		{
+			replaced_lower.insert(lowercase_ascii(mod.guid));
+		}
+
+		// The review fix: never throw when the plugins folder cannot be read. The error_code overloads turn a bad
+		// folder into an empty list, so the start continues without the skip list.
+		std::error_code ec;
+		if (!std::filesystem::is_directory(plugins_path, ec) || ec)
+		{
+			return skip_names;
+		}
+
+		for (std::filesystem::directory_iterator it(plugins_path, std::filesystem::directory_options::skip_permission_denied, ec), end;
+		     !ec && it != end; it.increment(ec))
+		{
+			if (ec)
+			{
+				break;
+			}
+			// is_directory follows links, like the installed-mod scan in the loader (lua_manager.hpp), so a linked
+			// installed mod is skipped too.
+			std::error_code dir_ec;
+			if (!std::filesystem::is_directory(it->path(), dir_ec) || dir_ec)
+			{
+				continue;
+			}
+			const std::string name = to_utf8(it->path().filename());
+			if (replaced_lower.contains(lowercase_ascii(name)))
+			{
+				skip_names.push_back(name);
+			}
+		}
+
+		std::sort(skip_names.begin(), skip_names.end()); // a stable order, so the log and the tests are deterministic
+		return skip_names;
+	}
+
+	// ---- The session scan ----
+
+	namespace
+	{
+		// The scan result of this game session. The lovely init (hades2/lovely.cpp) and the loader (lua_manager.cpp
+		// load_local_mods) share it, and the hot reload rebuild reuses it. Game thread only: all three callers run on
+		// the game thread, so no lock is needed. The review fix: the rebuild used to scan the search folders again
+		// on the game thread, which could stop the game for a short time with a wide search folder.
+		std::vector<local_mod> g_session_local_mods;
+		bool                   g_session_scanned = false;
+	} // namespace
+
+	const std::vector<local_mod>& session_local_mods(const std::vector<std::filesystem::path>& from_paths,
+	                                                 const std::vector<std::filesystem::path>& exclude_paths)
+	{
+		if (!g_session_scanned)
+		{
+			g_session_local_mods = scan_local_mods(from_paths, exclude_paths);
+			g_session_scanned    = true;
+		}
+		return g_session_local_mods;
+	}
+
+	void reset_session_local_mods()
+	{
+		g_session_local_mods.clear();
+		g_session_scanned = false;
+	}
+
+	mod_watch_targets watch_targets_for_mod(const std::filesystem::path& scripts_dir,
+	                                        const std::vector<std::filesystem::path>& lovely_dirs)
+	{
+		mod_watch_targets targets;
+		if (!scripts_dir.empty())
+		{
+			targets.folders.push_back(scripts_dir);
+		}
+
+		// The patch paths are always in the list, also when they do not exist now. The snapshot treats a missing
+		// path or a link as empty, so a delete or a new file is a change, and the watch never follows a link.
+		const auto add_once = [&targets](const std::filesystem::path& path)
+		{
+			if (std::find(targets.patch_paths.begin(), targets.patch_paths.end(), path) == targets.patch_paths.end())
+			{
+				targets.patch_paths.push_back(path);
+			}
+		};
+
+		for (const auto& dir : lovely_dirs)
+		{
+			if (dir == scripts_dir)
+			{
+				continue; // the location 1 rule: the watch of the scripts folder already covers it
+			}
+			add_once(dir / "lovely");
+			add_once(dir / "lovely.toml");
+		}
+		return targets;
+	}
+
+	local_mod_watch snapshot_local_mod_watch(const mod_watch_targets& targets)
+	{
+		return snapshot_local_mod_watch(targets.folders, targets.patch_paths);
+	}
+
+	local_mod_watch snapshot_local_mod_watch(const std::vector<std::filesystem::path>& folders,
+	                                         const std::vector<std::filesystem::path>& patch_paths)
+	{
+		local_mod_watch watch;
+		std::vector<std::filesystem::path> stack(folders.begin(), folders.end());
+
+		// The optional patch paths. A missing path is empty, not a problem: the author can delete a patch file or
+		// add one later. A link or another kind of entry is skipped, because the watch never follows links.
+		for (const auto& path : patch_paths)
+		{
+			std::error_code ec;
+			const auto status = std::filesystem::symlink_status(path, ec);
+			if (status.type() == std::filesystem::file_type::not_found)
+			{
+				continue;
+			}
+			if (ec)
+			{
+				watch.problem = "cannot read the watched path: " + path.string();
+				return watch;
+			}
+			if (status.type() == std::filesystem::file_type::directory)
+			{
+				stack.push_back(path);
+			}
+			else if (status.type() == std::filesystem::file_type::regular)
+			{
+				std::error_code tec;
+				const auto written = std::filesystem::last_write_time(path, tec);
+				if (!tec)
+				{
+					watch.files.push_back(watched_path{path, path.filename().string(), written});
+				}
+			}
+		}
+
+		while (!stack.empty())
+		{
+			const auto folder = stack.back();
+			stack.pop_back();
+
+			std::error_code ec;
+			const auto folder_status = std::filesystem::symlink_status(folder, ec);
+			if (ec || folder_status.type() != std::filesystem::file_type::directory)
+			{
+				watch.problem = "cannot read the watched folder: " + folder.string();
+				return watch;
+			}
+
+			std::vector<std::filesystem::path> subfolders;
+			for (std::filesystem::directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, ec), end; !ec && it != end;
+			     it.increment(ec))
+			{
+				const auto entry_status = it->symlink_status(ec);
+				if (ec)
+				{
+					break;
+				}
+				switch (entry_status.type())
+				{
+				case std::filesystem::file_type::directory:
+					subfolders.push_back(it->path());
+					break;
+				case std::filesystem::file_type::regular:
+				{
+					std::error_code tec;
+					const auto written = std::filesystem::last_write_time(it->path(), tec);
+					if (tec)
+					{
+						continue; // the write time cannot be read; skip this file
+					}
+					watch.files.push_back(watched_path{it->path(), it->path().filename().string(), written});
+					break;
+				}
+				default:
+					break; // links and everything else are skipped; the watch never follows them
+				}
+			}
+			if (ec)
+			{
+				watch.problem = "cannot read the watched folder: " + folder.string();
+				return watch;
+			}
+
+			std::sort(subfolders.begin(), subfolders.end()); // a stable order, so the snapshot is deterministic
+			for (const auto& sub : subfolders)
+			{
+				stack.push_back(sub);
+			}
+		}
+		return watch;
+	}
+
+	namespace
+	{
+		std::atomic<unsigned long long> g_watcher_generation{0};
+	} // namespace
+
+	unsigned long long start_watcher_generation()
+	{
+		return ++g_watcher_generation;
+	}
+
+	bool is_current_watcher_generation(unsigned long long generation)
+	{
+		return g_watcher_generation.load() == generation;
+	}
+
+	bool compare_local_mod_watch(const local_mod_watch& before,
+	                             const local_mod_watch& after,
+	                             bool& lua_changed,
+	                             bool& lovely_changed,
+	                             std::vector<std::string>& changed_names)
+	{
+		lua_changed    = false;
+		lovely_changed = false;
+		changed_names.clear();
+
+		if (!before.problem.empty() || !after.problem.empty())
+		{
+			return false; // the folder state cannot be read; the caller reads problem from the snapshot
+		}
+
+		std::map<std::filesystem::path, std::filesystem::file_time_type> before_map;
+		for (const auto& file : before.files)
+		{
+			before_map.emplace(file.path, file.written);
+		}
+		std::map<std::filesystem::path, std::filesystem::file_time_type> after_map;
+		for (const auto& file : after.files)
+		{
+			after_map.emplace(file.path, file.written);
+		}
+
+		std::set<std::filesystem::path> all_paths;
+		for (const auto& entry : before_map)
+		{
+			all_paths.insert(entry.first);
+		}
+		for (const auto& entry : after_map)
+		{
+			all_paths.insert(entry.first);
+		}
+
+		std::set<std::string> seen_names;
+		for (const auto& path : all_paths)
+		{
+			const auto it_before = before_map.find(path);
+			const auto it_after  = after_map.find(path);
+
+			bool changed = false;
+			if (it_before == before_map.end() || it_after == after_map.end())
+			{
+				changed = true; // added or removed
+			}
+			else if (it_before->second != it_after->second)
+			{
+				changed = true; // modified
+			}
+			if (!changed)
+			{
+				continue;
+			}
+
+			if (is_lua_file(path))
+			{
+				lua_changed = true;
+			}
+			if (is_lovely_file(path))
+			{
+				lovely_changed = true;
+			}
+			const auto name = path.filename().string();
+			if (seen_names.insert(name).second)
+			{
+				changed_names.push_back(name);
+			}
+		}
+		return true;
+	}
+} // namespace h2_local_mods

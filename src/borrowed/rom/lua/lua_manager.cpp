@@ -16,6 +16,9 @@
 #include "fatal.h" // Hell2Pomegranate
 #include "logger/logger.hpp"
 #include "hell2pomegranate/crash_lua.hpp" // Hell2Pomegranate: crash reports (#81)
+#include "hell2pomegranate/dev_mode.hpp"  // Hell2Pomegranate: dev mode (#107)
+#include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107)
+#include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
 #include "string/string.hpp"
 
 #include <deque>
@@ -145,6 +148,42 @@ namespace big
 		}};
 	}
 
+	// Hell2Pomegranate: dev mode (#107). Merges the local mods into the installed mod map. The scan (the pure seam
+	// in src/seams/hell2pomegranate/local_mods.cpp) already skipped the bad project folders with a log line, and it
+	// sorted the result by mod ID. The merge itself is the pure seam merge_local_mods_into_module_map, so the tests
+	// check the replace rule without the game. A local mod replaces an installed mod with the same guid: the map
+	// entry is overwritten, so the installed mod does not load. The installed-mod scan above is unchanged.
+	void lua_manager::load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info)
+	{
+		if (!h2_dev_mode::enabled())
+		{
+			return;
+		}
+
+		// One scan per session (review fix): the lovely init (hades2/lovely.cpp) calls session_local_mods first and
+		// shares this result, and the hot reload rebuild reuses it. The watcher below watches m_local_mods.
+		m_local_mods = h2_local_mods::session_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
+		const auto& local_mods = m_local_mods;
+		if (local_mods.empty())
+		{
+			return;
+		}
+
+		const auto replaced = h2_local_mods::merge_local_mods_into_module_map(module_guid_to_module_info, local_mods);
+		for (const auto& guid : replaced)
+		{
+			LOG(INFO) << "Dev mode: the local mod replaces the installed mod " << guid
+			          << ". The installed mod does not load.";
+		}
+
+		for (const auto& local_mod : local_mods)
+		{
+			const auto& info = local_mod.module_info;
+			LOG(INFO) << "Dev mode: loading the local mod " << info.m_guid_with_version << " from "
+			          << reinterpret_cast<const char*>(local_mod.root.u8string().c_str());
+		}
+	}
+
 	lua_manager::lua_manager(lua_State* game_lua_state, std::string_view version_number, folder config_folder, folder plugins_data_folder, folder plugins_folder, on_lua_state_init_t on_lua_state_init, get_env_for_module_t get_env_for_module) :
 	    m_state(game_lua_state),
 	    m_version_number(version_number),
@@ -233,9 +272,124 @@ namespace big
 		    })
 		    .detach();
 	}
+	// Hell2Pomegranate: dev mode (#107 "Hot reload", #108 "Hot reload"). Watches the folders of the loaded local
+	// mods, like init_file_watcher does for the installed plugins folder. Per mod it watches the scripts folder and
+	// the two patch locations of every other lovely folder the lovely init gets (<dir>/lovely and <dir>/lovely.toml,
+	// the review pass 2 fix: the watch does not read the rest of the project). The rules from the issues:
+	// a .lua change routes through the existing reload queue (m_to_reload_queue, drained on the game thread by
+	// process_file_watcher_queue); a lovely.toml, lovely/*.toml or .lovelyignore change only sets the rebuild flag,
+	// because PATCH_TABLE is static mut inside lovely-lib and the game thread runs the rebuild. The watch never
+	// follows links (the snapshot seam skips them) and only reads.
+	void lua_manager::init_local_mods_file_watcher()
+	{
+		// The game can make its Lua manager again, and each one calls this. Take a new generation first, also when
+		// there are no local mods, so the watcher of an older manager stops and each change is handled one time.
+		const auto generation = h2_local_mods::start_watcher_generation();
+
+		if (m_local_mods.empty())
+		{
+			return;
+		}
+
+		struct watched_mod
+		{
+			std::string guid;
+			h2_local_mods::mod_watch_targets targets; // the watch targets from the seam
+			h2_local_mods::local_mod_watch snapshot;  // the last snapshot that could be read
+			std::string last_problem;                 // logged one time, not on every poll
+		};
+
+		std::vector<watched_mod> watched;
+		watched.reserve(m_local_mods.size());
+		for (const auto& mod : m_local_mods)
+		{
+			// The watch targets come from the seam: the scripts folder, and only <dir>/lovely and
+			// <dir>/lovely.toml for each lovely patch folder outside it. The watch does not read the rest of the
+			// project, such as .git or the build output. A missing patch path is empty, not a problem, so a
+			// deleted or new patch file is a change.
+			watched_mod w;
+			w.guid     = mod.guid;
+			w.targets  = h2_local_mods::watch_targets_for_mod(mod.scripts_dir, mod.lovely_dirs);
+			w.snapshot = h2_local_mods::snapshot_local_mod_watch(w.targets);
+			watched.push_back(std::move(w));
+		}
+
+		std::thread(
+		    [watched = std::move(watched), generation]() mutable
+		    {
+			    big::threads::g_rom_thread_ids.insert(GetCurrentThreadId());
+
+			    while (g_lua_manager && h2_local_mods::is_current_watcher_generation(generation))
+			    {
+				    for (auto& w : watched)
+				    {
+					    if (!h2_local_mods::is_current_watcher_generation(generation))
+					    {
+						    break; // a newer watcher started; it handles the changes from now on
+					    }
+					    auto after = h2_local_mods::snapshot_local_mod_watch(w.targets);
+
+					    // A snapshot that cannot be read does not replace the last good one. When the folder can
+					    // be read again, the compare uses the last good snapshot, so no change is lost. Log each
+					    // problem one time, not two times each second.
+					    if (!after.problem.empty())
+					    {
+						    if (after.problem != w.last_problem)
+						    {
+							    LOGF(WARNING, "Dev mode: {} The local mod {} keeps its last watch state.", after.problem, w.guid);
+							    w.last_problem = after.problem;
+						    }
+						    continue;
+					    }
+					    if (!w.last_problem.empty())
+					    {
+						    LOGF(INFO, "Dev mode: the watched folders of the local mod {} can be read again.", w.guid);
+						    w.last_problem.clear();
+					    }
+
+					    bool lua_changed              = false;
+					    bool lovely_changed           = false;
+					    std::vector<std::string> changed_names;
+					    if (h2_local_mods::compare_local_mod_watch(w.snapshot, after, lua_changed, lovely_changed, changed_names))
+					    {
+						    if (lovely_changed)
+						    {
+							    h2_lovely_rebuild::request(); // The game thread runs the rebuild (#108).
+							    LOGF(INFO, "Dev mode: the lovely patch files of the local mod {} changed; asking for a patch table rebuild.", w.guid);
+						    }
+						    if (lua_changed)
+						    {
+							    LOGF(INFO, "Dev mode: the scripts of the local mod {} changed; queueing the mod for reload.", w.guid);
+							    std::scoped_lock l(g_lua_manager->m_module_lock);
+							    for (const auto& mod : g_lua_manager->m_modules)
+							    {
+								    if (mod->guid() == w.guid && !g_lua_manager->m_to_reload_duplicate_checker.contains(w.guid))
+								    {
+									    std::scoped_lock l2(g_lua_manager->m_to_reload_lock);
+									    g_lua_manager->m_to_reload_queue.push(mod.get());
+									    g_lua_manager->m_to_reload_duplicate_checker.insert(w.guid);
+									    g_lua_manager->m_hot_reloading_generation_count++;
+									    break;
+								    }
+							    }
+						    }
+					    }
+					    w.snapshot = std::move(after);
+				    }
+
+				    using namespace std::chrono_literals;
+				    std::this_thread::sleep_for(500ms);
+			    }
+		    })
+		    .detach();
+	}
 
 	void lua_manager::process_file_watcher_queue()
 	{
+		// Hell2Pomegranate: dev mode (#108 "Hot reload"). The local mod watcher thread sets the flag; the game thread
+		// rebuilds the lovely patch table here. The rebuild reads the plugins folder and the local mod folders, so it
+		// must not run while the reload loop below mutates modules: do it before the loop takes the locks.
+		h2_lovely_rebuild::rebuild_if_requested();
 		{
 			std::scoped_lock l(m_to_reload_lock);
 			bool entered = false;

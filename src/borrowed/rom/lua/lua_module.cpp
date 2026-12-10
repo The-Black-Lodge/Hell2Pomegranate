@@ -76,7 +76,13 @@ namespace big
 		// Table: _ENV - Plugin Specific Global Table
 		// Field: _PLUGIN.plugins_data_mod_folder_path: string
 		// Path to the mod folder inside `plugins_data`
-		auto plugins_data_mod_folder_path = g_file_manager.get_project_folder("plugins_data").get_path() / m_info.m_guid;
+		// Hell2Pomegranate: dev mode (#107). A local mod with a ./plugins_data entry points here at the data folder
+		// of the project. An installed mod keeps the plugins_data/<guid> path. The write problem for local mods
+		// stays deferred (#109).
+		auto plugins_data_mod_folder_path =
+		    m_info.m_data_folder_path.empty()
+		        ? g_file_manager.get_project_folder("plugins_data").get_path() / m_info.m_guid
+		        : m_info.m_data_folder_path;
 		auto plugins_data_mod_folder_path_string =
 		    std::string(reinterpret_cast<const char*>(plugins_data_mod_folder_path.u8string().c_str()));
 		ns["plugins_data_mod_folder_path"] = plugins_data_mod_folder_path_string;

@@ -58,7 +58,13 @@ namespace big
 			sol::table ns = m_env["_PLUGIN"];
 			if (ns.valid())
 			{
-				auto sjson_data_path = g_file_manager.get_project_folder("plugins_data").get_path() / m_info.m_guid / sjson_overlay::SJSON_DATA_DIR_NAME;
+				// Hell2Pomegranate: dev mode (#107). A local mod with a ./plugins_data entry keeps its SJSON data in
+				// the data folder of the project. An installed mod keeps plugins_data/<guid>/<SJSON dir>. The write
+				// problem for local mods stays deferred (#109).
+				auto sjson_base = m_info.m_data_folder_path.empty()
+				                      ? g_file_manager.get_project_folder("plugins_data").get_path() / m_info.m_guid
+				                      : m_info.m_data_folder_path;
+				auto sjson_data_path = sjson_base / sjson_overlay::SJSON_DATA_DIR_NAME;
 				auto sjson_data_path_string = std::string(reinterpret_cast<const char*>(sjson_data_path.u8string().c_str()));
 				
 				// Lua API: Field
