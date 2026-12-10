@@ -19,7 +19,7 @@ TEST("the status starts empty after a reset")
 	CHECK(!s.has_reload);
 	CHECK(!s.has_rebuild);
 	CHECK(s.last_reload_guid.empty());
-	CHECK(s.problem.empty());
+	CHECK(s.problems.empty());
 }
 
 TEST("record_reload keeps the guid and marks the reload")
@@ -60,16 +60,44 @@ TEST("record_rebuild marks the rebuild without touching the reload")
 	CHECK(s2.last_reload_guid == "AuthorName-DevMod");
 }
 
-TEST("record_problem sets the problem and an empty problem clears it")
+TEST("record_problem keeps the problem for the guid, and an empty problem clears it")
 {
 	reset();
 
-	record_problem("the folder cannot be read");
-	CHECK(take_snapshot().problem == "the folder cannot be read");
+	record_problem("AuthorName-DevMod", "the folder cannot be read");
 
-	// The recovery path records an empty problem, so the menu shows no problem line.
-	record_problem("");
-	CHECK(take_snapshot().problem.empty());
+	const auto s1 = take_snapshot();
+	CHECK(s1.problems.size() == 1);
+	CHECK(s1.problems.count("AuthorName-DevMod") == 1);
+	for (const auto& [guid, problem] : s1.problems)
+	{
+		CHECK(guid == "AuthorName-DevMod");
+		CHECK(problem == "the folder cannot be read");
+	}
+
+	// The recovery path records an empty problem for the guid, so the menu shows no problem line for it.
+	record_problem("AuthorName-DevMod", "");
+	CHECK(take_snapshot().problems.empty());
+}
+
+TEST("the problem of one mod does not clear the problem of another mod")
+{
+	reset();
+
+	record_problem("AuthorName-ModA", "the scripts folder cannot be read");
+	record_problem("AuthorName-ModB", "the patch folder cannot be read");
+
+	// ModA recovers. Only its entry goes away; the entry of ModB stays.
+	record_problem("AuthorName-ModA", "");
+
+	const auto s = take_snapshot();
+	CHECK(s.problems.size() == 1);
+	CHECK(s.problems.count("AuthorName-ModA") == 0);
+	for (const auto& [guid, problem] : s.problems)
+	{
+		CHECK(guid == "AuthorName-ModB");
+		CHECK(problem == "the patch folder cannot be read");
+	}
 }
 
 TEST("the time text formats hours, minutes, and seconds with two digits")
@@ -102,7 +130,7 @@ TEST("concurrent records from the watcher and the game thread do not race")
 			{
 				record_reload("AuthorName-DevMod-" + std::to_string(i));
 				record_rebuild();
-				record_problem("problem " + std::to_string(n));
+				record_problem("AuthorName-DevMod-" + std::to_string(i), "problem " + std::to_string(n));
 			}
 		});
 	}
@@ -117,5 +145,10 @@ TEST("concurrent records from the watcher and the game thread do not race")
 	CHECK(s.has_reload);
 	CHECK(s.has_rebuild);
 	CHECK(s.last_reload_guid.starts_with("AuthorName-DevMod-"));
-	CHECK(s.problem.starts_with("problem "));
+	CHECK(s.problems.size() == 4); // one entry for each thread guid
+	for (const auto& [guid, problem] : s.problems)
+	{
+		CHECK(guid.starts_with("AuthorName-DevMod-"));
+		CHECK(problem.starts_with("problem "));
+	}
 }

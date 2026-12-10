@@ -552,16 +552,21 @@ void h2_rom_draw_dev_mode_menu()
 		ImGui::Text("Last patch rebuild: none");
 	}
 
-	if (!status.problem.empty())
+	if (status.problems.empty())
 	{
-		// The same red the mod menus use for error counts; red wins over the amber title.
-		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.0f, 0.0f, 1.0f));
-		ImGui::Text("Watch problem: %s", status.problem.c_str());
-		ImGui::PopStyleColor();
+		ImGui::Text("Watch problem: none");
 	}
 	else
 	{
-		ImGui::Text("Watch problem: none");
+		// The same red the mod menus use for error counts; red wins over the amber title. One line for each mod
+		// with a problem, so a mod that recovers does not hide the problem of another mod. The map walks the
+		// guids in order, so the lines are stable.
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.0f, 0.0f, 1.0f));
+		for (const auto& [guid, problem] : status.problems)
+		{
+			ImGui::Text("Watch problem: %s: %s", guid.c_str(), problem.c_str());
+		}
+		ImGui::PopStyleColor();
 	}
 
 	ImGui::Separator();

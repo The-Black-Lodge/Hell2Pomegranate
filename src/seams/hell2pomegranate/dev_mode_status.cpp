@@ -38,10 +38,17 @@ namespace h2_dev_mode_status
 		g_status.has_rebuild       = true;
 	}
 
-	void record_problem(const std::string& problem)
+	void record_problem(const std::string& guid, const std::string& problem)
 	{
 		std::scoped_lock lock(g_mutex);
-		g_status.problem = problem;
+		if (problem.empty())
+		{
+			g_status.problems.erase(guid); // the folders of this mod can be read again
+		}
+		else
+		{
+			g_status.problems[guid] = problem;
+		}
 	}
 
 	status take_snapshot()

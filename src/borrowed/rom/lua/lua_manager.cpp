@@ -339,7 +339,7 @@ namespace big
 						    {
 							    LOGF(WARNING, "Dev mode: {} The local mod {} keeps its last watch state.", after.problem, w.guid);
 							    w.last_problem = after.problem;
-							    h2_dev_mode_status::record_problem(after.problem); // Hell2Pomegranate: the overlay shows the problem (#111)
+							    h2_dev_mode_status::record_problem(w.guid, after.problem); // Hell2Pomegranate: the overlay shows the problem of this mod (#111)
 						    }
 						    continue;
 					    }
@@ -347,7 +347,7 @@ namespace big
 					    {
 						    LOGF(INFO, "Dev mode: the watched folders of the local mod {} can be read again.", w.guid);
 						    w.last_problem.clear();
-						    h2_dev_mode_status::record_problem(""); // Hell2Pomegranate: the overlay clears the problem line (#111)
+						    h2_dev_mode_status::record_problem(w.guid, ""); // Hell2Pomegranate: the overlay clears the problem line of this mod (#111)
 					    }
 
 					    bool lua_changed              = false;
