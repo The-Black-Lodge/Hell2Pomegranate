@@ -892,8 +892,20 @@ namespace big
 	{
 		std::string text;
 		// Hell2Pomegranate: dev mode overlay (#111). The first line marks a dev mode session, so a crash report
-		// from a dev session never looks like a normal game report.
-		if (h2_dev_mode::enabled())
+		// from a dev session never looks like a normal game report. The rule is the same as the DEV MODE menu:
+		// dev mode is on, or a loaded mod is local. h2_dev_mode::enabled() reads the config file on each call, so
+		// the user can set DevMode = false while the game runs, but the local mods stay loaded until the restart.
+		// A report with [local] lines must always start with "Dev mode: on".
+		bool any_local_mod = false;
+		for (const auto& module : m_modules)
+		{
+			any_local_mod = h2_local_mods::is_local_mod(module->info());
+			if (any_local_mod)
+			{
+				break;
+			}
+		}
+		if (h2_dev_mode::enabled() || any_local_mod)
 		{
 			text += "Dev mode: on\n";
 		}

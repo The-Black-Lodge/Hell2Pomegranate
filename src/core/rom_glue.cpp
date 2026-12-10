@@ -478,10 +478,10 @@ void h2_rom_draw_debug_draw_menu()
 
 // Hell2Pomegranate: the dev mode overlay (#111). The DEV MODE menu sits at the right end of the main menu bar,
 // so it does not mix with the game and mod menus on the left. Main thread, under h2_lua_mutex(). Nothing draws
-// when DevMode is off, so a normal game never sees this menu.
+// when DevMode is off and no local mod is loaded, so a normal game never sees this menu.
 void h2_rom_draw_dev_mode_menu()
 {
-	if (!h2_dev_mode::enabled() || !big::g_lua_manager)
+	if (!big::g_lua_manager)
 	{
 		return;
 	}
@@ -498,6 +498,14 @@ void h2_rom_draw_dev_mode_menu()
 				local_mods.emplace_back(info.m_guid, info.m_replaced_version);
 			}
 		}
+	}
+
+	// Hell2Pomegranate: dev mode overlay (#111). h2_dev_mode::enabled() reads the config file on each call, so the
+	// user can set DevMode = false while the game runs, but the local mods stay loaded until the restart. The menu
+	// shows while dev mode is on or while a local mod is loaded, so it stays and still tells the user to restart.
+	if (!h2_dev_mode::enabled() && local_mods.empty())
+	{
+		return;
 	}
 
 	const auto status = h2_dev_mode_status::take_snapshot();
@@ -571,7 +579,7 @@ void h2_rom_draw_dev_mode_menu()
 
 	ImGui::Separator();
 
-	ImGui::Text("To turn dev mode off, set DevMode = false in config/Hell2Pomegranate-General.cfg.");
+	ImGui::Text("To turn off dev mode, set DevMode = false in config/Hell2Pomegranate-General.cfg and restart the game.");
 
 	ImGui::EndMenu();
 }
