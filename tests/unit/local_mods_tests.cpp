@@ -1,0 +1,363 @@
+// The local mod scan rules (#107) and the lovely folder rules (#108), pure functions from local_mods.cpp.
+#include "test.hpp"
+
+#include "hell2pomegranate/local_mods.hpp"
+
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+
+using namespace h2test;
+using namespace h2_local_mods;
+
+static const std::string VALID_TOML = R"([package]
+namespace = "AuthorName"
+name = "ModName"
+versionNumber = "1.2.3"
+description = "A mod"
+
+[[build.copy]]
+source = "plugins"
+target = "./plugins"
+)";
+
+TEST("home expansion")
+{
+	const auto home = home_folder();
+	CHECK(!home.empty());
+
+	CHECK(expand_home("~") == home);
+	CHECK(expand_home("~/repos") == home / "repos");
+	// A "~" elsewhere is a normal character.
+	CHECK(expand_home("a~/b").string().find('~') != std::string::npos);
+	CHECK(expand_home("/absolute") == std::filesystem::path("/absolute"));
+	// A leading ~ that is not "~" or "~/" stays untouched.
+	CHECK(expand_home("~otheruser/x") == std::filesystem::path("~otheruser/x"));
+}
+
+TEST("the path list splits on semicolons and trims")
+{
+	const auto parts = split_path_list("~/repos; ~/other repos/MyMod ;/abs");
+	CHECK(parts.size() == 3);
+	CHECK(parts[0] == std::filesystem::path("~/repos"));
+	CHECK(parts[1] == std::filesystem::path("~/other repos/MyMod"));
+	CHECK(parts[2] == std::filesystem::path("/abs"));
+
+	CHECK(split_path_list("").empty());
+	CHECK(split_path_list(" ; ; ").empty());
+}
+
+TEST("only absolute paths are searchable")
+{
+	CHECK(is_searchable(std::filesystem::path("/abs/path")));
+	CHECK(!is_searchable(std::filesystem::path("relative")));
+}
+
+TEST("the exclude list covers subfolders")
+{
+	const std::vector<std::filesystem::path> excludes{ "/home/dev" };
+	CHECK(is_excluded("/home/dev", excludes));
+	CHECK(is_excluded("/home/dev/mod", excludes));
+	CHECK(!is_excluded("/home/dev2/mod", excludes));
+	CHECK(!is_excluded("/home/other", excludes));
+}
+static local_mod parse_fixture(const std::filesystem::path& folder, const std::string& toml_text, std::string& problem)
+{
+	local_mod mod;
+	write(folder / "thunderstore.toml", toml_text);
+	parse_thunderstore_toml(folder / "thunderstore.toml", mod, problem);
+	return mod;
+}
+
+TEST("a valid thunderstore.toml gives the manifest fields")
+{
+	const auto folder = new_folder("valid-mod");
+	std::string problem;
+	const auto mod = parse_fixture(folder, VALID_TOML, problem);
+
+	CHECK(problem.empty());
+	CHECK(mod.guid == "AuthorName-ModName");
+	CHECK(mod.module_info.m_guid == "AuthorName-ModName");
+	CHECK(mod.module_info.m_manifest.version_number == "1.2.3");
+	CHECK(mod.module_info.m_manifest.description == "A mod");
+	CHECK(mod.copy_entries.size() == 1);
+	CHECK(mod.copy_entries[0].target == "./plugins");
+}
+
+TEST("dependencies join into the AuthorName-ModName-version shape")
+{
+	const auto folder = new_folder("deps-mod");
+	std::string problem;
+	const auto mod = parse_fixture(folder,
+	                               VALID_TOML + "\n[package.dependencies]\nBepInEx-BepInExPack = \"5.4.2303\"\n", problem);
+
+	bool found = false;
+	for (const auto& dep : mod.module_info.m_manifest.dependencies)
+	{
+		if (dep == "BepInEx-BepInExPack-5.4.2303")
+		{
+			found = true;
+		}
+	}
+	CHECK(found);
+}
+
+TEST("a broken toml file reports a problem")
+{
+	const auto folder = new_folder("broken-mod");
+	std::string problem;
+	const auto mod    = parse_fixture(folder, "[package\nthis is not toml", problem);
+	CHECK(!problem.empty());
+	CHECK(mod.guid.empty());
+}
+
+TEST("a missing namespace or name reports a problem")
+{
+	std::string problem;
+	parse_fixture(new_folder("no-namespace"),
+	              "[package]\nname = \"ModName\"\n",
+	              problem);
+	CHECK(!problem.empty());
+
+	problem.clear();
+	parse_fixture(new_folder("no-name"),
+	              "[package]\nnamespace = \"AuthorName\"\n",
+	              problem);
+	CHECK(!problem.empty());
+}
+TEST("the scripts folder rules")
+{
+	std::string target;
+	const auto root = new_folder("scripts-rules");
+
+	// The "./plugins" entry wins.
+	std::vector<copy_entry> entries{
+	    { "src", "./" },
+	    { "plugins", "./plugins" },
+	};
+	CHECK(find_scripts_dir(root, entries, target) == root / "plugins");
+	CHECK(target == "./plugins");
+
+	// Without "./plugins", the "./" entry that has main.lua wins, even when it is not first.
+	entries = { { "other", "./" }, { "src", "./" } };
+	write(root / "src" / "main.lua", "");
+	CHECK(find_scripts_dir(root, entries, target) == root / "src");
+
+	// Without main.lua anywhere, the first "./" entry is used.
+	entries = { { "other", "./" } };
+	CHECK(find_scripts_dir(root, entries, target) == root / "other");
+
+	// No "./" or "./plugins" entry: nothing.
+	entries = { { "data", "./plugins_data" } };
+	CHECK(find_scripts_dir(root, entries, target).empty());
+}
+
+TEST("the data folder rules")
+{
+	const auto root = new_folder("data-rules");
+	std::vector<copy_entry> entries{
+	    { "plugins", "./plugins" },
+	    { "data", "./plugins_data" },
+	};
+	CHECK(find_data_dir(root, entries) == root / "data");
+
+	entries = { { "plugins", "./plugins" } };
+	CHECK(find_data_dir(root, entries).empty());
+}
+
+TEST("the lovely folder rules (#108)")
+{
+	std::string warning;
+	const auto root    = new_folder("lovely-rules");
+	const auto scripts = root / "plugins";
+	write(scripts / "lovely" / "patch.toml", "");
+
+	// A "lovely" folder inside the scripts folder: lovely-lib gets its parent.
+	const auto dirs1 = find_lovely_dirs(scripts, root, {}, warning);
+	CHECK(dirs1.size() == 1);
+	CHECK(dirs1[0] == scripts);
+	CHECK(warning.empty());
+
+	// A "./lovely" copy entry whose source is named "lovely" is usable.
+	write(root / "src" / "lovely" / "patch.toml", "");
+	const auto dirs2 = find_lovely_dirs(scripts, root, { { "src/lovely", "./lovely" } }, warning);
+	CHECK(dirs2.size() == 2);
+	CHECK(dirs2.back() == root / "src");
+
+	// A "./lovely" entry whose source is not named "lovely" is a warning, not a folder (the accepted limit).
+	write(root / "src" / "patches" / "patch.toml", "");
+	const auto dirs3 = find_lovely_dirs(scripts, root, { { "src/patches", "./lovely" } }, warning);
+	CHECK(dirs3.size() == 1);
+	CHECK(!warning.empty());
+}
+
+// Builds a mod project folder in the search root: the toml file, a scripts folder with main.lua.
+static void make_mod(const std::filesystem::path& search_root,
+                     const std::string& name,
+                     const std::string& namespace_ = "AuthorName")
+{
+	const auto folder = search_root / name;
+	write(folder / "thunderstore.toml",
+	      "[package]\nnamespace = \"" + namespace_ + "\"\nname = \"" + name + "\"\nversionNumber = \"1.0.0\"\n"
+	      + "\n[[build.copy]]\nsource = \"plugins\"\ntarget = \"./plugins\"\n");
+	write(folder / "plugins" / "main.lua", "");
+}
+
+TEST("the scan finds mods, skips bad ones, and sorts by mod ID")
+{
+	const auto root = new_folder("scan");
+
+	make_mod(root, "AlphaMod");
+	make_mod(root, "BetaMod", "OtherName");
+
+	// No main.lua: skipped.
+	write(root / "NoLua" / "thunderstore.toml", "[package]\nnamespace = \"A\"\nname = \"NoLua\"\n");
+	write(root / "NoLua" / "plugins" / "other.txt", "");
+
+	// Broken toml: skipped.
+	write(root / "Broken" / "thunderstore.toml", "[package\nnot toml");
+
+	// No namespace: skipped.
+	write(root / "NoNamespace" / "thunderstore.toml", "[package]\nname = \"X\"\n");
+
+	const auto mods = scan_local_mods({ root }, {});
+	CHECK(mods.size() == 2);
+	if (mods.size() == 2)
+	{
+		CHECK(mods[0].guid == "AuthorName-AlphaMod");
+		CHECK(mods[1].guid == "OtherName-BetaMod");
+		CHECK(mods[0].scripts_dir == root / "AlphaMod" / "plugins");
+	}
+}
+
+TEST("the scan skips the excluded folders")
+{
+	const auto root = new_folder("scan-exclude");
+	make_mod(root, "HiddenMod");
+
+	const auto mods = scan_local_mods({ root }, { root / "HiddenMod" });
+	CHECK(mods.empty());
+}
+
+TEST("the scan skips symlinked folders")
+{
+	const auto root = new_folder("scan-link");
+	make_mod(root, "RealMod");
+	std::error_code ec;
+	std::filesystem::create_symlink(root / "RealMod", root / "LinkedMod", ec);
+	if (ec)
+	{
+		return; // the platform refused the link; nothing to check here.
+	}
+
+	const auto mods = scan_local_mods({ root }, {});
+	for (const auto& mod : mods)
+	{
+		CHECK(mod.root != root / "LinkedMod");
+	}
+}
+
+TEST("the scan reads nothing into a read-only project folder")
+{
+	const auto root = new_folder("scan-readonly");
+	make_mod(root, "ReadOnlyMod");
+	std::error_code ec;
+	std::filesystem::permissions(root / "ReadOnlyMod", std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec,
+	                             std::filesystem::perm_options::replace);
+
+	const auto mods = scan_local_mods({ root }, {});
+	CHECK(mods.size() == 1);
+
+	// Give the folder back its write bit, so the test folder can be removed afterwards.
+	std::filesystem::permissions(root / "ReadOnlyMod", std::filesystem::perms::owner_write, std::filesystem::perm_options::add);
+}
+
+TEST("the watch snapshot and compare rules")
+{
+	const auto root = new_folder("watch");
+	write(root / "main.lua", "local a = 1");
+	write(root / "lovely" / "patch.toml", "");
+
+	auto before = snapshot_local_mod_watch({ root });
+	CHECK(before.problem.empty());
+	CHECK(before.files.size() == 2);
+
+	// Nothing changed.
+	auto after = snapshot_local_mod_watch({ root });
+	bool lua_changed  = true;
+	bool lovely_changed = true;
+	std::vector<std::string> changed;
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(!lua_changed);
+	CHECK(!lovely_changed);
+	CHECK(changed.empty());
+
+	// A .lua change: lua_changed only. The "before" snapshot above is still the pre-change one.
+	write(root / "main.lua", "local a = 2");
+	after = snapshot_local_mod_watch({ root });
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(lua_changed);
+	CHECK(!lovely_changed);
+
+	// A lovely.toml change: lovely_changed only.
+	write(root / "lovely" / "patch.toml", "[target.x]\n");
+	after = snapshot_local_mod_watch({ root });
+	before = after;
+	write(root / "lovely" / "patch.toml", "[target.y]\n");
+	after = snapshot_local_mod_watch({ root });
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(!lua_changed);
+	CHECK(lovely_changed);
+}
+
+TEST("a new file in a watched folder counts as a change")
+{
+	const auto root = new_folder("watch-new");
+	write(root / "main.lua", "");
+
+	auto before = snapshot_local_mod_watch({ root });
+	write(root / "extra.lua", "");
+	auto after = snapshot_local_mod_watch({ root });
+
+	bool lua_changed     = false;
+	bool lovely_changed  = false;
+	std::vector<std::string> changed;
+	CHECK(compare_local_mod_watch(before, after, lua_changed, lovely_changed, changed));
+	CHECK(lua_changed);
+}
+
+TEST("a missing watched folder is a problem, not a crash")
+{
+	const auto missing = new_folder("watch-missing") / "gone";
+	const auto before  = snapshot_local_mod_watch({ missing });
+	CHECK(!before.problem.empty());
+
+	auto after  = snapshot_local_mod_watch({ missing });
+	bool l      = false;
+	bool lv     = false;
+	std::vector<std::string> names;
+	CHECK(!compare_local_mod_watch(before, after, l, lv, names));
+}
+
+TEST("the mod folder ID rules")
+{
+	CHECK(is_valid_mod_guid("AuthorName-ModName"));
+	CHECK(!is_valid_mod_guid("NoDash"));
+	CHECK(!is_valid_mod_guid("two-dashes-here"));
+	CHECK(!is_valid_mod_guid("-LeadingDash"));
+	CHECK(!is_valid_mod_guid("TrailingDash-"));
+}
+
+TEST("the replace rule returns the installed IDs the local mods take")
+{
+	const auto root = new_folder("replace");
+	make_mod(root, "SameMod");
+
+	local_mod same;
+	same.guid = "AuthorName-SameMod";
+	CHECK(replaced_installed_guids({ "AuthorName-SameMod", "Other-Mod" }, { same }) ==
+	      std::vector<std::string>{ "AuthorName-SameMod" });
+
+	CHECK(replaced_installed_guids({ "Other-Mod" }, { same }).empty());
+	CHECK(replaced_installed_guids({}, { same }).empty());
+}
