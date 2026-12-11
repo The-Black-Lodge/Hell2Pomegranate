@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.1.4` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.2.0` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
