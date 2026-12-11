@@ -11,7 +11,9 @@ namespace big
 		std::filesystem::path m_folder_path{};
 		// Hell2Pomegranate: dev mode (#107). The data folder of a local mod project (the ./plugins_data [[build.copy]]
 		// entry). Empty for an installed mod. lua_module uses it for _PLUGIN.plugins_data_mod_folder_path and
-		// _PLUGIN.sjson_data_path when it is set.
+		// _PLUGIN.sjson_data_path when it is set. For a local mod that replaces an installed mod, the loader (#109)
+		// sets the dev data folder dev_data/<guid> under the application support folder, so the mod reads and
+		// writes a persistent copy of the installed data.
 		std::filesystem::path m_data_folder_path{};
 		// Hell2Pomegranate: dev mode overlay (#111). The project folder of a local mod, the folder with the
 		// thunderstore.toml. Empty for an installed mod, so h2_local_mods::is_local_mod reads it as the local flag.

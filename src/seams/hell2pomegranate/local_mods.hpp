@@ -179,6 +179,42 @@ namespace h2_local_mods
 	std::vector<std::string> replaced_installed_folder_names(const std::filesystem::path& plugins_path,
 	                                                         const std::vector<local_mod>& local_mods);
 
+	// ---- The dev data folder (#109) ----
+
+	// The dev data folder of one mod: <dev_data_root>/<guid>. Pure.
+	std::filesystem::path dev_data_folder(const std::filesystem::path& dev_data_root, const std::string& guid);
+
+	// What ensure_dev_data_folder did. The result tells the loader what to log and whether the module info
+	// gets the new data folder path.
+	enum class dev_data_result
+	{
+		copied,            // the installed data folder is now copied into a new dev data folder
+		already_exists,    // the dev data folder was there before; the copy stays as it is
+		no_installed_data, // the installed data folder is missing or not a real folder; nothing was made
+		failed,            // the copy could not run; problem names the cause; the destination did not change
+	};
+
+	// Gives a local mod that replaces an installed mod a persistent writable data folder (#109):
+	// <dev_data_root>/<guid>. The installed data folder is plugins_data/<guid>. Rules, from the issue:
+	// - The copy runs only when the dev data folder does not exist. An existing copy is the mod's persistent
+	//   state, so it is never overwritten or refreshed.
+	// - The copy runs in a staging folder <dev_data_root>/.copying-<guid> and moves into place when it is
+	//   complete, so a crash leaves no half copy at the destination. The loader deletes nothing. A failed copy
+	//   leaves the staging folder, and `problem` names the cause. The dev removes the staging folder by hand.
+	// - Links are never followed. A source that is a link is no_installed_data. A link inside the source is
+	//   skipped. A file or a link in the way of the destination is failed.
+	dev_data_result ensure_dev_data_folder(const std::filesystem::path& installed_data_folder,
+	                                       const std::filesystem::path& dev_data_root,
+	                                       const std::string& guid,
+	                                       std::string& problem);
+
+	// The cleanup warning (#109): the dev data folder names under dev_data_root that the local mod scan does not
+	// know. Only real folders directly under the root count; the loader never follows links. Files, links, and
+	// the loader's own staging names (names that start with '.') are skipped. The result is sorted. Returns empty
+	// and never throws when the root cannot be read.
+	std::vector<std::string> stale_dev_data_ids(const std::filesystem::path& dev_data_root,
+	                                            const std::vector<local_mod>& local_mods);
+
 	// ---- The session scan (one scan per game start, shared by the lovely init and the loader) ----
 
 	// The scan result of this game session. The first call runs scan_local_mods with the given paths and stores the

@@ -723,6 +723,198 @@ namespace h2_local_mods
 		return skip_names;
 	}
 
+	// ---- The dev data folder (#109) ----
+
+	std::filesystem::path dev_data_folder(const std::filesystem::path& dev_data_root, const std::string& guid)
+	{
+		return dev_data_root / guid;
+	}
+
+	namespace
+	{
+		// Copies one real file into the staging folder. Returns false, with problem naming the cause, when the
+		// copy fails.
+		bool copy_one_file(const std::filesystem::path& from, const std::filesystem::path& to, std::string& problem)
+		{
+			std::error_code ec;
+			std::filesystem::copy_file(from, to, std::filesystem::copy_options::none, ec);
+			if (ec)
+			{
+				problem = "cannot copy " + to_utf8(from) + ": " + ec.message();
+				return false;
+			}
+			return true;
+		}
+
+		// Copies a real folder and everything under it. Never follows links: an entry that is a link or another
+		// kind is skipped. Returns false, with problem naming the cause, when a read or a copy fails. The loader
+		// deletes nothing (#109 and the file safety rules), so a failed copy leaves the staging folder in place.
+		bool copy_tree(const std::filesystem::path& from, const std::filesystem::path& to, std::string& problem)
+		{
+			std::error_code ec;
+			std::filesystem::create_directories(to, ec);
+			if (ec)
+			{
+				problem = "cannot make " + to_utf8(to) + ": " + ec.message();
+				return false;
+			}
+
+			for (std::filesystem::directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec))
+			{
+				std::error_code status_ec;
+				const auto status = it->symlink_status(status_ec);
+				if (status_ec)
+				{
+					problem = "cannot read " + to_utf8(from) + ": " + status_ec.message();
+					return false;
+				}
+				if (status.type() == std::filesystem::file_type::directory)
+				{
+					if (!copy_tree(it->path(), to / it->path().filename(), problem))
+					{
+						return false;
+					}
+				}
+				else if (status.type() == std::filesystem::file_type::regular)
+				{
+					if (!copy_one_file(it->path(), to / it->path().filename(), problem))
+					{
+						return false;
+					}
+				}
+				// A link or another kind of entry is skipped: the copy never follows it (#109).
+			}
+			if (ec)
+			{
+				problem = "cannot read " + to_utf8(from) + ": " + ec.message();
+				return false;
+			}
+			return true;
+		}
+	} // namespace
+
+	dev_data_result ensure_dev_data_folder(const std::filesystem::path& installed_data_folder,
+	                                       const std::filesystem::path& dev_data_root,
+	                                       const std::string& guid,
+	                                       std::string& problem)
+	{
+		problem.clear();
+		const auto dest = dev_data_folder(dev_data_root, guid);
+
+		// The destination rule (#109): the copy runs only when the dev data folder is not there. An existing copy
+		// is the mod's persistent writable state, so it is never overwritten or refreshed.
+		std::error_code ec;
+		const auto dest_status = std::filesystem::symlink_status(dest, ec);
+		// Apple's libc++ sets ec to ENOENT for a missing path, so check not_found before ec (the same rule as
+		// file_manager::ensure_folder_exists).
+		if (dest_status.type() == std::filesystem::file_type::directory)
+		{
+			return dev_data_result::already_exists;
+		}
+		if (dest_status.type() == std::filesystem::file_type::not_found)
+		{
+			// The free spot. The copy below fills it.
+		}
+		else if (ec || dest_status.type() == std::filesystem::file_type::none)
+		{
+			problem = "cannot check the dev data folder " + to_utf8(dest) + ": " + ec.message();
+			return dev_data_result::failed;
+		}
+		else
+		{
+			// A file or a link is in the way. The loader deletes nothing, so the dev decides what happens.
+			problem = "a file or a link is in the way of the dev data folder: " + to_utf8(dest);
+			return dev_data_result::failed;
+		}
+
+		// The source rule (#109): the installed data folder must be a real folder. A missing folder, a file, or a
+		// link gives no copy, and the mod keeps its old data paths. A mod that had no installed data is not a
+		// problem, so problem stays empty for no_installed_data.
+		if (!is_real_directory(installed_data_folder))
+		{
+			return dev_data_result::no_installed_data;
+		}
+
+		// The staging rule (#109): the copy runs in its own folder and moves into place when it is complete, so a
+		// crash leaves no half copy at the destination. The loader deletes nothing, so a staging folder from a
+		// failed copy stays, and the dev removes it by hand.
+		const auto staging = dev_data_root / (".copying-" + guid);
+		std::error_code staging_ec;
+		const auto staging_status = std::filesystem::symlink_status(staging, staging_ec);
+		if (staging_status.type() != std::filesystem::file_type::not_found)
+		{
+			if (staging_ec || staging_status.type() == std::filesystem::file_type::none)
+			{
+				problem = "cannot check the copy folder " + to_utf8(staging) + ": " + staging_ec.message();
+			}
+			else
+			{
+				problem = "an unfinished copy is in the way: " + to_utf8(staging)
+				          + ". Delete that folder, then start the game again.";
+			}
+			return dev_data_result::failed;
+		}
+
+		if (!copy_tree(installed_data_folder, staging, problem))
+		{
+			return dev_data_result::failed;
+		}
+
+		std::error_code move_ec;
+		std::filesystem::rename(staging, dest, move_ec);
+		if (move_ec)
+		{
+			problem = "cannot move the copy into place: " + move_ec.message() + ". Delete " + to_utf8(staging)
+			          + ", then start the game again.";
+			return dev_data_result::failed;
+		}
+		return dev_data_result::copied;
+	}
+
+	std::vector<std::string> stale_dev_data_ids(const std::filesystem::path& dev_data_root,
+	                                            const std::vector<local_mod>& local_mods)
+	{
+		std::vector<std::string> stale;
+		std::error_code ec;
+		if (!std::filesystem::is_directory(dev_data_root, ec))
+		{
+			return stale; // a missing or unreadable root has nothing to warn about; the call never throws
+		}
+
+		std::set<std::string> known;
+		for (const auto& mod : local_mods)
+		{
+			known.insert(mod.guid);
+		}
+
+		for (std::filesystem::directory_iterator it(dev_data_root, ec), end; !ec && it != end; it.increment(ec))
+		{
+			std::error_code status_ec;
+			const auto status = it->symlink_status(status_ec);
+			if (status_ec)
+			{
+				continue; // an entry that cannot be checked is skipped, the warning list is best effort
+			}
+			// Only real folders directly under the root count. The loader never follows links (#109).
+			if (status.type() != std::filesystem::file_type::directory)
+			{
+				continue;
+			}
+			const std::string name = to_utf8(it->path().filename());
+			if (name.starts_with('.'))
+			{
+				continue; // the loader's own staging names are not mod IDs
+			}
+			if (!known.contains(name))
+			{
+				stale.push_back(name);
+			}
+		}
+
+		std::sort(stale.begin(), stale.end()); // a stable order, so the log and the tests are deterministic
+		return stale;
+	}
+
 	// ---- The session scan ----
 
 	namespace

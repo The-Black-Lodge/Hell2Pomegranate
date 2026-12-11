@@ -789,3 +789,175 @@ TEST("the crash mod line marks local mods and errors (#111)")
 	CHECK(crash_mod_line("Author-Mod", "1.0.0", 2, false) == "Author-Mod 1.0.0 (2 errors)");
 	CHECK(crash_mod_line("Author-Mod", "1.0.0", 2, true) == "Author-Mod 1.0.0 [local] (2 errors)");
 }
+
+// ---- The dev data folder rules (#109) ----
+
+TEST("the dev data folder is dev_data_root/<guid>")
+{
+	CHECK(dev_data_folder("/root", "Author-Mod") == std::filesystem::path("/root/Author-Mod"));
+	CHECK(dev_data_folder(std::filesystem::path{}, "Author-Mod") == std::filesystem::path("Author-Mod"));
+}
+
+TEST("a replaced mod gets a copy of its installed data (#109)")
+{
+	const auto root     = new_folder("dev-data-copy");
+	const auto plugins  = root / "plugins_data";
+	write(plugins / "Author-Mod" / "data.sjson", "{}");
+	write(plugins / "Author-Mod" / "sub" / "extra.txt", "x");
+	const auto dev_root = root / "dev_data";
+	std::string problem;
+
+	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+
+	CHECK(result == dev_data_result::copied);
+	CHECK(problem.empty());
+	CHECK(read(dev_root / "Author-Mod" / "data.sjson") == "{}");
+	CHECK(read(dev_root / "Author-Mod" / "sub" / "extra.txt") == "x"); // nested folders copy too
+	CHECK(!std::filesystem::exists(dev_root / ".copying-Author-Mod")); // the copy moved into place
+	CHECK(read(plugins / "Author-Mod" / "data.sjson") == "{}"); // the installed folder stays untouched
+}
+
+TEST("an existing dev data folder is never overwritten (#109)")
+{
+	const auto root     = new_folder("dev-data-keep");
+	const auto plugins  = root / "plugins_data";
+	const auto dev_root = root / "dev_data";
+	write(plugins / "Author-Mod" / "new.sjson", "{}");
+	write(dev_root / "Author-Mod" / "save.json", "mine");
+	std::string problem;
+
+	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+
+	CHECK(result == dev_data_result::already_exists);
+	CHECK(problem.empty());
+	CHECK(read(dev_root / "Author-Mod" / "save.json") == "mine"); // the mod's persistent state stays
+	CHECK(!std::filesystem::exists(dev_root / "Author-Mod" / "new.sjson")); // the installed data is not merged in
+}
+
+TEST("a missing installed data folder gives no copy (#109)")
+{
+	const auto root     = new_folder("dev-data-missing");
+	const auto dev_root = root / "dev_data";
+	std::string problem;
+
+	const auto result = ensure_dev_data_folder(root / "gone", dev_root, "Author-Mod", problem);
+
+	CHECK(result == dev_data_result::no_installed_data);
+	CHECK(problem.empty()); // nothing went wrong; the mod had no installed data
+	CHECK(!std::filesystem::exists(dev_root / "Author-Mod"));
+}
+
+TEST("an empty installed data folder still gives a dev data folder (#109)")
+{
+	const auto root     = new_folder("dev-data-empty");
+	const auto plugins  = root / "plugins_data";
+	std::filesystem::create_directories(plugins / "Author-Mod");
+	const auto dev_root = root / "dev_data";
+	std::string problem;
+
+	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+
+	CHECK(result == dev_data_result::copied);
+	CHECK(std::filesystem::is_directory(dev_root / "Author-Mod"));
+}
+
+TEST("a linked installed data folder gives no copy (#109)")
+{
+	const auto root     = new_folder("dev-data-link-source");
+	const auto real     = root / "real-data";
+	const auto plugins  = root / "plugins_data";
+	write(real / "data.sjson", "{}");
+	std::filesystem::create_directories(plugins);
+	std::filesystem::create_directory_symlink(real, plugins / "Author-Mod");
+	const auto dev_root = root / "dev_data";
+	std::string problem;
+
+	// The copy never follows links: a linked source is no_installed_data, and no copy is made.
+	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+	CHECK(result == dev_data_result::no_installed_data);
+	CHECK(!std::filesystem::exists(dev_root / "Author-Mod"));
+}
+
+TEST("a link inside the source is skipped (#109)")
+{
+	const auto root     = new_folder("dev-data-link-file");
+	const auto plugins  = root / "plugins_data";
+	const auto outside  = root / "outside";
+	write(outside / "secret.sjson", "{}");
+	write(plugins / "Author-Mod" / "data.sjson", "{}");
+	std::filesystem::create_symlink(outside / "secret.sjson", plugins / "Author-Mod" / "link.sjson");
+	const auto dev_root = root / "dev_data";
+	std::string problem;
+
+	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+	CHECK(result == dev_data_result::copied);
+	CHECK(std::filesystem::is_regular_file(dev_root / "Author-Mod" / "data.sjson"));
+	CHECK(!std::filesystem::exists(dev_root / "Author-Mod" / "link.sjson")); // the link is skipped, not followed
+}
+
+TEST("a file or a link in the way of the destination is a failed copy (#109)")
+{
+	const auto root     = new_folder("dev-data-file-dest");
+	const auto plugins  = root / "plugins_data";
+	const auto outside  = root / "outside";
+	const auto dev_root = root / "dev_data";
+	write(plugins / "Author-Mod" / "data.sjson", "{}");
+	write(dev_root / "Author-Mod", "in the way");
+	write(outside / "data.sjson", "{}");
+	std::string problem;
+
+	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+	CHECK(result == dev_data_result::failed);
+	CHECK(!problem.empty());
+	CHECK(read(dev_root / "Author-Mod") == "in the way"); // the loader deletes nothing
+	CHECK(!std::filesystem::exists(dev_root / ".copying-Author-Mod")); // the staging rule comes after this check
+
+	// A link in the way is failed too, and the link stays.
+	std::error_code ec;
+	std::filesystem::remove(dev_root / "Author-Mod");
+	std::filesystem::create_symlink(outside, dev_root / "Author-Mod", ec);
+	CHECK(!ec);
+	const auto second = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+	CHECK(second == dev_data_result::failed);
+	CHECK(std::filesystem::is_symlink(dev_root / "Author-Mod"));
+}
+
+TEST("a leftover staging folder stops the copy and stays (#109)")
+{
+	const auto root     = new_folder("dev-data-staging");
+	const auto plugins  = root / "plugins_data";
+	const auto dev_root = root / "dev_data";
+	write(plugins / "Author-Mod" / "data.sjson", "{}");
+	std::filesystem::create_directories(dev_root / ".copying-Author-Mod");
+	std::string problem;
+
+	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
+	CHECK(result == dev_data_result::failed);
+	CHECK(!problem.empty());
+	CHECK(std::filesystem::is_directory(dev_root / ".copying-Author-Mod")); // the staging folder stays for the dev
+	CHECK(!std::filesystem::exists(dev_root / "Author-Mod"));
+}
+
+TEST("the stale list warns about dev data folders the scan does not know (#109)")
+{
+	const auto root     = new_folder("dev-data-stale");
+	const auto dev_root = root / "dev_data";
+	std::filesystem::create_directories(dev_root / "Known-Mod");
+	std::filesystem::create_directories(dev_root / "Gone-Mod");
+	std::filesystem::create_directories(dev_root / "Other-Zed");
+	write(dev_root / "notes.txt", "");
+	std::filesystem::create_directories(dev_root / ".copying-Known-Mod");
+	std::error_code ec;
+	std::filesystem::create_directory_symlink(root / "outside", dev_root / "Linked-Mod", ec);
+
+	local_mod known;
+	known.guid = "Known-Mod";
+
+	// Only real folders directly under the root count. Files, links, and the loader's staging names are
+	// skipped. The result is sorted.
+	const std::vector<std::string> expected{ "Gone-Mod", "Other-Zed" };
+	CHECK(stale_dev_data_ids(dev_root, { known }) == expected);
+
+	// A missing root has nothing to warn about, and the call never throws.
+	CHECK(stale_dev_data_ids(root / "gone", { known }).empty());
+}

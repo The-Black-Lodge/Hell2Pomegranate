@@ -77,8 +77,9 @@ namespace big
 		// Field: _PLUGIN.plugins_data_mod_folder_path: string
 		// Path to the mod folder inside `plugins_data`
 		// Hell2Pomegranate: dev mode (#107). A local mod with a ./plugins_data entry points here at the data folder
-		// of the project. An installed mod keeps the plugins_data/<guid> path. The write problem for local mods
-		// stays deferred (#109).
+		// of the project. An installed mod keeps the plugins_data/<guid> path. A local mod that replaces an
+		// installed mod points here at its dev data folder (#109). The project folder write problem stays
+		// deferred (#109).
 		auto plugins_data_mod_folder_path =
 		    m_info.m_data_folder_path.empty()
 		        ? g_file_manager.get_project_folder("plugins_data").get_path() / m_info.m_guid
