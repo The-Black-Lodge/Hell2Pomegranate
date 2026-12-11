@@ -158,6 +158,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
 	tests/unit/bits_string_tests.cpp
 	tests/unit/crash_report_tests.cpp
+	tests/unit/dev_mode_status_tests.cpp
 	tests/unit/game_build_tests.cpp
 	tests/unit/game_reports_tests.cpp
 	tests/unit/gui_prefs_tests.cpp
@@ -201,6 +202,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	src/borrowed/rom/input/hotkey.cpp
 	src/borrowed/rom/logger/logger.cpp
 	src/borrowed/rom/lua/bindings/toml/utilities/utilities.cpp
+	src/seams/hell2pomegranate/dev_mode_status.cpp
 	src/seams/hell2pomegranate/game_overrides.cpp
 	src/seams/hell2pomegranate/package_guid.cpp
 	src/seams/hell2pomegranate/gui_prefs.cpp

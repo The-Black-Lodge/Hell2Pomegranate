@@ -57,6 +57,7 @@ void h2_rom_draw_windows_menu();         // Hell2Modding's "Windows" menu (src/g
 void h2_rom_draw_config_menu();          // Hell2Modding's "Config" menu (src/gui/gui.cpp:292-295)
 void h2_rom_draw_keybinds_menu();        // Hell2Modding's "Keybinds" menu (src/gui/gui.cpp:299-333)
 void h2_rom_draw_debug_draw_menu();      // Hell2Modding's "Debug Draw" menu (src/gui/gui.cpp:380-437), extents only on Mac
+void h2_rom_draw_dev_mode_menu();        // Hell2Pomegranate: the DEV MODE menu at the right end of the bar (#111); nothing draws when DevMode is off
 void h2_rom_draw_independent_gui();       // rom.gui.add_imgui; only while the overlay is open
 
 // ---- rom_glue.cpp: overlay preferences (gui_prefs.cpp; Hell2Modding src/gui/gui.cpp) ----

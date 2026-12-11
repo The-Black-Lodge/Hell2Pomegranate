@@ -81,6 +81,8 @@ With DevMode on, the loader watches the project folders. A `.lua` change reloads
 
 The search does not follow links. The loader does not write into a project folder. A mod can still write into it. The `_PLUGIN` data paths point at the `./plugins_data` entry inside the project. A mod that saves its own config or data puts those files in the project folder.
 
+With DevMode on, the overlay shows a **DEV MODE** menu. It lists the watched projects and says if the watcher reloaded a mod or found an error. The **Mods** menu marks a local mod with a `[local]` tag. The **Mod Info** window shows the project root, the scripts folder, and the data and lovely folders of the project. It also shows the installed mod that the local mod replaces, when there is one. It has an **Open Project Folder** button. A crash report from a dev mode session starts with the line `Dev mode: on`, and it marks local mods with `[local]`. The report does not show project paths.
+
 ### Cannot run native Windows code on macOS
 
 Mods that ship `.asi`, `.dll`, or `.exe` files cannot run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and mods built on it (Coop, AGON). It also includes tools such as CG3HBuilder. Hell2Pomegranate still loads their Lua and warns that parts will not work. Those parts need Mac builds from their authors.
