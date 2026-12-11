@@ -802,36 +802,41 @@ namespace h2_local_mods
 		const auto dest = dev_data_folder(dev_data_root, guid);
 
 		// The destination rule (#109): the copy runs only when the dev data folder is not there. An existing copy
-		// is the mod's persistent writable state, so it is never overwritten or refreshed.
+		// is the mod's persistent writable state, so it is never overwritten or refreshed. Apple's libc++ sets
+		// ec to ENOENT for a missing path, so a not_found type is the free spot even when ec is set (the same
+		// rule as file_manager::ensure_folder_exists).
 		std::error_code ec;
 		const auto dest_status = std::filesystem::symlink_status(dest, ec);
-		// Apple's libc++ sets ec to ENOENT for a missing path, so check not_found before ec (the same rule as
-		// file_manager::ensure_folder_exists).
 		if (dest_status.type() == std::filesystem::file_type::directory)
 		{
 			return dev_data_result::already_exists;
 		}
-		if (dest_status.type() == std::filesystem::file_type::not_found)
+		if (dest_status.type() != std::filesystem::file_type::not_found)
 		{
-			// The free spot. The copy below fills it.
-		}
-		else if (ec || dest_status.type() == std::filesystem::file_type::none)
-		{
-			problem = "cannot check the dev data folder " + to_utf8(dest) + ": " + ec.message();
-			return dev_data_result::failed;
-		}
-		else
-		{
+			if (ec || dest_status.type() == std::filesystem::file_type::none)
+			{
+				problem = "cannot check the dev data folder " + to_utf8(dest) + ": " + ec.message();
+				return dev_data_result::failed;
+			}
 			// A file or a link is in the way. The loader deletes nothing, so the dev decides what happens.
 			problem = "a file or a link is in the way of the dev data folder: " + to_utf8(dest);
 			return dev_data_result::failed;
 		}
+		// The destination is free. The code below fills it with a copy or an empty folder.
 
 		// The source rule (#109): the installed data folder must be a real folder. A missing folder, a file, or a
-		// link gives no copy, and the mod keeps its old data paths. A mod that had no installed data is not a
-		// problem, so problem stays empty for no_installed_data.
+		// link gives an empty dev data folder instead of a copy, so the mod data paths stay the same on each
+		// start (review fix). A mod that had no installed data is not a problem, so problem stays empty for
+		// no_installed_data.
 		if (!is_real_directory(installed_data_folder))
 		{
+			std::error_code make_ec;
+			std::filesystem::create_directories(dest, make_ec);
+			if (make_ec)
+			{
+				problem = "cannot make the empty dev data folder " + to_utf8(dest) + ": " + make_ec.message();
+				return dev_data_result::failed;
+			}
 			return dev_data_result::no_installed_data;
 		}
 
@@ -860,6 +865,8 @@ namespace h2_local_mods
 			return dev_data_result::failed;
 		}
 
+		// rename can replace an empty destination folder that another program makes after the check above.
+		// The risk is small and the loader deletes nothing (review fix).
 		std::error_code move_ec;
 		std::filesystem::rename(staging, dest, move_ec);
 		if (move_ec)

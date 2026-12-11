@@ -157,7 +157,7 @@ namespace big
 	// Hell2Pomegranate: dev mode (#109). A local mod that replaces an installed mod also gets a dev data folder:
 	// a persistent copy of the installed plugins_data/<guid> folder under the dev data root. The mod reads and
 	// writes the copy, and the installed folder stays untouched. The copy runs only when the folder does not
-	// exist. The loader deletes nothing.
+	// exist. The loader deletes nothing. A project with its own ./plugins_data entry keeps that entry (#116).
 	void lua_manager::load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info)
 	{
 		if (!h2_dev_mode::enabled())
@@ -181,7 +181,8 @@ namespace big
 		}
 		catch (const std::exception& e)
 		{
-			LOG(WARNING) << "Dev mode: cannot use the dev data folder: " << e.what();
+			LOG(WARNING) << "Dev mode: cannot use the dev data folder: " << e.what()
+			             << " The local mods keep their old data paths and can write into the installed mod folders.";
 		}
 
 		if (dev_data_ready)
@@ -192,6 +193,16 @@ namespace big
 				// A new mod keeps the data paths from the scan (the ./plugins_data entry or none).
 				if (!module_guid_to_module_info.contains(local_mod.guid))
 				{
+					continue;
+				}
+				// The project data entry wins (review fix): a project with its own ./plugins_data entry keeps
+				// that entry, so the loader does not replace the project data with a copy of the installed data.
+				if (!local_mod.module_info.m_data_folder_path.empty())
+				{
+					LOG(INFO) << "Dev mode: the local mod " << local_mod.guid << " keeps its project data folder "
+					          << reinterpret_cast<const char*>(
+					                 local_mod.module_info.m_data_folder_path.u8string().c_str())
+					          << ".";
 					continue;
 				}
 				const auto installed_data = m_plugins_data_folder.get_path() / local_mod.guid;
@@ -210,11 +221,15 @@ namespace big
 					          << reinterpret_cast<const char*>(dev_folder.u8string().c_str()) << ".";
 					break;
 				case h2_local_mods::dev_data_result::no_installed_data:
-					break; // the installed mod had no data folder; the mod keeps its old data paths
+					LOG(INFO) << "Dev mode: the local mod " << local_mod.guid
+					          << " had no installed data folder, so it gets an empty dev data folder "
+					          << reinterpret_cast<const char*>(dev_folder.u8string().c_str()) << ".";
+					break;
 				case h2_local_mods::dev_data_result::failed:
 					LOG(WARNING) << "Dev mode: the dev data folder of " << local_mod.guid << " is not ready: "
-					             << problem << " The mod keeps its old data paths.";
-					continue; // the merge below keeps the old data path
+					             << problem << " The mod writes into the installed mod data folder "
+					             << reinterpret_cast<const char*>(installed_data.u8string().c_str()) << ".";
+					continue; // the merge below keeps the old data path, plugins_data/<guid>
 				}
 				// The dev data folder is the data folder from here, so lua_module and the sjson overlay point
 				// _PLUGIN.plugins_data_mod_folder_path and _PLUGIN.sjson_data_path at it.

@@ -190,7 +190,8 @@ namespace h2_local_mods
 	{
 		copied,            // the installed data folder is now copied into a new dev data folder
 		already_exists,    // the dev data folder was there before; the copy stays as it is
-		no_installed_data, // the installed data folder is missing or not a real folder; nothing was made
+		no_installed_data, // the installed data folder is missing, a file, or a link; an empty dev data folder was
+		                   // made so the mod data paths stay the same on each start
 		failed,            // the copy could not run; problem names the cause; the destination did not change
 	};
 
@@ -201,8 +202,9 @@ namespace h2_local_mods
 	// - The copy runs in a staging folder <dev_data_root>/.copying-<guid> and moves into place when it is
 	//   complete, so a crash leaves no half copy at the destination. The loader deletes nothing. A failed copy
 	//   leaves the staging folder, and `problem` names the cause. The dev removes the staging folder by hand.
-	// - Links are never followed. A source that is a link is no_installed_data. A link inside the source is
-	//   skipped. A file or a link in the way of the destination is failed.
+	// - Links are never followed. A missing source, a file source, or a link source is no_installed_data, and an
+	//   empty dev data folder is made so the mod data paths stay the same on each start. A link inside the
+	//   source is skipped. A file or a link in the way of the destination is failed.
 	dev_data_result ensure_dev_data_folder(const std::filesystem::path& installed_data_folder,
 	                                       const std::filesystem::path& dev_data_root,
 	                                       const std::string& guid,

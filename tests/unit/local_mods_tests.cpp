@@ -834,7 +834,7 @@ TEST("an existing dev data folder is never overwritten (#109)")
 	CHECK(!std::filesystem::exists(dev_root / "Author-Mod" / "new.sjson")); // the installed data is not merged in
 }
 
-TEST("a missing installed data folder gives no copy (#109)")
+TEST("a missing installed data folder gives an empty dev data folder (#109)")
 {
 	const auto root     = new_folder("dev-data-missing");
 	const auto dev_root = root / "dev_data";
@@ -844,7 +844,9 @@ TEST("a missing installed data folder gives no copy (#109)")
 
 	CHECK(result == dev_data_result::no_installed_data);
 	CHECK(problem.empty()); // nothing went wrong; the mod had no installed data
-	CHECK(!std::filesystem::exists(dev_root / "Author-Mod"));
+	// The empty folder keeps the mod data paths the same on each start (review fix).
+	CHECK(std::filesystem::is_directory(dev_root / "Author-Mod"));
+	CHECK(std::filesystem::is_empty(dev_root / "Author-Mod"));
 }
 
 TEST("an empty installed data folder still gives a dev data folder (#109)")
@@ -861,7 +863,7 @@ TEST("an empty installed data folder still gives a dev data folder (#109)")
 	CHECK(std::filesystem::is_directory(dev_root / "Author-Mod"));
 }
 
-TEST("a linked installed data folder gives no copy (#109)")
+TEST("a linked installed data folder gives an empty dev data folder (#109)")
 {
 	const auto root     = new_folder("dev-data-link-source");
 	const auto real     = root / "real-data";
@@ -872,10 +874,13 @@ TEST("a linked installed data folder gives no copy (#109)")
 	const auto dev_root = root / "dev_data";
 	std::string problem;
 
-	// The copy never follows links: a linked source is no_installed_data, and no copy is made.
+	// The copy never follows links: a linked source is no_installed_data and gets an empty dev data folder,
+	// so the mod data paths stay the same on each start (review fix).
 	const auto result = ensure_dev_data_folder(plugins / "Author-Mod", dev_root, "Author-Mod", problem);
 	CHECK(result == dev_data_result::no_installed_data);
-	CHECK(!std::filesystem::exists(dev_root / "Author-Mod"));
+	CHECK(std::filesystem::is_directory(dev_root / "Author-Mod"));
+	CHECK(std::filesystem::is_empty(dev_root / "Author-Mod"));
+	CHECK(std::filesystem::is_regular_file(real / "data.sjson")); // the link target stays untouched
 }
 
 TEST("a link inside the source is skipped (#109)")
