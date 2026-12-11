@@ -176,18 +176,20 @@ namespace sjson_overlay
 		return true;
 	}
 
-	void scan_content_directory(const std::filesystem::path& content_base_path)
+	void scan_content_directory(const std::filesystem::path& content_base_path, bool follow_links)
 	{
 		if (!std::filesystem::exists(content_base_path))
 		{
 			return;
 		}
 
-		for (const auto& entry : std::filesystem::recursive_directory_iterator(
-		         content_base_path,
-		         std::filesystem::directory_options::skip_permission_denied | std::filesystem::directory_options::follow_directory_symlink))
+		// Hell2Pomegranate: a local data folder is not followed through links (#117).
+		const auto options = follow_links
+		                         ? std::filesystem::directory_options::skip_permission_denied | std::filesystem::directory_options::follow_directory_symlink
+		                         : std::filesystem::directory_options::skip_permission_denied;
+		for (const auto& entry : std::filesystem::recursive_directory_iterator(content_base_path, options))
 		{
-			if (!entry.is_regular_file() || entry.path().extension() != ".sjson")
+			if ((!follow_links && entry.is_symlink()) || !entry.is_regular_file() || entry.path().extension() != ".sjson")
 			{
 				continue;
 			}
@@ -201,7 +203,7 @@ namespace sjson_overlay
 		}
 	}
 
-	void scan_all_plugin_content_directories(const std::filesystem::path& plugins_data_path)
+	void scan_all_plugin_content_directories(const std::filesystem::path& plugins_data_path, const std::set<std::string>& skip_names)
 	{
 		if (!std::filesystem::exists(plugins_data_path))
 		{
@@ -213,6 +215,11 @@ namespace sjson_overlay
 		         std::filesystem::directory_options::skip_permission_denied | std::filesystem::directory_options::follow_directory_symlink))
 		{
 			if (!mod_dir.is_directory())
+			{
+				continue;
+			}
+			// Hell2Pomegranate: the installed data of a replaced mod; its local data folder is scanned instead (#117).
+			if (skip_names.contains(std::string((char*)mod_dir.path().filename().u8string().c_str())))
 			{
 				continue;
 			}

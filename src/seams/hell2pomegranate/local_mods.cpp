@@ -922,6 +922,143 @@ namespace h2_local_mods
 		return stale;
 	}
 
+	// ---- The data folders of the session (#117) ----
+
+	std::filesystem::path clean_data_folder(const std::filesystem::path& folder)
+	{
+		if (folder.empty())
+		{
+			return folder;
+		}
+		auto result = folder.lexically_normal();
+		// lexically_normal keeps a trailing separator ("a/b/"), which gives an empty file name.
+		if (!result.has_filename() && result.has_parent_path() && result != result.root_path())
+		{
+			result = result.parent_path();
+		}
+		return result;
+	}
+
+	std::set<std::string> installed_mod_folder_names(const std::filesystem::path& plugins_path)
+	{
+		std::set<std::string> names;
+		std::error_code ec;
+		if (!std::filesystem::is_directory(plugins_path, ec) || ec)
+		{
+			return names;
+		}
+		for (std::filesystem::directory_iterator it(plugins_path, std::filesystem::directory_options::skip_permission_denied, ec), end;
+		     !ec && it != end; it.increment(ec))
+		{
+			std::error_code dir_ec;
+			if (std::filesystem::is_directory(it->path(), dir_ec) && !dir_ec)
+			{
+				names.insert(to_utf8(it->path().filename()));
+			}
+		}
+		return names;
+	}
+
+	std::vector<data_folder_choice> choose_data_folders(const std::vector<local_mod>& local_mods,
+	                                                    const std::set<std::string>& installed_guids,
+	                                                    const std::filesystem::path& plugins_data_path,
+	                                                    const std::filesystem::path& dev_data_root)
+	{
+		std::vector<data_folder_choice> choices;
+		choices.reserve(local_mods.size());
+		for (const auto& mod : local_mods)
+		{
+			data_folder_choice choice{.guid = mod.guid};
+			// The replace rule matches the loader merge (merge_local_mods_into_module_map): the same mod ID.
+			const bool replaces = installed_guids.contains(mod.guid);
+
+			if (!mod.data_dir.empty())
+			{
+				// The project data entry wins (#109 review fix).
+				choice.folder = clean_data_folder(mod.data_dir);
+				if (replaces)
+				{
+					LOGF(INFO, "Dev mode: the local mod {} keeps its project data folder {}.", mod.guid, to_utf8(choice.folder));
+				}
+			}
+			else if (replaces)
+			{
+				const auto installed_data = plugins_data_path / mod.guid;
+				if (dev_data_root.empty())
+				{
+					LOGF(WARNING,
+					     "Dev mode: the local mod {} has no dev data folder. The mod writes into the installed mod data folder {}.",
+					     mod.guid,
+					     to_utf8(installed_data));
+				}
+				else
+				{
+					const auto dev_folder = dev_data_folder(dev_data_root, mod.guid);
+					std::string problem;
+					switch (ensure_dev_data_folder(installed_data, dev_data_root, mod.guid, problem))
+					{
+					case dev_data_result::copied:
+						LOGF(INFO, "Dev mode: the local mod {} reads and writes its data in {}.", mod.guid, to_utf8(dev_folder));
+						choice.folder = clean_data_folder(dev_folder);
+						break;
+					case dev_data_result::already_exists:
+						LOGF(INFO, "Dev mode: the local mod {} keeps its dev data folder {}.", mod.guid, to_utf8(dev_folder));
+						choice.folder = clean_data_folder(dev_folder);
+						break;
+					case dev_data_result::no_installed_data:
+						LOGF(INFO,
+						     "Dev mode: the local mod {} had no installed data folder, so it gets an empty dev data folder {}.",
+						     mod.guid,
+						     to_utf8(dev_folder));
+						choice.folder = clean_data_folder(dev_folder);
+						break;
+					case dev_data_result::failed:
+						LOGF(WARNING,
+						     "Dev mode: the dev data folder of {} is not ready: {} The mod writes into the installed mod data folder {}.",
+						     mod.guid,
+						     problem,
+						     to_utf8(installed_data));
+						break; // the default path, plugins_data/<guid>
+					}
+				}
+			}
+			// A new local mod with no data entry keeps the default path.
+			choices.push_back(std::move(choice));
+		}
+		return choices;
+	}
+
+	data_scan_plan make_data_scan_plan(const std::vector<data_folder_choice>& choices)
+	{
+		data_scan_plan plan;
+		for (const auto& choice : choices)
+		{
+			if (choice.folder.empty())
+			{
+				continue; // the default path is in plugins_data, so the usual scan reads it
+			}
+			plan.skip_names.insert(choice.guid);
+			if (std::find(plan.local_roots.begin(), plan.local_roots.end(), choice.folder) == plan.local_roots.end())
+			{
+				plan.local_roots.push_back(choice.folder);
+			}
+		}
+		return plan;
+	}
+
+	bool path_in_folder(std::string_view path, std::string_view folder)
+	{
+		while (folder.size() > 1 && folder.back() == '/')
+		{
+			folder.remove_suffix(1); // "/a/Mod/" is the same folder as "/a/Mod"
+		}
+		if (folder.empty() || !path.starts_with(folder))
+		{
+			return false;
+		}
+		return path.size() == folder.size() || path[folder.size()] == '/' || folder == "/";
+	}
+
 	// ---- The session scan ----
 
 	namespace

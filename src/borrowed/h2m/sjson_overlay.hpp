@@ -1,6 +1,7 @@
 // Hell2Pomegranate: borrowed from Hell2Modding src/sjson_overlay.hpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 
+#include <set>
 #include <filesystem>
 #include <shared_mutex>
 #include <string>
@@ -45,8 +46,11 @@ namespace sjson_overlay
 	bool replaces_vanilla_file(const std::string& absolute_path, std::filesystem::path& vanilla_path);
 	bool is_known_engine_directory(const std::string& normalized_subdir);
 	bool register_content_file(const std::string& logical_relpath, const std::string& absolute_path);
-	void scan_content_directory(const std::filesystem::path& content_base_path);
-	void scan_all_plugin_content_directories(const std::filesystem::path& plugins_data_path);
+	// Hell2Pomegranate: follow_links false for a local data folder (#117), which never follows links.
+	void scan_content_directory(const std::filesystem::path& content_base_path, bool follow_links = true);
+	// Hell2Pomegranate: skip_names are folder names directly under plugins_data that the scan skips (#117): the
+	// installed data of a replaced mod whose local mod has its own data folder.
+	void scan_all_plugin_content_directories(const std::filesystem::path& plugins_data_path, const std::set<std::string>& skip_names = {});
 	void mark_directory_enumerated(const std::string& normalized_subdir, const std::string& extension);
 	std::string lookup_overlay_path(const std::string& normalized_relpath);
 } // namespace sjson_overlay

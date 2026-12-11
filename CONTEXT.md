@@ -72,6 +72,10 @@ _Avoid_: mod manager, package manager
 A persistent writable copy that Hell2Pomegranate makes for a local mod that replaces an installed mod. It sits at `dev_data/<guid>` under the Hell2Pomegranate application support folder. The loader copies the installed `plugins_data/<guid>` folder into it, one time. The local mod reads and writes the copy. The installed folder stays untouched.
 _Avoid_: cache, dev folder
 
+**Local data folder**:
+The data folder of a local mod in dev mode: the `./plugins_data` entry of its project, its dev data folder, or `plugins_data/<guid>`. The `_PLUGIN` data paths, Lua paths in `plugins_data/<guid>`, and the startup scans all use it.
+_Avoid_: project data, mod data root
+
 ### When the game stops
 
 **Crash report**:

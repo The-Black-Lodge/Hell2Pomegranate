@@ -9,6 +9,8 @@
 #include "crash_report.h"                   // Hell2Pomegranate: crash reports (#81)
 #include "hades2/plugin_file_registry.hpp"
 #include "sjson_overlay.hpp"
+#include "hell2pomegranate/dev_data_session.hpp" // Hell2Pomegranate: the data folders of the session (#117)
+#include "hell2pomegranate/local_mods.hpp"       // Hell2Pomegranate: path_in_folder (#117)
 
 #include <climits>
 #include <cstring>
@@ -187,12 +189,28 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 	// (ReadAllGrannyFilePaths stores AspectYoungMel's .../plugins_data/.../Axe.gpk) and later joins it to a base
 	// folder again; The Forge on Mac appends it ("GR2/_Optimized//Users/..."), so the open fails with "Could not open
 	// Granny Packfile". Package and bank loads by absolute path hit the same join.
+	// Hell2Pomegranate: dev mode (#117). The local data folders count as mod roots too, so a package or a bank that a
+	// local mod loads by its absolute path is used as it is.
 	{
-		static const std::string mod_root = (char *)g_file_manager.get_project_folder("plugins_data").get_path().u8string().c_str();
-		if (pathComponent && pathComponent[0] == '/' && !mod_root.empty() && strncmp(pathComponent, mod_root.c_str(), mod_root.size()) == 0
-		    && use_mod_path(output, pathComponent))
+		static const std::vector<std::string> mod_roots = []
 		{
-			return;
+			std::vector<std::string> roots{(char *)g_file_manager.get_project_folder("plugins_data").get_path().u8string().c_str()};
+			for (const auto& root : h2_dev_data::current().plan.local_roots)
+			{
+				roots.emplace_back((char *)root.u8string().c_str());
+			}
+			return roots;
+		}();
+		if (pathComponent && pathComponent[0] == '/')
+		{
+			for (const auto& mod_root : mod_roots)
+			{
+				// The upstream rule compared only the start of the text. path_in_folder also needs a '/' after the root.
+				if (!mod_root.empty() && h2_local_mods::path_in_folder(pathComponent, mod_root) && use_mod_path(output, pathComponent))
+				{
+					return;
+				}
+			}
 		}
 	}
 
@@ -645,11 +663,13 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 void h2_init_plugin_files()
 {
 		auto scan_path = g_file_manager.get_project_folder("plugins_data").get_path();
-	try
+	// Hell2Pomegranate: dev mode (#117). The installed scan skips the data folder of a replaced mod whose local mod
+	// has its own data folder, and the local data folders are scanned after it. See dev_data_session.hpp.
+	const auto& dev_plan = h2_dev_data::current().plan;
+	// Hell2Pomegranate: the body of the upstream loop, so the installed scan and the local scans register a file the
+	// same way (#117).
+	const auto register_entry = [](const std::filesystem::directory_entry& entry)
 	{
-		for (const auto& entry : std::filesystem::recursive_directory_iterator(scan_path, std::filesystem::directory_options::follow_directory_symlink))
-		{
-			scan_path = entry.path();
 			// Registering a file the engine already has replaces the vanilla one, since the redirect matches on filename.
 			if (std::filesystem::path vanilla_path;
 			    sjson_overlay::replaces_vanilla_file((char*)entry.path().u8string().c_str(), vanilla_path))
@@ -658,7 +678,7 @@ void h2_init_plugin_files()
 				           << (char*)vanilla_path.u8string().c_str()
 				           << "' and would replace it when loaded. Skipping it to keep the vanilla content intact. "
 				           << "Give the file a unique name, ideally including your AuthorName-ModName.";
-				continue;
+				return;
 			}
 
 			if (entry.path().extension() == ".pkg" || entry.path().extension() == ".pkg_manifest")
@@ -714,6 +734,27 @@ void h2_init_plugin_files()
 
 				LOG(INFO) << "Adding to bik files: " << full_path;
 			}
+	};
+
+	try
+	{
+		const auto plugins_data_root = scan_path;
+		for (auto it = std::filesystem::recursive_directory_iterator(plugins_data_root, std::filesystem::directory_options::follow_directory_symlink);
+		     it != std::filesystem::recursive_directory_iterator();
+		     ++it)
+		{
+			const auto& entry = *it;
+			scan_path         = entry.path();
+			// Hell2Pomegranate: dev mode (#117). Skip the installed data of a replaced mod; its local data folder
+			// is scanned below.
+			if (it.depth() == 0 && dev_plan.skip_names.contains(std::string((char *)entry.path().filename().u8string().c_str())))
+			{
+				it.disable_recursion_pending();
+				LOG(INFO) << "Dev mode: the scan skips the installed data folder " << (char *)entry.path().u8string().c_str()
+				          << ", because a local mod replaces it.";
+				continue;
+			}
+			register_entry(entry);
 		}
 	}
 		catch (const std::filesystem::filesystem_error& exception)
@@ -736,6 +777,35 @@ void h2_init_plugin_files()
 		// report is written (#81), then an alert is shown before the stop.
 		h2_crash_report_event("Stop", message.c_str(), nullptr);
 		h2_fatal_stop(message.c_str());
+	}
+
+	// Hell2Pomegranate: dev mode (#117). The local data folders, after the installed scan. A local folder is not
+	// followed through links (the CLAUDE.md rule), and a read problem gives a warning, not a stop: a bad project
+	// folder must not stop the game.
+	for (const auto& root : dev_plan.local_roots)
+	{
+		std::error_code ec;
+		if (!std::filesystem::is_directory(root, ec) || ec)
+		{
+			continue; // a data folder that is not there has no files to add
+		}
+		LOG(INFO) << "Dev mode: scanning the local data folder " << (char *)root.u8string().c_str();
+		for (std::filesystem::recursive_directory_iterator it(root, std::filesystem::directory_options::skip_permission_denied, ec), end;
+		     !ec && it != end;
+		     it.increment(ec))
+		{
+			std::error_code link_ec;
+			if (it->is_symlink(link_ec) || link_ec)
+			{
+				continue; // never follow a link in a local folder
+			}
+			register_entry(*it);
+		}
+		if (ec)
+		{
+			LOG(WARNING) << "Dev mode: cannot read all of the local data folder " << (char *)root.u8string().c_str() << ": "
+			             << ec.message() << ". Some of its files are not added.";
+		}
 	}
 
 	// Register .txt companions for each discovered .fsb.
@@ -806,7 +876,25 @@ void h2_init_plugin_files()
 	}
 
 	// Hell2Modding main.cpp:3483: scan plugins_data/*/Hell2Modding-SJSON/ for overlay files.
-	sjson_overlay::scan_all_plugin_content_directories(g_file_manager.get_project_folder("plugins_data").get_path());
+	sjson_overlay::scan_all_plugin_content_directories(g_file_manager.get_project_folder("plugins_data").get_path(), dev_plan.skip_names);
+	// Hell2Pomegranate: dev mode (#117). The SJSON folders of the local data folders, after the installed ones.
+	for (const auto& root : dev_plan.local_roots)
+	{
+		std::error_code ec;
+		const auto sjson_dir = root / sjson_overlay::SJSON_DATA_DIR_NAME;
+		if (std::filesystem::is_directory(sjson_dir, ec) && !ec && !std::filesystem::is_symlink(sjson_dir, ec))
+		{
+			try
+			{
+				sjson_overlay::scan_content_directory(sjson_dir, false);
+			}
+			catch (const std::filesystem::filesystem_error& e)
+			{
+				LOG(WARNING) << "Dev mode: cannot read all of the SJSON folder " << (char *)sjson_dir.u8string().c_str() << ": "
+				             << e.what();
+			}
+		}
+	}
 
 	// Hell2Modding main.cpp:3138-3148.
 	{

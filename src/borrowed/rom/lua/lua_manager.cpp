@@ -21,6 +21,7 @@
 #include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
 #include "hell2pomegranate/dev_mode_status.hpp" // Hell2Pomegranate: the dev mode overlay status (#111)
 #include "hell2pomegranate/project_writes.hpp" // Hell2Pomegranate: the project folder write warning (#116)
+#include "hell2pomegranate/dev_data_session.hpp" // Hell2Pomegranate: the data folders of the session (#117)
 #include "string/string.hpp"
 
 #include <deque>
@@ -181,79 +182,24 @@ namespace big
 			h2_project_writes::session_tracker().set_projects(std::move(projects));
 		}
 
-		// Hell2Pomegranate: the dev data root (#109). get_project_folder makes the folder when it is missing and
-		// throws when a file or a link is in the way. A bad root must not stop the start, so the local mods keep
-		// their old data paths when it fails.
-		std::filesystem::path dev_data_root;
-		bool dev_data_ready = false;
-		try
+		// Hell2Pomegranate: the data folders (#109, #117). The decision runs one time in the session, at boot, because
+		// the startup scans of plugins_data (hades2/plugin_files.cpp) need it before the Lua loader runs. The session
+		// result (hell2pomegranate/dev_data_session.hpp) has one choice for each local mod, in the scan order. A
+		// Lua state reload uses the same result, so it does not copy or log again.
+		for (const auto& choice : h2_dev_data::current().choices)
 		{
-			dev_data_root  = g_file_manager.get_project_folder("dev_data").get_path();
-			dev_data_ready = true;
-		}
-		catch (const std::exception& e)
-		{
-			LOG(WARNING) << "Dev mode: cannot use the dev data folder: " << e.what()
-			             << " The local mods keep their old data paths and can write into the installed mod folders.";
-		}
-
-		if (dev_data_ready)
-		{
+			if (choice.folder.empty())
+			{
+				continue; // the default path, plugins_data/<guid>
+			}
 			for (auto& local_mod : m_local_mods)
 			{
-				// The dev data folder is for a replaced local mod only: it copies the installed data of that mod.
-				// A new mod keeps the data paths from the scan (the ./plugins_data entry or none).
-				if (!module_guid_to_module_info.contains(local_mod.guid))
+				if (local_mod.guid == choice.guid)
 				{
-					continue;
+					// lua_module and the sjson overlay point _PLUGIN.plugins_data_mod_folder_path and
+					// _PLUGIN.sjson_data_path at this folder.
+					local_mod.module_info.m_data_folder_path = choice.folder;
 				}
-				// The project data entry wins (review fix): a project with its own ./plugins_data entry keeps
-				// that entry, so the loader does not replace the project data with a copy of the installed data.
-				if (!local_mod.module_info.m_data_folder_path.empty())
-				{
-					LOG(INFO) << "Dev mode: the local mod " << local_mod.guid << " keeps its project data folder "
-					          << reinterpret_cast<const char*>(
-					                 local_mod.module_info.m_data_folder_path.u8string().c_str())
-					          << ".";
-					continue;
-				}
-				const auto installed_data = m_plugins_data_folder.get_path() / local_mod.guid;
-				const auto dev_folder     = h2_local_mods::dev_data_folder(dev_data_root, local_mod.guid);
-				std::string problem;
-				const auto result =
-				    h2_local_mods::ensure_dev_data_folder(installed_data, dev_data_root, local_mod.guid, problem);
-				switch (result)
-				{
-				case h2_local_mods::dev_data_result::copied:
-					LOG(INFO) << "Dev mode: the local mod " << local_mod.guid << " reads and writes its data in "
-					          << reinterpret_cast<const char*>(dev_folder.u8string().c_str()) << ".";
-					break;
-				case h2_local_mods::dev_data_result::already_exists:
-					LOG(INFO) << "Dev mode: the local mod " << local_mod.guid << " keeps its dev data folder "
-					          << reinterpret_cast<const char*>(dev_folder.u8string().c_str()) << ".";
-					break;
-				case h2_local_mods::dev_data_result::no_installed_data:
-					LOG(INFO) << "Dev mode: the local mod " << local_mod.guid
-					          << " had no installed data folder, so it gets an empty dev data folder "
-					          << reinterpret_cast<const char*>(dev_folder.u8string().c_str()) << ".";
-					break;
-				case h2_local_mods::dev_data_result::failed:
-					LOG(WARNING) << "Dev mode: the dev data folder of " << local_mod.guid << " is not ready: "
-					             << problem << " The mod writes into the installed mod data folder "
-					             << reinterpret_cast<const char*>(installed_data.u8string().c_str()) << ".";
-					continue; // the merge below keeps the old data path, plugins_data/<guid>
-				}
-				// The dev data folder is the data folder from here, so lua_module and the sjson overlay point
-				// _PLUGIN.plugins_data_mod_folder_path and _PLUGIN.sjson_data_path at it.
-				local_mod.module_info.m_data_folder_path = dev_folder;
-			}
-
-			// The cleanup warning (#109): a dev data folder whose mod ID the scan does not know. The loader does
-			// not delete it. The dev deletes the folder by hand.
-			for (const auto& stale_id : h2_local_mods::stale_dev_data_ids(dev_data_root, m_local_mods))
-			{
-				LOG(WARNING) << "Dev mode: the dev data folder " << stale_id
-				             << " has no local mod in the scan. Delete the folder by hand when the mod is gone.";
 			}
 		}
 

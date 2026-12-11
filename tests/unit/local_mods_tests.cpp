@@ -2,11 +2,13 @@
 #include "test.hpp"
 
 #include "hell2pomegranate/local_mods.hpp"
+#include "hell2pomegranate/mod_path.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -965,4 +967,136 @@ TEST("the stale list warns about dev data folders the scan does not know (#109)"
 
 	// A missing root has nothing to warn about, and the call never throws.
 	CHECK(stale_dev_data_ids(root / "gone", { known }).empty());
+}
+
+// ---- The data folders of the session (#117) ----
+
+TEST("a data folder path is clean (#117)")
+{
+	CHECK(clean_data_folder("/p/Mod/./data") == std::filesystem::path("/p/Mod/data"));
+	CHECK(clean_data_folder("/p/Mod/data/") == std::filesystem::path("/p/Mod/data"));
+	CHECK(clean_data_folder("/p/Mod/x/../data") == std::filesystem::path("/p/Mod/data"));
+	CHECK(clean_data_folder("/") == std::filesystem::path("/"));
+	CHECK(clean_data_folder("").empty());
+}
+
+TEST("the installed mod folder names (#117)")
+{
+	const auto root    = new_folder("installed-names");
+	const auto plugins = root / "plugins";
+	std::filesystem::create_directories(plugins / "Author-ModA");
+	std::filesystem::create_directories(root / "elsewhere" / "Author-Linked");
+	write(plugins / "notes.txt", "");
+	std::error_code ec;
+	std::filesystem::create_directory_symlink(root / "elsewhere" / "Author-Linked", plugins / "Author-Linked", ec);
+
+	// A linked installed mod counts, like the installed-mod scan of the loader. A file does not count.
+	const std::set<std::string> expected{"Author-Linked", "Author-ModA"};
+	CHECK(installed_mod_folder_names(plugins) == expected);
+	CHECK(installed_mod_folder_names(root / "gone").empty()); // a missing folder gives an empty list, no throw
+}
+
+TEST("the data folder of each local mod (#117)")
+{
+	const auto root         = new_folder("choose-data");
+	const auto plugins_data = root / "plugins_data";
+	const auto dev_root     = root / "dev_data";
+	write(plugins_data / "Author-Copied" / "data.sjson", "{}");
+
+	local_mod with_entry; // replaces an installed mod and has a ./plugins_data entry
+	with_entry.guid     = "Author-Entry";
+	with_entry.data_dir = root / "project" / "." / "data";
+	local_mod new_mod; // a new mod with no data entry
+	new_mod.guid = "Author-New";
+	local_mod copied; // replaces an installed mod with data, no entry
+	copied.guid = "Author-Copied";
+	local_mod new_with_entry; // a new mod with a data entry
+	new_with_entry.guid     = "Author-NewEntry";
+	new_with_entry.data_dir = root / "other" / "data";
+
+	const std::set<std::string> installed{"Author-Entry", "Author-Copied"};
+	const auto choices = choose_data_folders({with_entry, new_mod, copied, new_with_entry}, installed, plugins_data, dev_root);
+
+	CHECK(choices.size() == 4);
+	CHECK(choices[0].guid == "Author-Entry" && choices[0].folder == root / "project" / "data"); // the entry, clean
+	CHECK(choices[1].guid == "Author-New" && choices[1].folder.empty()); // the default path
+	CHECK(choices[2].guid == "Author-Copied" && choices[2].folder == dev_root / "Author-Copied");
+	CHECK(read(dev_root / "Author-Copied" / "data.sjson") == "{}"); // the copy was made
+	CHECK(choices[3].guid == "Author-NewEntry" && choices[3].folder == root / "other" / "data");
+	CHECK(!std::filesystem::exists(dev_root / "Author-Entry")); // the project entry wins, so no dev data folder
+
+	// With no dev data root, a replaced mod with no entry keeps the default path, and nothing is made.
+	const auto no_root = choose_data_folders({copied}, installed, plugins_data, {});
+	CHECK(no_root.size() == 1 && no_root[0].folder.empty());
+}
+
+TEST("the scan plan skips the installed data of a replaced mod (#117)")
+{
+	const std::vector<data_folder_choice> choices{
+	    {.guid = "Author-Entry", .folder = "/p/Entry/data"},
+	    {.guid = "Author-New", .folder = {}},
+	    {.guid = "Author-Copied", .folder = "/dev_data/Author-Copied"},
+	    {.guid = "Author-Same", .folder = "/p/Entry/data"}, // the same folder two times is scanned one time
+	};
+	const auto plan = make_data_scan_plan(choices);
+
+	const std::set<std::string> skip{"Author-Copied", "Author-Entry", "Author-Same"};
+	CHECK(plan.skip_names == skip); // a mod with the default path is not skipped: the usual scan reads it
+	CHECK(plan.local_roots.size() == 2);
+	CHECK(plan.local_roots[0] == std::filesystem::path("/p/Entry/data"));
+	CHECK(plan.local_roots[1] == std::filesystem::path("/dev_data/Author-Copied"));
+	CHECK(make_data_scan_plan({}).local_roots.empty());
+}
+
+TEST("a path in a mod data folder, for the absolute path rule (#117)")
+{
+	CHECK(path_in_folder("/p/Mod/data/a.pkg", "/p/Mod/data"));
+	CHECK(path_in_folder("/p/Mod/data", "/p/Mod/data"));
+	CHECK(path_in_folder("/p/Mod/data/a.pkg", "/p/Mod/data/")); // a trailing separator on the folder
+	CHECK(!path_in_folder("/p/Mod/data2/a.pkg", "/p/Mod/data")); // a longer name is a different folder
+	CHECK(!path_in_folder("/p/Mod", "/p/Mod/data"));
+	CHECK(!path_in_folder("/p/Mod/data/a.pkg", ""));
+	CHECK(!path_in_folder("GR2/_Optimized/a.gpk", "/p/Mod/data"));
+}
+
+// ---- The data path redirect (#117), from mod_path.hpp ----
+
+TEST("a plugins_data path of a local mod goes to its data folder (#117)")
+{
+	const std::vector<h2_data_redirect> redirects{
+	    {.from = "/root/plugins_data/Author-Mod", .to = "/p/Mod/data"},
+	    {.from = "/root/plugins_data/Author-Dev", .to = "/root/dev_data/Author-Dev"},
+	};
+
+	CHECK(h2_apply_data_redirects("/root/plugins_data/Author-Mod/Content/a.map_text", redirects) == "/p/Mod/data/Content/a.map_text");
+	CHECK(h2_apply_data_redirects("/root/plugins_data/Author-Mod", redirects) == "/p/Mod/data");
+	CHECK(h2_apply_data_redirects("/root/plugins_data/Author-Dev/cache/x.sjson", redirects) == "/root/dev_data/Author-Dev/cache/x.sjson");
+
+	// No change: another mod, a longer name, the root itself, a relative path, and an empty path.
+	CHECK(h2_apply_data_redirects("/root/plugins_data/Author-Other/a.txt", redirects) == "/root/plugins_data/Author-Other/a.txt");
+	CHECK(h2_apply_data_redirects("/root/plugins_data/Author-Mod2/a.txt", redirects) == "/root/plugins_data/Author-Mod2/a.txt");
+	CHECK(h2_apply_data_redirects("/root/plugins_data", redirects) == "/root/plugins_data");
+	CHECK(h2_apply_data_redirects("plugins_data/Author-Mod/a.txt", redirects) == "plugins_data/Author-Mod/a.txt");
+	CHECK(h2_apply_data_redirects("", redirects).empty());
+
+	// "." and ".." parts are removed first: "./" stays in the folder, "../" can leave it.
+	CHECK(h2_apply_data_redirects("/root/plugins_data/./Author-Mod/a.txt", redirects) == "/p/Mod/data/a.txt");
+	CHECK(h2_apply_data_redirects("/root/plugins_data/Author-Mod/../Author-Other/a.txt", redirects)
+	      == "/root/plugins_data/Author-Mod/../Author-Other/a.txt");
+
+	// With no redirects (dev mode off), nothing changes.
+	CHECK(h2_apply_data_redirects("/root/plugins_data/Author-Mod/a.txt", {}) == "/root/plugins_data/Author-Mod/a.txt");
+}
+
+TEST("the mod path changes separators, then applies the redirect (#117)")
+{
+	auto& redirects = h2_data_redirects();
+	const auto saved = redirects;
+	redirects        = {{.from = "/root/plugins_data/Author-Mod", .to = "/p/Mod/data"}};
+
+	// A Windows path from a mod: the separators change first, so the redirect matches.
+	CHECK(h2_mod_path("/root/plugins_data/Author-Mod\\cache\\a.txt") == "/p/Mod/data/cache/a.txt");
+	CHECK(h2_mod_path("C:\\x") == "C:/x");
+
+	redirects = saved; // the other tests use the empty list
 }
