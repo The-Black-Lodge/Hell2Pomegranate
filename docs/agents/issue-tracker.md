@@ -6,7 +6,7 @@ History before 2026-11-28 was migrated from `.scratch/v1-loader-spec/` markdown 
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc or `--body-file` for multi-line bodies.
+- **Create an issue**: `gh issue create --title "..." --body "..." --label "priority:<p>" --label "size:<s>"`. See "Priority and size" below. Use a heredoc or `--body-file` for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --comments`, or `gh issue view <number> --json body,labels,comments,subIssues,blockedBy`.
 - **List issues**: `gh issue list --state open --json number,title,labels,assignees` with `--label` / `--state` filters.
 - **Comment**: `gh issue comment <number> --body "..."`
@@ -39,3 +39,18 @@ Used by `/wayfinder`.
 - **Frontier**: open sub-issues of the map that have no open blockers and no assignee: `gh issue list --state open --json number,title,assignees,labels` plus `gh issue view <n> --json blockedBy`. Lowest number wins.
 - **Claim**: assign the issue to the dev driving the map (`gh issue edit <n> --add-assignee @me`) before any work.
 - **Resolve**: post the answer as a comment (`## Answer` with gist and links, plus the resolving commit). Close the issue as completed. Then add a one-line pointer `- [<title>] (#n): <gist>` to the map's Decisions so far (`gh issue edit <map> --body-file ...`).
+
+## Priority and size
+
+Give each new issue one priority label and one size label when you create it. Add them with `--label` in `gh issue create`. If you do not know the size, use the larger size and write the reason in the issue.
+
+| Label | Meaning |
+|---|---|
+| `priority:high` | Do first: a crash, corruption, or undefined behavior |
+| `priority:medium` | A bug that users can see, or a useful feature |
+| `priority:low` | Few users, or blocked until someone can make it occur |
+| `size:S` | Less than one day |
+| `size:M` | One to three days |
+| `size:L` | More than three days |
+
+Research in the game binary and tests in the game are part of the size. If one part of an issue is much smaller than the rest, write this in a comment, for example "The first PR is S."
