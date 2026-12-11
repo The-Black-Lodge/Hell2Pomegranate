@@ -27,7 +27,12 @@ use POSIX ();
 my $REPO        = Cwd::realpath(File::Basename::dirname(Cwd::abs_path($0)));
 my $GITHUB_REPO = 'The-Black-Lodge/Hell2Pomegranate';
 my $LIST        = "$REPO/release-data/hell2pomegranate.signed";
-my $VERSION_H   = "$REPO/src/core/version.h";
+# Every file that names the version. The release tool sets all of them to the version of the release.
+# tests/build.sh checks that they agree, so add a file here when a new file names the version.
+my @VERSION_FILES = (
+    { path => "src/core/version.h", pattern => qr/^(#define HELL2POMEGRANATE_VERSION ")([^"]*)(")$/m },
+    { path => "docs/details.md",    pattern => qr/^(\*\*Version:\*\* `)([^`]*)(`)/m },
+);
 # Settings of this Mac, outside the repository, so a private path is never committed. Only key is read.
 # Hell2Pomegranate and h2macmods use the same release key, so the h2macmods file is used if this one is not there.
 my @CONFIGS = ("$ENV{HOME}/.config/hell2pomegranate/make-release.conf", "$ENV{HOME}/.config/h2macmods/make-release.conf");
@@ -169,15 +174,35 @@ sub next_versions {
     return ("$major.$minor." . ($patch + 1), "$major." . ($minor + 1) . '.0', ($major + 1) . '.0.0');
 }
 
-sub version_in_code {
-    my ($version) = read_file($VERSION_H) =~ /^#define HELL2POMEGRANATE_VERSION "([^"]*)"$/m
-        or stop("Cannot read HELL2POMEGRANATE_VERSION from $VERSION_H.");
-    return $version;
+# The version that each file names now, as a list of [path, version].
+sub versions_in_files {
+    my @found;
+    for my $file (@VERSION_FILES) {
+        my (undef, $version) = read_file("$REPO/$file->{path}") =~ $file->{pattern}
+            or stop("Cannot read the version from $file->{path}.");
+        push @found, [$file->{path}, $version];
+    }
+    return \@found;
+}
+
+# The text of one version file with the version changed. It stops if the text has no version line.
+sub with_version {
+    my ($file, $text, $version) = @_;
+    $text =~ s/$file->{pattern}/$1$version$3/ or stop("Cannot set the version in $file->{path}.");
+    return $text;
 }
 
 # Only for the automatic tests: show what the checks before a publish read from Git, and stop.
 if ($ENV{H2_RELEASE_TOOL_SELF_TEST}) {
     print 'branch=[' . output($GIT, '-C', $REPO, 'branch', '--show-current') . "]\n";
+    print "version $_->[0]=[$_->[1]]\n" for @{ versions_in_files() };
+    # Change each text in memory only, and read it again, so the test sees that the tool can set every file.
+    my $ok = 1;
+    for my $file (@VERSION_FILES) {
+        my (undef, $got) = with_version($file, read_file("$REPO/$file->{path}"), "9.9.9") =~ $file->{pattern};
+        $ok = 0 unless defined $got && $got eq "9.9.9";
+    }
+    print "set-check=[" . ($ok ? "ok" : "failed") . "]\n";
     exit 0;
 }
 
@@ -221,15 +246,17 @@ if ($publish) {
 }
 
 # 3. The version in the code. The dylib has the version of its commit, so set it and commit it before the build.
-if (version_in_code() ne $version) {
-    stop("src/core/version.h has version " . version_in_code() . ". Set it to $version first, or run the tool in a terminal.")
+my @wrong = grep { $_->[1] ne $version } @{ versions_in_files() };
+if (@wrong) {
+    stop(join(" ", map { "$_->[0] has version $_->[1]." } @wrong) . " Set it to $version first, or run the tool in a terminal.")
         unless $publish;
-    my $text = read_file($VERSION_H);
-    $text =~ s/^#define HELL2POMEGRANATE_VERSION "[^"]*"$/#define HELL2POMEGRANATE_VERSION "$version"/m;
-    write_file($VERSION_H, $text);
-    run($GIT, '-C', $REPO, 'commit', '--quiet', '-m', "Set the version to $version", '--', 'src/core/version.h');
-    run($GIT, '-C', $REPO, 'push', '--quiet', 'origin', 'main');
-    print "Set the version to $version, and pushed the commit.\n";
+    for my $file (@VERSION_FILES) {
+        my $path = "$REPO/$file->{path}";
+        write_file($path, with_version($file, read_file($path), $version));
+    }
+    run($GIT, "-C", $REPO, "commit", "--quiet", "-m", "Set the version to $version", "--", map { $_->{path} } @VERSION_FILES);
+    run($GIT, "-C", $REPO, "push", "--quiet", "origin", "main");
+    print "Set the version to $version in " . join(" and ", map { $_->{path} } @VERSION_FILES) . ", and pushed the commit.\n";
 }
 my $commit = output($GIT, '-C', $REPO, 'rev-parse', 'HEAD');
 
