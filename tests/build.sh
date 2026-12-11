@@ -343,9 +343,12 @@ check "make-release refuses build data in a version" 1 "is not X.Y.Z" tool --ver
 check "make-release refuses a missing key" 1 "release key is missing" tool --version 9.9.9 --key "$PWD/no-key"
 check "make-release refuses a key that is a link" 1 "release key is missing, or it is a link" tool --version 9.9.9 --key "$PWD/key-link"
 check "make-release needs a key" 1 "Give the release key" tool --version 9.9.9
-check "make-release does not change version.h without a terminal" 1 "has version $VERSION" tool --version 9.9.9 --key "$PWD/release-key"
+check "make-release does not change the version files without a terminal" 1 "has version $VERSION" tool --version 9.9.9 --key "$PWD/release-key"
 H2_RELEASE_TOOL_SELF_TEST=1 /usr/bin/perl "$REPO/make-release" < /dev/null > self-test 2>&1 || true
 check "make-release reads Git output without a line end" 0 "" /usr/bin/grep -qxE 'branch=\[[^]]*\]' self-test
+check "make-release reads the version in version.h" 0 "" /usr/bin/grep -qxF "version src/core/version.h=[$VERSION]" self-test
+check "make-release reads the version in details.md" 0 "" /usr/bin/grep -qxF "version docs/details.md=[$VERSION]" self-test
+check "make-release can set the version in every version file" 0 "" /usr/bin/grep -qxF "set-check=[ok]" self-test
 check "make-release compares a draft before it publishes" 0 "" /usr/bin/perl -e '
 	open my $fh, "<", $ARGV[0] or die $!;
 	local $/; my $text = <$fh>;

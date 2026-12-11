@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.2.0` (SemVer). Set it only in `src/core/version.h`. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.2.0` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
@@ -211,7 +211,7 @@ Use `./make-release` in a terminal. It does the same steps as `make-release` in 
 1. Commit and push all changes on `main`.
 2. Run `./make-release`. The first time, put the line `key = PATH` in `~/.config/hell2pomegranate/make-release.conf`, with the path of the release key. If that file is not there, the tool uses `~/.config/h2macmods/make-release.conf`, because the two projects use the same key. Never put a private key in the repository.
 3. The tool shows the newest release and the next versions. Push Enter for the patch version, or type 2 for minor or 3 for major. Type y to confirm.
-4. If `src/core/version.h` has a different version, the tool sets the version, and commits and pushes it.
+4. The tool sets the version in each file that names it. Then it commits and pushes the change. The list of these files is `@VERSION_FILES` in `make-release`.
 5. The tool runs the tests and `scripts/make-release.sh`. The release data keeps all earlier releases and gets a higher number.
 6. Close the game. Type y to install the exact release file. Then start the game, load a save, and test some mods. Type y if the build works. If the game version is new, add it to `src/core/game_build.c`.
 7. Read the release notes. Type `e` to change them, `y` to upload, or `n` to stop.
