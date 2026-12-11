@@ -260,6 +260,35 @@ TEST("the scan skips symlinked folders")
 	}
 }
 
+TEST("the scan skips a folder that it cannot read and finds the other mods (#113)")
+{
+	const auto root = new_folder("scan-locked");
+	make_mod(root, "AlphaMod");
+	make_mod(root, "LockedMod");
+	make_mod(root, "ZetaMod");
+
+	// Permission 000: the scan cannot open the folder. The scan writes a log line, skips the folder, and does not
+	// throw. The folders before and after it still load.
+	std::error_code ec;
+	std::filesystem::permissions(root / "LockedMod", std::filesystem::perms::none, std::filesystem::perm_options::replace, ec);
+	if (ec)
+	{
+		return; // the platform refused the mode change; nothing to check here.
+	}
+
+	const auto mods = scan_local_mods({ root }, {});
+
+	// Restore the mode first, so the test folder can be cleaned up even when a check fails.
+	std::filesystem::permissions(root / "LockedMod", std::filesystem::perms::owner_all, std::filesystem::perm_options::replace, ec);
+
+	CHECK(mods.size() == 2);
+	if (mods.size() == 2)
+	{
+		CHECK(mods[0].guid == "AuthorName-AlphaMod");
+		CHECK(mods[1].guid == "AuthorName-ZetaMod");
+	}
+}
+
 TEST("the scan reads nothing into a read-only project folder")
 {
 	const auto root = new_folder("scan-readonly");

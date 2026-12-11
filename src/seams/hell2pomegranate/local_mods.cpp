@@ -482,17 +482,24 @@ namespace h2_local_mods
 				return;
 			}
 
+			// No skip_permission_denied (#113): a folder that the scan cannot read gets a log line, so the author can
+			// see why a project did not load. The scan skips that folder and continues with the other folders.
 			std::vector<std::filesystem::path> subfolders;
-			for (std::filesystem::directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, ec), end; !ec
-			     && it != end;
-			     it.increment(ec))
+			for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
 			{
-				const auto status = it->symlink_status();
-				if (ec || status.type() != std::filesystem::file_type::directory)
+				// The error_code form, so a bad entry cannot throw during the start (#113).
+				std::error_code entry_ec;
+				const auto status = it->symlink_status(entry_ec);
+				if (entry_ec || status.type() != std::filesystem::file_type::directory)
 				{
 					continue; // links and everything else are skipped; the scan never follows them
 				}
 				subfolders.push_back(it->path());
+			}
+			if (ec)
+			{
+				LOGF(WARNING, "Local mod search skipped a folder that it cannot read: {} ({})", to_utf8(folder), ec.message());
+				return;
 			}
 			std::sort(subfolders.begin(), subfolders.end()); // a stable order, so the log and the first-wins rule hold
 			for (const auto& sub : subfolders)
