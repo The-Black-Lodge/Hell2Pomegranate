@@ -626,6 +626,38 @@ TEST("a linked patch path is not watched")
 	CHECK(watch.files.size() == 1); // main.lua only
 }
 
+TEST("a watched folder that cannot be read is a problem, not an empty folder")
+{
+	const auto root = new_folder("watch-permission");
+	write(root / "main.lua", "");
+	write(root / "sub" / "extra.lua", "");
+
+	const auto before = snapshot_local_mod_watch({ root });
+	CHECK(before.problem.empty());
+	CHECK(before.files.size() == 2);
+
+	// Permission 000 (#113): the folder cannot be opened. The old code used skip_permission_denied, so the
+	// snapshot read as empty and the watcher queued a reload of a mod it never read.
+	std::error_code ec;
+	std::filesystem::permissions(root, std::filesystem::perms::none, std::filesystem::perm_options::replace, ec);
+	if (ec)
+	{
+		return; // the platform refused the mode change; nothing to check here.
+	}
+
+	const auto after = snapshot_local_mod_watch({ root });
+	CHECK(!after.problem.empty());
+	CHECK(after.files.empty());
+
+	bool lua_changed    = false;
+	bool lovely_changed = false;
+	std::vector<std::string> names;
+	CHECK(!compare_local_mod_watch(before, after, lua_changed, lovely_changed, names));
+
+	// Restore the mode first, so the test folder can be cleaned up.
+	std::filesystem::permissions(root, std::filesystem::perms::owner_all, std::filesystem::perm_options::replace, ec);
+}
+
 TEST("a missing scripts folder is still a problem")
 {
 	const auto root    = new_folder("watch-missing-scripts");

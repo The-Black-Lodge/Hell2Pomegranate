@@ -794,9 +794,11 @@ namespace h2_local_mods
 				return watch;
 			}
 
+			// No skip_permission_denied here: a folder the watcher cannot read is a watch problem, not an empty
+			// folder. Skipping the error would make the next snapshot look empty and the watcher would queue a
+			// reload of a mod it never really read.
 			std::vector<std::filesystem::path> subfolders;
-			for (std::filesystem::directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, ec), end; !ec && it != end;
-			     it.increment(ec))
+			for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
 			{
 				const auto entry_status = it->symlink_status(ec);
 				if (ec)
