@@ -7,11 +7,13 @@
 #include <toml.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <atomic>
 #include <cstdlib>
 #include <format> // Hell2Pomegranate: std::format for the crash report line (#111)
 #include <map>
 #include <pwd.h>
+#include <sys/clonefile.h> // clonefile for the dev data copy (#122)
 #include <set>
 #include <string>
 #include <unistd.h>
@@ -732,10 +734,21 @@ namespace h2_local_mods
 
 	namespace
 	{
-		// Copies one real file into the staging folder. Returns false, with problem naming the cause, when the
-		// copy fails.
-		bool copy_one_file(const std::filesystem::path& from, const std::filesystem::path& to, std::string& problem)
+		// Copies one real file into the staging folder. First it tries an APFS clone (#122): the clone is almost
+		// instant and shares disk blocks with the source until one of them changes. CLONE_NOFOLLOW: a link is
+		// never followed. If the clone fails (for example, another volume, or a disk that is not APFS), the
+		// normal copy runs. Returns false, with problem naming the cause, when the copy fails.
+		bool copy_one_file(const std::filesystem::path& from,
+		                   const std::filesystem::path& to,
+		                   bool allow_clone,
+		                   dev_data_copy_stats& stats,
+		                   std::string& problem)
 		{
+			if (allow_clone && clonefile(from.c_str(), to.c_str(), CLONE_NOFOLLOW | CLONE_NOOWNERCOPY) == 0)
+			{
+				++stats.cloned;
+				return true;
+			}
 			std::error_code ec;
 			std::filesystem::copy_file(from, to, std::filesystem::copy_options::none, ec);
 			if (ec)
@@ -743,13 +756,18 @@ namespace h2_local_mods
 				problem = "cannot copy " + to_utf8(from) + ": " + ec.message();
 				return false;
 			}
+			++stats.copied;
 			return true;
 		}
 
 		// Copies a real folder and everything under it. Never follows links: an entry that is a link or another
 		// kind is skipped. Returns false, with problem naming the cause, when a read or a copy fails. The loader
 		// deletes nothing (#109 and the file safety rules), so a failed copy leaves the staging folder in place.
-		bool copy_tree(const std::filesystem::path& from, const std::filesystem::path& to, std::string& problem)
+		bool copy_tree(const std::filesystem::path& from,
+		               const std::filesystem::path& to,
+		               bool allow_clone,
+		               dev_data_copy_stats& stats,
+		               std::string& problem)
 		{
 			std::error_code ec;
 			std::filesystem::create_directories(to, ec);
@@ -770,14 +788,14 @@ namespace h2_local_mods
 				}
 				if (status.type() == std::filesystem::file_type::directory)
 				{
-					if (!copy_tree(it->path(), to / it->path().filename(), problem))
+					if (!copy_tree(it->path(), to / it->path().filename(), allow_clone, stats, problem))
 					{
 						return false;
 					}
 				}
 				else if (status.type() == std::filesystem::file_type::regular)
 				{
-					if (!copy_one_file(it->path(), to / it->path().filename(), problem))
+					if (!copy_one_file(it->path(), to / it->path().filename(), allow_clone, stats, problem))
 					{
 						return false;
 					}
@@ -793,10 +811,53 @@ namespace h2_local_mods
 		}
 	} // namespace
 
+	data_tree_size measure_data_tree(const std::filesystem::path& folder)
+	{
+		data_tree_size size;
+		std::error_code ec;
+		// No recursion into links: recursive_directory_iterator does not follow directory links by default.
+		for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, ec), end;
+		     !ec && it != end; it.increment(ec))
+		{
+			std::error_code status_ec;
+			const auto status = it->symlink_status(status_ec);
+			if (status_ec || status.type() != std::filesystem::file_type::regular)
+			{
+				continue; // the copy skips links and other kinds too
+			}
+			std::error_code size_ec;
+			const auto bytes = it->file_size(size_ec);
+			++size.files;
+			if (!size_ec)
+			{
+				size.bytes += bytes;
+			}
+		}
+		return size;
+	}
+
+	std::string format_data_size(std::uintmax_t bytes)
+	{
+		constexpr const char* units[] = {"bytes", "KB", "MB", "GB", "TB"};
+		if (bytes < 1024)
+		{
+			return std::format("{} bytes", bytes);
+		}
+		double value = static_cast<double>(bytes);
+		size_t unit  = 0;
+		while (value >= 1024.0 && unit + 1 < std::size(units))
+		{
+			value /= 1024.0;
+			++unit;
+		}
+		return std::format("{:.1f} {}", value, units[unit]);
+	}
+
 	dev_data_result ensure_dev_data_folder(const std::filesystem::path& installed_data_folder,
 	                                       const std::filesystem::path& dev_data_root,
 	                                       const std::string& guid,
-	                                       std::string& problem)
+	                                       std::string& problem,
+	                                       bool allow_clone)
 	{
 		problem.clear();
 		const auto dest = dev_data_folder(dev_data_root, guid);
@@ -860,10 +921,28 @@ namespace h2_local_mods
 			return dev_data_result::failed;
 		}
 
-		if (!copy_tree(installed_data_folder, staging, problem))
+		// The start log (#122): a large mod can copy gigabytes before the game window opens. Without this line the
+		// game can look frozen.
+		const auto size = measure_data_tree(installed_data_folder);
+		LOGF(INFO,
+		     "Dev mode: copying {} files ({}) for {}. This can take some time.",
+		     size.files,
+		     format_data_size(size.bytes),
+		     guid);
+		const auto started = std::chrono::steady_clock::now();
+		dev_data_copy_stats stats;
+		if (!copy_tree(installed_data_folder, staging, allow_clone, stats, problem))
 		{
 			return dev_data_result::failed;
 		}
+		const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+		LOGF(INFO,
+		     "Dev mode: copied {} files for {} in {:.1f} s ({} clones, {} full copies).",
+		     stats.cloned + stats.copied,
+		     guid,
+		     seconds,
+		     stats.cloned,
+		     stats.copied);
 
 		// rename can replace an empty destination folder that another program makes after the check above.
 		// The risk is small and the loader deletes nothing (review fix).

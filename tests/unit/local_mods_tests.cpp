@@ -1100,3 +1100,95 @@ TEST("the mod path changes separators, then applies the redirect (#117)")
 
 	redirects = saved; // the other tests use the empty list
 }
+
+// Every real file under a folder, with its text and its permission bits, keyed by the path under the folder.
+static std::map<std::string, std::pair<std::string, std::filesystem::perms>> tree_listing(const std::filesystem::path& folder)
+{
+	std::map<std::string, std::pair<std::string, std::filesystem::perms>> listing;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(folder))
+	{
+		const auto path = entry.path();
+		const auto key  = std::filesystem::relative(path, folder).string();
+		if (entry.is_symlink())
+		{
+			listing[key] = {"<link>", std::filesystem::perms::none};
+		}
+		else if (entry.is_regular_file())
+		{
+			listing[key] = {read(path), entry.status().permissions()};
+		}
+		else
+		{
+			listing[key] = {"<folder>", std::filesystem::perms::none};
+		}
+	}
+	return listing;
+}
+
+TEST("the clone copy and the normal copy give the same dev data folder (#122)")
+{
+	const auto root    = new_folder("dev-data-clone");
+	const auto plugins = root / "plugins_data";
+	const auto outside = root / "outside";
+	write(outside / "secret.sjson", "secret");
+	write(plugins / "Author-Mod" / "data.sjson", "{}");
+	write(plugins / "Author-Mod" / "sub" / "deep" / "extra.txt", "x");
+	write(plugins / "Author-Mod" / "empty.txt", "");
+	std::filesystem::create_directories(plugins / "Author-Mod" / "empty-folder");
+	std::filesystem::permissions(plugins / "Author-Mod" / "data.sjson", std::filesystem::perms::owner_read | std::filesystem::perms::owner_write
+	                                                                       | std::filesystem::perms::owner_exec);
+	std::filesystem::create_symlink(outside / "secret.sjson", plugins / "Author-Mod" / "link.sjson");
+	std::filesystem::create_directory_symlink(outside, plugins / "Author-Mod" / "link-folder");
+	for (const auto& name : special_names())
+	{
+		write(plugins / "Author-Mod" / name / "file.txt", name);
+	}
+
+	std::string problem;
+	CHECK(ensure_dev_data_folder(plugins / "Author-Mod", root / "with_clone", "Author-Mod", problem, true) == dev_data_result::copied);
+	CHECK(problem.empty());
+	CHECK(ensure_dev_data_folder(plugins / "Author-Mod", root / "without_clone", "Author-Mod", problem, false)
+	      == dev_data_result::copied);
+	CHECK(problem.empty());
+
+	const auto cloned = tree_listing(root / "with_clone" / "Author-Mod");
+	const auto copied = tree_listing(root / "without_clone" / "Author-Mod");
+	CHECK(cloned == copied);
+	CHECK(cloned.contains("sub/deep/extra.txt"));
+	CHECK(cloned.contains("empty-folder"));
+	CHECK(!cloned.contains("link.sjson"));  // links are skipped, never followed, in both ways
+	CHECK(!cloned.contains("link-folder"));
+	CHECK(!copied.contains("link-folder"));
+
+	// A change to the clone does not change the installed file.
+	write(root / "with_clone" / "Author-Mod" / "sub" / "deep" / "extra.txt", "changed");
+	CHECK(read(plugins / "Author-Mod" / "sub" / "deep" / "extra.txt") == "x");
+	CHECK(read(outside / "secret.sjson") == "secret");
+}
+
+TEST("the data tree size counts real files only (#122)")
+{
+	const auto root = new_folder("dev-data-size");
+	write(root / "data" / "a.txt", "12345");
+	write(root / "data" / "sub" / "b.txt", "123");
+	write(root / "outside" / "big.txt", std::string(1000, 'x'));
+	std::filesystem::create_symlink(root / "outside" / "big.txt", root / "data" / "link.txt");
+	std::filesystem::create_directory_symlink(root / "outside", root / "data" / "link-folder");
+
+	const auto size = measure_data_tree(root / "data");
+	CHECK(size.files == 2);
+	CHECK(size.bytes == 8);
+
+	const auto missing = measure_data_tree(root / "gone");
+	CHECK(missing.files == 0);
+	CHECK(missing.bytes == 0);
+}
+
+TEST("the data size text for the log (#122)")
+{
+	CHECK(format_data_size(0) == "0 bytes");
+	CHECK(format_data_size(1023) == "1023 bytes");
+	CHECK(format_data_size(1024) == "1.0 KB");
+	CHECK(format_data_size(1536) == "1.5 KB");
+	CHECK(format_data_size(5ull * 1024 * 1024 * 1024 + 100ull * 1024 * 1024) == "5.1 GB");
+}
