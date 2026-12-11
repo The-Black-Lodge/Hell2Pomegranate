@@ -19,6 +19,7 @@
 #include "hell2pomegranate/dev_mode.hpp"  // Hell2Pomegranate: dev mode (#107)
 #include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107)
 #include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
+#include "hell2pomegranate/dev_mode_status.hpp" // Hell2Pomegranate: the dev mode overlay status (#111)
 #include "string/string.hpp"
 
 #include <deque>
@@ -338,6 +339,7 @@ namespace big
 						    {
 							    LOGF(WARNING, "Dev mode: {} The local mod {} keeps its last watch state.", after.problem, w.guid);
 							    w.last_problem = after.problem;
+							    h2_dev_mode_status::record_problem(w.guid, after.problem); // Hell2Pomegranate: the overlay shows the problem of this mod (#111)
 						    }
 						    continue;
 					    }
@@ -345,6 +347,7 @@ namespace big
 					    {
 						    LOGF(INFO, "Dev mode: the watched folders of the local mod {} can be read again.", w.guid);
 						    w.last_problem.clear();
+						    h2_dev_mode_status::record_problem(w.guid, ""); // Hell2Pomegranate: the overlay clears the problem line of this mod (#111)
 					    }
 
 					    bool lua_changed              = false;
@@ -369,6 +372,7 @@ namespace big
 									    g_lua_manager->m_to_reload_queue.push(mod.get());
 									    g_lua_manager->m_to_reload_duplicate_checker.insert(w.guid);
 									    g_lua_manager->m_hot_reloading_generation_count++;
+									    h2_dev_mode_status::record_reload(w.guid); // Hell2Pomegranate: the overlay shows the last reload (#111). The status mutex is a leaf, so this is safe under the module locks.
 									    break;
 								    }
 							    }
@@ -697,16 +701,31 @@ namespace big
 		for (const auto& module : m_modules)
 		{
 			bool has_errors = module->m_error_count > 0;
-			if (has_errors)
+			// Hell2Pomegranate: dev mode overlay (#111). A local mod project gets the "[local]" tag, in amber while
+			// it has no errors. The red error color wins over the amber tag.
+			const bool is_local = h2_local_mods::is_local_mod(module->info());
+			const bool tinted = has_errors || is_local;
+			if (tinted)
 			{
-				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.0f, 0.0f, 1.0f));
+				ImGui::PushStyleColor(ImGuiCol_Text, has_errors ? ImVec4(1.0f, 0.0f, 0.0f, 1.0f) : ImVec4(1.0f, 0.75f, 0.0f, 1.0f));
 			}
 
-			if (ImGui::BeginMenu(module->guid().c_str()))
+			// Hell2Pomegranate: the "##" part keeps the guid as the menu ID, so the ID does not change with the tag.
+			const std::string label = h2_local_mods::mod_menu_label(module->guid(), is_local);
+			const std::string menu_id = label + "##" + module->guid();
+
+			if (ImGui::BeginMenu(menu_id.c_str()))
 			{
-				if (has_errors)
+				// Hell2Pomegranate: pop the tint (red or amber) here, so the menu items keep the normal text color.
+				if (tinted)
 				{
 					ImGui::PopStyleColor();
+				}
+
+				// Hell2Pomegranate: like upstream, the error count shows only for a mod with errors. A local mod
+				// with 0 errors keeps its amber tag, but it has no error line.
+				if (has_errors)
+				{
 					ImGui::Text("Error Count: %d (Hover for more details)", module->m_error_count);
 					if (ImGui::IsItemHovered())
 					{
@@ -725,6 +744,24 @@ namespace big
 					imgui_text("Version: %s", manifest.version_number);
 					imgui_text("Website URL: %s", manifest.website_url);
 					imgui_text("Description: %s", manifest.description);
+
+					// Hell2Pomegranate: dev mode overlay (#111). A local mod shows where its project folders are and which
+					// installed version it replaces. Installed mods show none of this. imgui_text draws only a non-empty
+					// string, so the data folder and the replaced version pass only when they are set. Each lovely folder
+					// gets its own line.
+					if (is_local)
+					{
+						const auto& info = module->info();
+						ImGui::Text("Source: local project");
+						imgui_text("Project folder: %s", info.m_project_root.string());
+						imgui_text("Scripts folder: %s", info.m_folder_path.string());
+						imgui_text("Data folder: %s", info.m_data_folder_path.string());
+						for (const auto& dir : info.m_lovely_dirs)
+						{
+							imgui_text("Lovely folder: %s", dir.string());
+						}
+						imgui_text("Replaces installed version: %s", info.m_replaced_version);
+					}
 
 					if (!manifest.dependencies.empty())
 					{
@@ -757,9 +794,22 @@ namespace big
 					posix_spawn(&pid, argv[0], nullptr, nullptr, (char* const*)argv, nullptr);
 				}
 
+				// Hell2Pomegranate: dev mode overlay (#111). For a local mod, this opens the project folder (the folder
+				// with the thunderstore.toml) in Finder. Same `open` pattern as above, no shell.
+				if (is_local)
+				{
+					if (ImGui::Button("Open Project Folder"))
+					{
+						const std::string folder = module->info().m_project_root.string();
+						const char* argv[]       = {"/usr/bin/open", folder.c_str(), nullptr};
+						pid_t pid;
+						posix_spawn(&pid, argv[0], nullptr, nullptr, (char* const*)argv, nullptr);
+					}
+				}
+
 				ImGui::EndMenu();
 			}
-			else if (has_errors)
+			else if (tinted)
 			{
 				ImGui::PopStyleColor();
 			}
@@ -828,18 +878,40 @@ namespace big
 	void lua_manager::update_crash_mod_list()
 	{
 		std::string text;
+		// Hell2Pomegranate: dev mode overlay (#111). The first line marks a dev mode session, so a crash report
+		// from a dev session never looks like a normal game report. The rule is the same as the DEV MODE menu:
+		// dev mode is on, or a loaded mod is local. h2_dev_mode::enabled() reads the config file on each call, so
+		// the user can set DevMode = false while the game runs, but the local mods stay loaded until the restart.
+		// A report with [local] lines must always start with "Dev mode: on".
+		bool any_local_mod = false;
 		for (const auto& module : m_modules)
 		{
-			text += module->guid() + " " + module->manifest().version_number;
-			if (module->m_error_count)
+			any_local_mod = h2_local_mods::is_local_mod(module->info());
+			if (any_local_mod)
 			{
-				text += std::format(" ({} errors)", module->m_error_count);
+				break;
 			}
+		}
+		if (h2_dev_mode::enabled() || any_local_mod)
+		{
+			text += "Dev mode: on\n";
+		}
+		for (const auto& module : m_modules)
+		{
+			// Hell2Pomegranate: dev mode overlay (#111). The pure helper adds the " [local]" tag before the error
+			// count. No project paths: a crash report can be shared with other people.
+			text += h2_local_mods::crash_mod_line(
+			                                      module->guid(),
+			                                      module->manifest().version_number,
+			                                      module->m_error_count,
+			                                      h2_local_mods::is_local_mod(module->info()));
 			text += "\n";
 		}
-		if (text.empty())
+		if (m_modules.empty())
 		{
-			text = "(no mods are loaded)\n";
+			// Hell2Pomegranate: (#111) the check reads m_modules now, because the dev mode line above can make the
+			// text non-empty while no mod is loaded.
+			text += "(no mods are loaded)\n";
 		}
 		h2_crash_set_mod_list(text.c_str());
 	}

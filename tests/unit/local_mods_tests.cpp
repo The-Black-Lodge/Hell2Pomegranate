@@ -413,6 +413,61 @@ TEST("the loader merge replaces an installed mod and joins a new ID")
 	CHECK(module_map.contains("Fresh-Mod"));                                                   // the new ID joins the map
 }
 
+TEST("the merge records the replaced installed version (#111)")
+{
+	std::map<std::string, big::module_info> module_map;
+
+	big::module_info installed;
+	installed.m_guid                           = "AuthorName-SameMod";
+	installed.m_manifest.version_number        = "1.0.0";
+	module_map["AuthorName-SameMod"] = installed;
+
+	local_mod local;
+	local.guid                             = "AuthorName-SameMod";
+	local.module_info.m_guid               = "AuthorName-SameMod";
+	local.module_info.m_project_root       = "/dev/AuthorName-SameMod";
+	local.module_info.m_manifest.version_number = "2.0.0";
+
+	local_mod fresh;
+	fresh.guid                             = "Fresh-Mod";
+	fresh.module_info.m_guid               = "Fresh-Mod";
+	fresh.module_info.m_project_root       = "/dev/Fresh-Mod";
+
+	merge_local_mods_into_module_map(module_map, { local, fresh });
+
+	// The replaced version comes from the installed manifest, not from the local one (#111).
+	CHECK(module_map["AuthorName-SameMod"].m_replaced_version == "1.0.0");
+	CHECK(module_map["AuthorName-SameMod"].m_manifest.version_number == "2.0.0");
+	// A new ID replaces nothing, so it has no replaced version.
+	CHECK(module_map["Fresh-Mod"].m_replaced_version.empty());
+	// The project root and the local flag survive the merge.
+	CHECK(is_local_mod(module_map["AuthorName-SameMod"]));
+	CHECK(is_local_mod(module_map["Fresh-Mod"]));
+}
+
+TEST("the scan records the project root and the lovely folders on the module info (#111)")
+{
+	const auto root = new_folder("dev-info");
+	make_mod(root, "DevMod");
+	write(root / "DevMod" / "plugins" / "lovely" / "patch.toml", "");
+
+	const auto mods = scan_local_mods({ root }, {});
+	CHECK(mods.size() == 1);
+	if (mods.size() == 1)
+	{
+		// take_project_folder fills the dev fields on the module info the loader merges into the map.
+		CHECK(mods[0].module_info.m_project_root == root / "DevMod");
+		CHECK(mods[0].module_info.m_lovely_dirs.size() == 1);
+		CHECK(mods[0].module_info.m_lovely_dirs[0] == root / "DevMod" / "plugins");
+		CHECK(is_local_mod(mods[0].module_info));
+	}
+
+	// An installed mod has no project root, so is_local_mod is false.
+	big::module_info installed;
+	installed.m_guid = "AuthorName-DevMod";
+	CHECK(!is_local_mod(installed));
+}
+
 TEST("the skip list matches installed folder names case-insensitively")
 {
 	const auto plugins = new_folder("skip-list") / "plugins";
@@ -690,4 +745,18 @@ TEST("the session scan runs one time")
 	CHECK(session_local_mods({ root }, {}).empty());
 
 	reset_session_local_mods();
+}
+
+TEST("the mod menu label adds the [local] tag (#111)")
+{
+	CHECK(mod_menu_label("AuthorName-ModName", false) == "AuthorName-ModName");
+	CHECK(mod_menu_label("AuthorName-ModName", true) == "AuthorName-ModName [local]");
+}
+
+TEST("the crash mod line marks local mods and errors (#111)")
+{
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 0, false) == "Author-Mod 1.0.0");
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 0, true) == "Author-Mod 1.0.0 [local]");
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 2, false) == "Author-Mod 1.0.0 (2 errors)");
+	CHECK(crash_mod_line("Author-Mod", "1.0.0", 2, true) == "Author-Mod 1.0.0 [local] (2 errors)");
 }

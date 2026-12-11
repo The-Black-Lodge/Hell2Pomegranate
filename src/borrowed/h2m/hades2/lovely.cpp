@@ -5,6 +5,7 @@
 #include "hell2pomegranate/dev_mode.hpp"   // Hell2Pomegranate: dev mode (#107)
 #include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107)
 #include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
+#include "hell2pomegranate/dev_mode_status.hpp" // Hell2Pomegranate: the dev mode overlay status (#111)
 
 #include <file_manager/file_manager.hpp>
 #include <hades2/pdb_symbol_map.hpp>
@@ -76,6 +77,7 @@ void h2_lovely_rebuild::rebuild_if_requested()
 	if (h2_lovely_rebuild::take())
 	{
 		init_lovely_table();
+		h2_dev_mode_status::record_rebuild(); // Hell2Pomegranate: the overlay shows the last rebuild (#111). The game thread records it after the rebuild ran.
 	}
 }
 

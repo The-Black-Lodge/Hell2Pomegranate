@@ -134,6 +134,7 @@ static void draw_main_menu_bar() {
 		h2_rom_draw_debug_draw_menu(); // Hell2Modding gui.cpp:380-437
 		ImGui::EndMenu();
 	}
+	h2_rom_draw_dev_mode_menu(); // Hell2Pomegranate: the DEV MODE menu at the right end of the bar (#111); nothing when DevMode is off
 	ImGui::EndMainMenuBar();
 }
 
