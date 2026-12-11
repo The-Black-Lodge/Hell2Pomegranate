@@ -2,13 +2,13 @@ H2-SIGNED-1
 -----BEGIN SSH SIGNATURE-----
 U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg0XQ6Z9y13hVCF3MDX72ft+dUkr
 lXVMahVoJFwgVesH4AAAAYaGVsbDJwb21lZ3JhbmF0ZS1yZWxlYXNlAAAAAAAAAAZzaGE1
-MTIAAABTAAAAC3NzaC1lZDI1NTE5AAAAQLpdHhoFouGaohyzZk9OK9sQM5IGQmQ+LcAprp
-8g3pbtjFAcrDbjJPIa+bdDogCueW5cC+AVQTMAhUlTu+6SaQE=
+MTIAAABTAAAAC3NzaC1lZDI1NTE5AAAAQB1vvDsRnxUT//w+GY6wQ2xCPvbdGJInEtVlnJ
+QiFa7l0W1PsPUpDjy9JG1YKvuwFytMteY7GzKJO5skVeITkQ4=
 -----END SSH SIGNATURE-----
 {
-   "date" : "2026-12-08",
+   "date" : "2026-12-11",
    "format" : 1,
-   "number" : 5,
+   "number" : 6,
    "project" : "hell2pomegranate",
    "releases" : [
       {
@@ -65,6 +65,17 @@ MTIAAABTAAAAC3NzaC1lZDI1NTE5AAAAQLpdHhoFouGaohyzZk9OK9sQM5IGQmQ+LcAprp
          "type" : "final",
          "url" : "https://github.com/The-Black-Lodge/hell2pomegranate/releases/download/v0.1.4/libsdkencryptedappticket.dylib",
          "version" : "0.1.4"
+      },
+      {
+         "commit" : "1fd73983f58eb0e24af6b4e3588a295645f23a26",
+         "dylib_sha256" : "6b97445dcde4abad1353eb73223753dc61aa79580b8235ccbdd87c546cca6c2f",
+         "memory_support_sha256" : "a510c3641ba2ec791827a9b311cf8daad3f7799ef67476d701de1b7ca66155b4",
+         "min_h2macmods" : "0.1.0",
+         "sha256" : "6b97445dcde4abad1353eb73223753dc61aa79580b8235ccbdd87c546cca6c2f",
+         "size" : 23243440,
+         "type" : "final",
+         "url" : "https://github.com/The-Black-Lodge/hell2pomegranate/releases/download/v0.2.0/libsdkencryptedappticket.dylib",
+         "version" : "0.2.0"
       }
    ]
 }
