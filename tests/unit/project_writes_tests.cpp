@@ -101,9 +101,12 @@ TEST("the tracker reports the first write into each project folder (#116)")
 
 	CHECK(!t.note("/elsewhere/a.txt")); // a write out of all project folders is not reported
 
-	// New project folders clear the record of earlier writes.
-	t.set_projects({{.guid = "Author-ModA", .root = "/dev/ModA"}});
+	// A Lua state reload sets the project folders again. The record of earlier writes stays, so the warning
+	// comes one time in each game session. A removed project folder is not reported.
+	t.set_projects({{.guid = "Author-ModA", .root = "/dev/ModA"}, {.guid = "Author-ModC", .root = "/dev/ModC"}});
 	const auto again = t.note("/dev/ModA/a.txt");
-	CHECK(again && again->first);
+	CHECK(again && !again->first);
+	const auto added = t.note("/dev/ModC/d.txt");
+	CHECK(added && added->first);
 	CHECK(!t.note("/dev/ModB/c.txt"));
 }

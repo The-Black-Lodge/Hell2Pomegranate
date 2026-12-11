@@ -79,8 +79,7 @@ namespace h2_project_writes
 	void tracker::set_projects(std::vector<project> projects)
 	{
 		std::lock_guard lock(m_mutex);
-		m_projects = std::move(projects);
-		m_warned.clear();
+		m_projects = std::move(projects); // m_warned stays, so a Lua state reload does not repeat the warning
 	}
 
 	std::optional<report> tracker::note(const std::filesystem::path& target)

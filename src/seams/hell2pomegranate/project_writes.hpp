@@ -44,7 +44,8 @@ namespace h2_project_writes
 	class tracker
 	{
 	public:
-		// Replaces the project folders. The record of earlier writes is cleared.
+		// Replaces the project folders. The record of earlier writes stays: a Lua state reload (a save load) runs
+		// the scan again, and the warning comes one time in each game session, not one time in each load.
 		void set_projects(std::vector<project> projects);
 
 		// Checks one write target. Returns empty when the target is in no project folder. A project folder
