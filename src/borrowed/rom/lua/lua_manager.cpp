@@ -157,7 +157,7 @@ namespace big
 	// Hell2Pomegranate: dev mode (#109). A local mod that replaces an installed mod also gets a dev data folder:
 	// a persistent copy of the installed plugins_data/<guid> folder under the dev data root. The mod reads and
 	// writes the copy, and the installed folder stays untouched. The copy runs only when the folder does not
-	// exist. The loader deletes nothing. A project with its own ./plugins_data entry keeps that entry (#116).
+	// exist. The loader deletes nothing. A project with its own ./plugins_data entry keeps that entry (#109 review fix).
 	void lua_manager::load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info)
 	{
 		if (!h2_dev_mode::enabled())
