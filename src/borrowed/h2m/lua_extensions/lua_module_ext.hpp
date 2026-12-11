@@ -59,8 +59,9 @@ namespace big
 			if (ns.valid())
 			{
 				// Hell2Pomegranate: dev mode (#107). A local mod with a ./plugins_data entry keeps its SJSON data in
-				// the data folder of the project. An installed mod keeps plugins_data/<guid>/<SJSON dir>. The write
-				// problem for local mods stays deferred (#109).
+				// the data folder of the project. An installed mod keeps plugins_data/<guid>/<SJSON dir>. A local
+				// mod that replaces an installed mod keeps its SJSON data in its dev data folder (#109). The
+				// project folder write problem stays deferred (#116).
 				auto sjson_base = m_info.m_data_folder_path.empty()
 				                      ? g_file_manager.get_project_folder("plugins_data").get_path() / m_info.m_guid
 				                      : m_info.m_data_folder_path;

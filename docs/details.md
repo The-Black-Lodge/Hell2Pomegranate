@@ -77,6 +77,10 @@ To turn it on, set `DevMode = true` in the `[General]` section of `config/Hell2P
 
 Each project folder gives one local mod. The mod loads its scripts folder from the `[[build.copy]]` entries. A local mod with the same ID replaces the installed mod. A `lovely.toml` file or a `lovely` folder in the project adds lovely patches. An optional `./plugins_data` entry gives the `_PLUGIN` data paths.
 
+A local mod that replaces an installed mod gets a dev data folder. It sits at `dev_data/<guid>` under the Hell2Pomegranate application support folder. A project with its own `./plugins_data` entry keeps that entry instead. The loader copies the installed `plugins_data/<guid>` folder into the dev data folder, one time. If the installed mod had no data folder, the loader makes an empty dev data folder. This keeps the mod data paths the same on each start. The mod reads and writes this copy through the `_PLUGIN` data paths, and the installed folder stays untouched. The copy is the mod's persistent state, so the loader never refreshes it. When an installed mod updates and adds data, the copy can go stale. To reset, delete the dev data folder. The log warns about a dev data folder whose mod ID the scan does not know. The loader does not delete it.
+
+The dev data folder covers the `_PLUGIN` data paths only, and it has two known limits. `rom.paths.plugins_data()` still points at the shared installed folder. A mod that uses it for its own subfolder can still write there. Also, the startup scans read the installed `plugins_data` folder, not the dev data copy. Data file changes in the copy take effect only when the mod registers them at runtime, such as through `rom.data.register_sjson_file`.
+
 With DevMode on, the loader watches the project folders. A `.lua` change reloads the mod. A lovely patch file change rebuilds the lovely patch table. A new project folder needs a game restart.
 
 The search does not follow links. The loader does not write into a project folder. A mod can still write into it. The `_PLUGIN` data paths point at the `./plugins_data` entry inside the project. A mod that saves its own config or data puts those files in the project folder.

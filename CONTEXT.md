@@ -68,6 +68,10 @@ _Avoid_: native mod, DLL mod
 The Terminal app in its own repository that installs Hell2Pomegranate from its GitHub release, and Thunderstore mods with their dependencies. Hell2Pomegranate takes the place of the Hell2Modding dependency. It warns about Windows-native mods.
 _Avoid_: mod manager, package manager
 
+**Dev data folder**:
+A persistent writable copy that Hell2Pomegranate makes for a local mod that replaces an installed mod. It sits at `dev_data/<guid>` under the Hell2Pomegranate application support folder. The loader copies the installed `plugins_data/<guid>` folder into it, one time. The local mod reads and writes the copy. The installed folder stays untouched.
+_Avoid_: cache, dev folder
+
 ### When the game stops
 
 **Crash report**:
