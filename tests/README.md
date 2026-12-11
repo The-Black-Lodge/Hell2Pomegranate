@@ -84,3 +84,23 @@ Results. All steps passed.
 5. The other local mods gave no line.
 
 The first test, with commit `c7ac880`, found one problem: the warning came again after a save load. Commit `8880991` fixed it.
+
+### Dev mode: local data folders (#117)
+
+Results of the manual test on 2026-12-11, with commit `bbe5472` installed by `scripts/install.sh`.
+
+Setup: `DevMode = true`, with the test projects from the #107, #109, and #116 tests:
+
+- the local JowdayDamageMeter, with a `./plugins_data` entry (`./packages`), which replaces the installed mod;
+- the local Jowday-Perfectoinist, with no data entry, which replaces the installed mod and has a dev data folder;
+- `DevTest-WriteLocal`, a new local mod with a `./plugins_data` entry. It reads and writes a file through `rom.paths.plugins_data()/<guid>`, and its data folder has one SJSON overlay file.
+
+Results. All steps passed.
+
+1. The loader decided the data folders one time, at the start, and wrote one redirect line for each local mod with a data folder. A save load did not repeat them.
+2. The startup scan skipped the installed data folders of Jowday-DamageMeter and Jowday-Perfectoinist, and scanned the local data folders.
+3. The game loaded the packages of both mods from the local data folders. Perfectoinist worked, and its graphic showed in the game.
+4. The SJSON overlay scan added the overlay file from the data folder of `DevTest-WriteLocal`. There was no error.
+5. The read through `rom.paths.plugins_data()/<guid>` found the file in the data folder of the project. The write through it went into the same folder, with the #116 debug line. The installed `plugins_data` folder got no `DevTest-WriteLocal` folder.
+
+Not tested: the #33 absolute path rule for a local data folder. No test mod opens a model or a package by its absolute path.
