@@ -210,4 +210,6 @@ std::variant<int, toml::table *> getTableFromStringInState(sol::state_view state
 	{
 		return lua_error(state.lua_state());
 	}
+
+	return 0; // Hell2Pomegranate: not reached. Each try path returns and each catch sets h2_raise_9 (#84).
 }

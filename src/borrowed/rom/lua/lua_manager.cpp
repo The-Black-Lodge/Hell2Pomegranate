@@ -765,10 +765,11 @@ namespace big
 				// with 0 errors keeps its amber tag, but it has no error line.
 				if (has_errors)
 				{
-					ImGui::Text("Error Count: %d (Hover for more details)", module->m_error_count);
+					ImGui::Text("Error Count: %zu (Hover for more details)", module->m_error_count); // Hell2Pomegranate: %zu for size_t (#84)
 					if (ImGui::IsItemHovered())
 					{
-						ImGui::SetTooltip("The mod produced %d errors. It may not work correctly. If it still works as "
+						// Hell2Pomegranate: %zu for size_t (#84)
+						ImGui::SetTooltip("The mod produced %zu errors. It may not work correctly. If it still works as "
 						                  "expected, feel free to ignore this warning.",
 						                  module->m_error_count);
 					}

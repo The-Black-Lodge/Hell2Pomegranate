@@ -2,6 +2,7 @@
 // mods save.
 #include "test.hpp"
 
+#include "lua/bindings/gui_element.hpp"
 #include "lua/bindings/toml/utilities/utilities.hpp"
 
 #include <lua/sol_include.hpp>
@@ -79,3 +80,41 @@ TEST("rom.toml options")
 	CHECK(with({{"", false}}) == (base & ~format_flags::indentation));
 	CHECK(with({{"", true}}) == base);
 }
+
+// Calls getTableFromStringInState from Lua, so that a Lua error in it is caught by pcall.
+static int table_from_string(lua_State* L)
+{
+	auto result = getTableFromStringInState(sol::state_view(L), 1);
+	if (auto table = std::get_if<toml::table*>(&result))
+	{
+		lua_pushinteger(L, static_cast<lua_Integer>((*table)->size()));
+		delete *table;
+		return 1;
+	}
+	return std::get<int>(result);
+}
+
+// Each path of getTableFromStringInState returns a value or raises a Lua error (#84).
+TEST("rom.toml text to table")
+{
+	sol::state lua;
+	lua.open_libraries(sol::lib::base);
+	lua.set_function("table_from_string", &table_from_string);
+
+	sol::table good = lua.safe_script("return {pcall(table_from_string, 'a = 1\\nb = 2')}");
+	CHECK(good[1].get<bool>());
+	CHECK(good[2].get<int>() == 2);
+
+	// Text that is not TOML: the error value is a table that tells where the error is.
+	sol::table bad_text = lua.safe_script("return {pcall(table_from_string, 'a = ')}");
+	CHECK(!bad_text[1].get<bool>());
+	CHECK(bad_text[2].get_type() == sol::type::table);
+
+	// Not a string: a Lua error with a message.
+	sol::table not_text = lua.safe_script("return {pcall(table_from_string, {})}");
+	CHECK(!not_text[1].get<bool>());
+	CHECK(not_text[2].get_type() == sol::type::string);
+}
+
+// Mods give std::unique_ptr<gui_element> objects, which delete subclasses through the base class (#84).
+static_assert(std::has_virtual_destructor_v<lua::gui::gui_element>);
