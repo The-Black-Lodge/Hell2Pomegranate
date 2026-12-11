@@ -1,5 +1,6 @@
 // Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/bindings/hades/gpk.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "gpk.hpp" // Hell2Pomegranate: upstream includes audio.hpp, which only works through its precompiled header
+#include "hell2pomegranate/project_writes.hpp" // Hell2Pomegranate: the project folder write warning (#116)
 
 #include <hell2pomegranate/mod_path.hpp>
 #include <dlfcn.h>
@@ -155,6 +156,7 @@ namespace lua::hades::gpk
 		// Hell2Pomegranate: Mod paths may use '\' (ADR 0005)
 		const std::filesystem::path input_folder_path  = h2_mod_path(input_folder_path_in);
 		const std::filesystem::path output_folder_path = h2_mod_path(output_folder_path_in);
+		h2_project_writes::check("rom.gpk.decompress_folder", h2_mod_path(output_folder_path_in)); // Hell2Pomegranate: #116
 		for (const auto &entry : std::filesystem::recursive_directory_iterator(input_folder_path, std::filesystem::directory_options::skip_permission_denied | std::filesystem::directory_options::follow_directory_symlink))
 		{
 			if (!entry.exists() || entry.is_directory())
@@ -176,6 +178,7 @@ namespace lua::hades::gpk
 		// Hell2Pomegranate: Mod paths may use '\' (ADR 0005)
 		const std::filesystem::path input_file_path    = h2_mod_path(input_file_path_in);
 		const std::filesystem::path output_folder_path = h2_mod_path(output_folder_path_in);
+		h2_project_writes::check("rom.gpk.decompress_file", h2_mod_path(output_folder_path_in)); // Hell2Pomegranate: #116
 		if (!std::filesystem::exists(input_file_path))
 		{
 			LOG(ERROR) << input_file_path << " does not exist.";

@@ -20,6 +20,7 @@
 #include "hell2pomegranate/local_mods.hpp" // Hell2Pomegranate: the local mod scan (#107)
 #include "hell2pomegranate/lovely_rebuild.hpp" // Hell2Pomegranate: the lovely rebuild flag (#108 "Hot reload")
 #include "hell2pomegranate/dev_mode_status.hpp" // Hell2Pomegranate: the dev mode overlay status (#111)
+#include "hell2pomegranate/project_writes.hpp" // Hell2Pomegranate: the project folder write warning (#116)
 #include "string/string.hpp"
 
 #include <deque>
@@ -168,6 +169,17 @@ namespace big
 		// One scan per session (review fix): the lovely init (hades2/lovely.cpp) calls session_local_mods first and
 		// shares this result, and the hot reload rebuild reuses it. The watcher below watches m_local_mods.
 		m_local_mods = h2_local_mods::session_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
+
+		// Hell2Pomegranate: the project folder write warning (#116). The io, os, and rom write functions check
+		// their targets against these project folders and write a warning in the log. They do not stop a write.
+		{
+			std::vector<h2_project_writes::project> projects;
+			for (const auto& local_mod : m_local_mods)
+			{
+				projects.push_back({.guid = local_mod.guid, .root = local_mod.root});
+			}
+			h2_project_writes::session_tracker().set_projects(std::move(projects));
+		}
 
 		// Hell2Pomegranate: the dev data root (#109). get_project_folder makes the folder when it is missing and
 		// throws when a file or a link is in the way. A bad root must not stop the start, so the local mods keep

@@ -20,6 +20,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 */
 
 #include "sol/forward.hpp"
+#include "hell2pomegranate/project_writes.hpp" // Hell2Pomegranate: the project folder write warning (#116)
 #include "hell2pomegranate/lua_error.hpp" // Hell2Pomegranate: Lua errors raised outside C++ catch handlers (#19)
 #include "hell2pomegranate/mod_path.hpp" // Hell2Pomegranate: Mod path normalisation
 
@@ -188,6 +189,7 @@ extern "C"
 					        .c_str());
 				}
 				auto flags = tableToFormatFlags(sol::stack::check_get<sol::table>(L, 3));
+				h2_project_writes::check("rom.toml.encodeToFile", filePath); // Hell2Pomegranate: #116
 
 				toml::table* tomlTable;
 

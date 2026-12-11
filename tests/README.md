@@ -13,7 +13,7 @@ The command builds and runs all automatic tests. It fails if a test fails. It do
 | File | Tests |
 |---|---|
 | `safety.pl` | The safety rules |
-| `unit/` | Start options, paths, settings, GUI settings and the overlay key, known patterns, mod state, mod patches, TOML options, probe logs, crash reports, the obstacle guard, sprite outline requests, Bink flashes and outlines, the dev data folder rules, the thread frame allocator size, the text buffers, and the text of the console files |
+| `unit/` | Start options, paths, settings, GUI settings and the overlay key, known patterns, mod state, mod patches, TOML options, probe logs, crash reports, the obstacle guard, sprite outline requests, Bink flashes and outlines, the dev data folder rules, the project folder write warning, the thread frame allocator size, the text buffers, and the text of the console files |
 | `memory_support.pl` | The `rom.memory` support JSON sample (core Perl only) |
 | `text_core.pl` | Em dashes and contractions in `src/core` and `src/seams/hell2pomegranate` string literals; protected log markers |
 | `text.pl` | Writing-style checks on README, glossary, ADRs, and agent docs (em dashes, contractions, long sentences, links, warnings) |
@@ -68,3 +68,19 @@ Results. All steps passed.
 The test found two problems, and both were fixed before this record. A missing patch file stopped the watcher (fixed in `b9f0205`). Each change was handled two times, because the game makes its Lua manager two times and each one started a watcher (fixed in `390041a`).
 
 A rebuilt patch table applies only to the scripts that the game loads after the rebuild. To see a patch change in scripts that are already loaded, restart the game.
+
+### Dev mode: project folder write warning (#116)
+
+Results of the manual test on 2026-12-11, with commit `8880991` installed by `scripts/install.sh`.
+
+Setup: `DevMode = true`, with the test projects from the #107 test. A new test project, `DevTest-WriteLocal`, has a `./plugins_data` entry. Its `main.lua` reads one file from the data folder of the project. Then it writes a file with `io.open`, makes a folder with `rom.path.create_directory`, renames the file with `os.rename`, and removes the renamed file with `os.remove`.
+
+Results. All steps passed.
+
+1. The first write (`io.open`) gave one warning with the mod ID and the path.
+2. The later writes gave debug lines only: `rom.path.create_directory`, `os.rename` (one line for the old name and one for the new name), and `os.remove`.
+3. The read gave no line.
+4. After a save load, the Lua state reload ran the mod again. The same writes gave debug lines only, with no second warning.
+5. The other local mods gave no line.
+
+The first test, with commit `c7ac880`, found one problem: the warning came again after a save load. Commit `8880991` fixed it.

@@ -85,6 +85,16 @@ With DevMode on, the loader watches the project folders. A `.lua` change reloads
 
 The search does not follow links. The loader does not write into a project folder. A mod can still write into it. The `_PLUGIN` data paths point at the `./plugins_data` entry inside the project. A mod that saves its own config or data puts those files in the project folder.
 
+The loader permits a write into a project folder, but it writes a warning in the log. The first write into each project folder in a game session gives a warning with the path. Later writes into the same folder go to the log at debug level only. The check covers these Lua functions, from all mods:
+
+- `io.open` with a write mode, `io.output` with a file name, `os.remove`, and `os.rename`
+- `rom.path.create_directory` and `rom.path.copy_file`
+- `rom.toml.encodeToFile`
+- `rom.config.config_file`
+- `rom.gpk.decompress_file` and `rom.gpk.decompress_folder`
+
+The check compares the paths as text. It does not follow links, so a write through a link into a project folder gives no warning. Functions from other libraries, such as LuaSocket, are not checked.
+
 With DevMode on, the overlay shows a **DEV MODE** menu. It lists the watched projects and says if the watcher reloaded a mod or found an error. The **Mods** menu marks a local mod with a `[local]` tag. The **Mod Info** window shows the project root, the scripts folder, and the data and lovely folders of the project. It also shows the installed mod that the local mod replaces, when there is one. It has an **Open Project Folder** button. A crash report from a dev mode session starts with the line `Dev mode: on`, and it marks local mods with `[local]`. The report does not show project paths.
 
 ### Cannot run native Windows code on macOS

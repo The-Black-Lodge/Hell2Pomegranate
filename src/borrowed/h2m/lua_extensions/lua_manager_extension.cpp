@@ -1,6 +1,7 @@
 // Hell2Pomegranate: borrowed from Hell2Modding src/lua_extensions/lua_manager_extension.cpp @ a800697 (MIT, see src/borrowed/h2m/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #include "lua_manager_extension.hpp"
 #include "hell2pomegranate/mod_path.hpp" // Hell2Pomegranate: Mod path normalisation
+#include "hell2pomegranate/project_writes.hpp" // Hell2Pomegranate: the project folder write warning (#116)
 
 #include "bindings/gui_ext.hpp"
 #include "bindings/hades/data.hpp"
@@ -174,7 +175,47 @@ namespace big::lua_manager_extension
 	// macOS paths are UTF-8 already. What Mac needs instead is Mod path handling (ADR 0003): mods are written on
 	// Windows and pass paths with '\\' separators, so path arguments are normalised to '/' before the original runs.
 
+	// Hell2Pomegranate: the project folder write warning (#116). Which arguments of a wrapped function are write
+	// targets. h2_project_writes::check logs a write into the project folder of a local mod. It does not stop it.
+	enum class h2_write_kind : int
+	{
+		none        = 0, // io.lines, io.input: reads only
+		io_open     = 1, // argument 1, when the mode (argument 2) opens for writing
+		first_arg   = 2, // io.output with a file name, os.remove
+		os_rename   = 3, // arguments 1 and 2: rename removes the old name and makes the new name
+	};
+
+	static void h2_check_writes(lua_State* L, h2_write_kind kind, const char* operation)
+	{
+		const auto check_arg = [&](int i)
+		{
+			if (lua_type(L, i) == LUA_TSTRING)
+			{
+				h2_project_writes::check(operation, lua_tostring(L, i));
+			}
+		};
+		switch (kind)
+		{
+		case h2_write_kind::none:
+			break;
+		case h2_write_kind::io_open:
+			if (lua_type(L, 2) == LUA_TSTRING && h2_project_writes::is_write_mode(lua_tostring(L, 2)))
+			{
+				check_arg(1);
+			}
+			break;
+		case h2_write_kind::first_arg:
+			check_arg(1);
+			break;
+		case h2_write_kind::os_rename:
+			check_arg(1);
+			check_arg(2);
+			break;
+		}
+	}
+
 	// Upvalue 1: original function, upvalue 2: how many leading string arguments are paths.
+	// Hell2Pomegranate: upvalue 3: the h2_write_kind, upvalue 4: the Lua name of the function, for the log (#116).
 	static int mod_path_wrapper(lua_State* L)
 	{
 		const int path_args = (int)lua_tointeger(L, lua_upvalueindex(2));
@@ -187,6 +228,7 @@ namespace big::lua_manager_extension
 				lua_replace(L, i);
 			}
 		}
+		h2_check_writes(L, static_cast<h2_write_kind>(lua_tointeger(L, lua_upvalueindex(3))), lua_tostring(L, lua_upvalueindex(4)));
 		const int nargs = lua_gettop(L);
 		lua_pushvalue(L, lua_upvalueindex(1));
 		lua_insert(L, 1);
@@ -235,7 +277,7 @@ namespace big::lua_manager_extension
 		return lua_gettop(L);
 	}
 
-	static void wrap_mod_path_function(lua_State* L, const char* table, const char* field, int path_args)
+	static void wrap_mod_path_function(lua_State* L, const char* table, const char* field, int path_args, h2_write_kind write_kind = h2_write_kind::none)
 	{
 		if (table)
 		{
@@ -254,7 +296,9 @@ namespace big::lua_manager_extension
 		if (lua_isfunction(L, -1))
 		{
 			lua_pushinteger(L, path_args);
-			lua_pushcclosure(L, mod_path_wrapper, 2);
+			lua_pushinteger(L, static_cast<int>(write_kind));
+			lua_pushfstring(L, "%s.%s", table ? table : "_G", field);
+			lua_pushcclosure(L, mod_path_wrapper, 4);
 			lua_setfield(L, -2, field);
 		}
 		else
@@ -292,12 +336,12 @@ namespace big::lua_manager_extension
 		sandbox_lua_state(L);
 
 		// Hell2Pomegranate: Mod path normalisation instead of upstream's _wfopen-based io.open / luaL_loadfilex hooks.
-		wrap_mod_path_function(L, "io", "open", 1);
+		wrap_mod_path_function(L, "io", "open", 1, h2_write_kind::io_open);
 		wrap_mod_path_function(L, "io", "lines", 1);
 		wrap_mod_path_function(L, "io", "input", 1);
-		wrap_mod_path_function(L, "io", "output", 1);
-		wrap_mod_path_function(L, "os", "remove", 1);
-		wrap_mod_path_function(L, "os", "rename", 2);
+		wrap_mod_path_function(L, "io", "output", 1, h2_write_kind::first_arg);
+		wrap_mod_path_function(L, "os", "remove", 1, h2_write_kind::first_arg);
+		wrap_mod_path_function(L, "os", "rename", 2, h2_write_kind::os_rename);
 		lua_getglobal(L, "loadfile");
 		if (lua_isfunction(L, -1))
 		{

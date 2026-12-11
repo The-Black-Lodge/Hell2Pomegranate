@@ -1,6 +1,7 @@
 // Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/path.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 #include "path.hpp"
+#include "hell2pomegranate/project_writes.hpp" // Hell2Pomegranate: the project folder write warning (#116)
 #include "hell2pomegranate/mod_path.hpp" // Hell2Pomegranate: Mod path normalisation
 
 #include "directory_watcher/directory_watcher.hpp"
@@ -384,8 +385,9 @@ namespace lua::path
 		ns["get_files"]        = [](const std::string& root_path) -> get_directories_and_files_ret_type { return h2_ntfs_order(get_files(h2_mod_path(root_path))); };
 		ns["filename"]         = [](const std::string& path) { return filename(h2_mod_path(path)); };
 		ns["stem"]             = [](const std::string& path) { return stem(h2_mod_path(path)); };
-		ns["create_directory"] = [](const std::string& path) { return create_directory(h2_mod_path(path)); };
-		ns["copy_file"]        = [](const std::string& from, const std::string& to) { return copy_file(h2_mod_path(from), h2_mod_path(to)); };
+		// Hell2Pomegranate: the project folder write warning (#116) checks the write targets.
+		ns["create_directory"] = [](const std::string& path) { h2_project_writes::check("rom.path.create_directory", h2_mod_path(path)); return create_directory(h2_mod_path(path)); };
+		ns["copy_file"]        = [](const std::string& from, const std::string& to) { h2_project_writes::check("rom.path.copy_file", h2_mod_path(to)); return copy_file(h2_mod_path(from), h2_mod_path(to)); };
 		ns["exists"]           = [](const std::string& path) { return exists(h2_mod_path(path)); };
 		ns["add_file_watcher"] = [](std::string directory, sol::protected_function callback, sol::this_environment env) { add_file_watcher(h2_mod_path(directory), callback, env); };
 	}
