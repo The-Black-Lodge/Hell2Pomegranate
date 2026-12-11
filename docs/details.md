@@ -42,7 +42,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - `rom.socket` / `require('socket')` (LuaSocket 3.1.0)
   - `rom.tolk`: speech goes to VoiceOver when VoiceOver is on; otherwise to built-in speech
   - `rom.discord`: Rich Presence over Discord's local socket
-  - `rom.gpk` and `rom.extent` (game collision extents only)
+  - `rom.gpk` and `rom.extent` (game collision extents, with the obstacle, projectile and unit filters of the Debug Draw menu. The colours and the unit AI lines are not on Mac yet.)
   - larger name table, 3D model buffers, Lua memory, thread frame allocators (20 MB), text buffers (56 MB), and a lifted Mac audio memory pool
   - the guard for obstacles with no animation (Hades 1 lights in Zagreus Journey), which stops a crash in Elysium
   - sprite outlines from `AddOutline` and `RemoveOutline`, with `HighlightTopAnimOnly`

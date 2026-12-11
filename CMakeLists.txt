@@ -159,6 +159,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/bits_string_tests.cpp
 	tests/unit/crash_report_tests.cpp
 	tests/unit/dev_mode_status_tests.cpp
+	tests/unit/extent_filter_tests.cpp
 	tests/unit/game_build_tests.cpp
 	tests/unit/game_reports_tests.cpp
 	tests/unit/gui_prefs_tests.cpp
