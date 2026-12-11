@@ -7,7 +7,9 @@
 #include "lua/module_info.hpp" // big::module_info (the load path takes it by value)
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace h2_local_mods
@@ -216,6 +218,52 @@ namespace h2_local_mods
 	// and never throws when the root cannot be read.
 	std::vector<std::string> stale_dev_data_ids(const std::filesystem::path& dev_data_root,
 	                                            const std::vector<local_mod>& local_mods);
+
+	// ---- The data folders of the session (#117) ----
+
+	// The data folder of one local mod. An empty folder means the default path, plugins_data/<guid>.
+	struct data_folder_choice
+	{
+		std::string guid;
+		std::filesystem::path folder;
+	};
+
+	// A data folder path in the form that the loader gives to the mod and the scans: lexically normal, with no
+	// "." parts and no trailing separator. "a/./data/" becomes "a/data". Pure, never reads the disk.
+	std::filesystem::path clean_data_folder(const std::filesystem::path& folder);
+
+	// The folder names directly under the plugins folder that are folders. Follows links, like the installed-mod
+	// scan in the loader (lua_manager.hpp), so a linked installed mod counts. Returns empty and never throws when
+	// the folder cannot be read.
+	std::set<std::string> installed_mod_folder_names(const std::filesystem::path& plugins_path);
+
+	// Decides the data folder of each local mod, in the scan order, and writes one log line for each decision.
+	// The rules (#107, #109):
+	// - A project with a ./plugins_data entry uses that folder.
+	// - A new local mod with no data entry uses the default path.
+	// - A local mod that replaces an installed mod (its ID is in installed_guids) and has no data entry gets
+	//   the dev data folder dev_data/<guid> (ensure_dev_data_folder). When dev_data_root is empty or the copy
+	//   fails, it uses the default path, and a warning says that it writes into the installed mod folder.
+	std::vector<data_folder_choice> choose_data_folders(const std::vector<local_mod>& local_mods,
+	                                                    const std::set<std::string>& installed_guids,
+	                                                    const std::filesystem::path& plugins_data_path,
+	                                                    const std::filesystem::path& dev_data_root);
+
+	// What the startup scans of plugins_data do in dev mode (#117). Pure.
+	struct data_scan_plan
+	{
+		// The folders directly under plugins_data that the scans skip: the installed data of a replaced mod
+		// whose local mod has its own data folder. The local data folder takes its place.
+		std::set<std::string> skip_names;
+		// The local data folders that the scans read, in the scan order of the local mods.
+		std::vector<std::filesystem::path> local_roots;
+	};
+	data_scan_plan make_data_scan_plan(const std::vector<data_folder_choice>& choices);
+
+	// True when path is folder or a path below it, compared as text. The next character after folder must be
+	// '/' or the end, so "/a/Mod2" is not in "/a/Mod". For the #33 rule: an absolute path into a mod data folder
+	// is used as it is. Pure.
+	bool path_in_folder(std::string_view path, std::string_view folder);
 
 	// ---- The session scan (one scan per game start, shared by the lovely init and the loader) ----
 

@@ -79,7 +79,13 @@ Each project folder gives one local mod. The mod loads its scripts folder from t
 
 A local mod that replaces an installed mod gets a dev data folder. It sits at `dev_data/<guid>` under the Hell2Pomegranate application support folder. A project with its own `./plugins_data` entry keeps that entry instead. The loader copies the installed `plugins_data/<guid>` folder into the dev data folder, one time. If the installed mod had no data folder, the loader makes an empty dev data folder. This keeps the mod data paths the same on each start. The mod reads and writes this copy through the `_PLUGIN` data paths, and the installed folder stays untouched. The copy is the mod's persistent state, so the loader never refreshes it. When an installed mod updates and adds data, the copy can go stale. To reset, delete the dev data folder. The log warns about a dev data folder whose mod ID the scan does not know. The loader does not delete it.
 
-The dev data folder covers the `_PLUGIN` data paths only, and it has two known limits. `rom.paths.plugins_data()` still points at the shared installed folder. A mod that uses it for its own subfolder can still write there. Also, the startup scans read the installed `plugins_data` folder, not the dev data copy. Data file changes in the copy take effect only when the mod registers them at runtime, such as through `rom.data.register_sjson_file`.
+The data folder of a local mod is its `./plugins_data` entry, its dev data folder, or `plugins_data/<guid>` when it has neither. The loader uses this folder in all of these places:
+
+- The `_PLUGIN` data paths.
+- Lua paths in `plugins_data/<guid>`. A mod that builds `rom.paths.plugins_data()/<guid>` gets the same folder. The change applies to the Lua file functions (`io`, `os`, `loadfile`, `dofile`) and to the `rom` functions that take a path. `rom.paths.plugins_data()` itself still gives the shared folder.
+- The startup scans for packages, maps, movies, voice banks, and SJSON overlay files. They read the data folder of each local mod and skip the installed `plugins_data/<guid>` folder of a replaced mod.
+
+The startup scans run one time, when the game starts. After you add, remove, or rename a package, map, movie, or SJSON overlay file, start the game again. The scans do not follow links in a local data folder.
 
 With DevMode on, the loader watches the project folders. A `.lua` change reloads the mod. A lovely patch file change rebuilds the lovely patch table. A new project folder needs a game restart.
 
