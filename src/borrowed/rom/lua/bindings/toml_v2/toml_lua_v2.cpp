@@ -1,6 +1,7 @@
 // Hell2Pomegranate: borrowed from ReturnOfModdingBase src/lua/bindings/toml_v2/toml_lua_v2.cpp @ 693360501a (MIT, see src/borrowed/rom/LICENSE). Divergences are marked "Hell2Pomegranate:".
 #pragma once
 #include "toml_lua_v2.hpp"
+#include "hell2pomegranate/project_writes.hpp" // Hell2Pomegranate: the project folder write warning (#116)
 #include "hell2pomegranate/mod_path.hpp" // Hell2Pomegranate: Mod path normalisation
 
 #include "toml_v2/config_file.hpp"
@@ -97,6 +98,7 @@ namespace lua::toml_lua_v2
 			        {
 				        const auto index = module->m_data.m_config_files.size();
 
+				        h2_project_writes::check("rom.config.config_file", h2_mod_path(config_path)); // Hell2Pomegranate: #116
 				        module->m_data.m_config_files.emplace_back(std::make_unique<toml_v2::config_file>(h2_mod_path(config_path) /* Hell2Pomegranate: Mod path */, save_on_init, big::lua_module::guid_from(env)));
 
 				        return sol::make_object(env.env.value().lua_state(), module->m_data.m_config_files[index].get());
@@ -113,6 +115,7 @@ namespace lua::toml_lua_v2
 			        {
 				        const auto index = module->m_data.m_config_files.size();
 
+				        h2_project_writes::check("rom.config.config_file", h2_mod_path(config_path)); // Hell2Pomegranate: #116
 				        module->m_data.m_config_files.emplace_back(std::make_unique<toml_v2::config_file>(h2_mod_path(config_path) /* Hell2Pomegranate: Mod path */, save_on_init, big::lua_module::guid_from(env)));
 
 				        return sol::make_object(env.env.value().lua_state(), module->m_data.m_config_files[index].get());
