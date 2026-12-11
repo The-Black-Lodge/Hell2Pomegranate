@@ -145,6 +145,8 @@ extern "C"
 		{
 			return lua_error(L);
 		}
+
+		return 0; // Hell2Pomegranate: not reached. Each try path returns and each catch sets h2_raise_7 (#84).
 	}
 
 	static int encodeToFile(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
@@ -286,6 +288,8 @@ extern "C"
 		{
 			return lua_error(L);
 		}
+
+		return 0; // Hell2Pomegranate: not reached. Each try path returns and each catch sets h2_raise_3 (#84).
 	}
 
 	static int decodeFromFile(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")
@@ -348,6 +352,8 @@ extern "C"
 		{
 			return lua_error(L);
 		}
+
+		return 0; // Hell2Pomegranate: not reached. Each try path returns and each catch sets h2_raise_2 (#84).
 	}
 
 	static int toJSON(lua_State* L) // Hell2Pomegranate: static, so the C name can't collide (frida-gum bundles a C "decode")

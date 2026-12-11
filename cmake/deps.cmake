@@ -41,7 +41,9 @@ add_library(imgui STATIC
 	${imgui_SOURCE_DIR}/imgui_demo.cpp
 	${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
 	${imgui_SOURCE_DIR}/backends/imgui_impl_metal.mm)
-target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src/core)
+# SYSTEM: clang does not show warnings from library headers, so a new warning in our code is easy to see (#84).
+target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR})
+target_include_directories(imgui PUBLIC ${CMAKE_SOURCE_DIR}/src/core)
 # Hell2Modding src/gui/imgui_config.hpp turns IM_ASSERT off. A Debug build must not stop the game.
 target_compile_definitions(imgui PUBLIC IMGUI_USER_CONFIG="hell2pomegranate_imconfig.h")
 set_source_files_properties(${imgui_SOURCE_DIR}/backends/imgui_impl_metal.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
@@ -94,7 +96,8 @@ foreach(dep nlohmann_json cpp_semver tomlplusplus unordered_dense asynclogger)
 endforeach()
 
 add_library(rom_deps INTERFACE)
-target_include_directories(rom_deps INTERFACE
+# SYSTEM: see the imgui include above (#84).
+target_include_directories(rom_deps SYSTEM INTERFACE
 	${nlohmann_json_SOURCE_DIR}/single_include
 	${cpp_semver_SOURCE_DIR}/include
 	${tomlplusplus_SOURCE_DIR}

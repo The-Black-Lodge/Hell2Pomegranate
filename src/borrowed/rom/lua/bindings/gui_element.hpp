@@ -6,6 +6,7 @@ namespace lua::gui
 	class gui_element
 	{
 	public:
+		virtual ~gui_element() = default; // Hell2Pomegranate: std::unique_ptr<gui_element> deletes subclasses through this base (#84)
 		virtual void draw() = 0;
 	};
 } // namespace lua::gui
