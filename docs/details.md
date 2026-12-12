@@ -49,7 +49,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - outlines and hit flashes on Bink animations, for example the elite outlines of Hades 1 enemies in Zagreus Journey. Outlines use the `OutlineBink` shader of the game, which loads in place of the level editor outline.
   - standard Lua libraries and `lpeg`
 - **Partly:**
-  - `rom.data` omits `reload_game_data`, `draw_swap_to_variant`, and `draw_restore_stock` (inlined on Mac). Cast shadows can remain after hide calls.
+  - `rom.data` omits `reload_game_data`, `draw_swap_to_variant`, and `draw_restore_stock` (inlined on Mac). `draw_set_mesh_visible` and `draw_set_visible` hide the mesh in the main pass and in the shadow pass. The game data of the mesh does not change.
   - `rom.memory` matches a known Windows pattern table (for example WeaponFusion). Other patterns find nothing. `dynamic_hook` works for integer and pointer signatures. `dynamic_hook_mid` works only for exact table entries. `pointer` reads and writes work.
 - **Not yet:**
   - The three `rom.data` functions above raise "not yet supported on macOS".
