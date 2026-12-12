@@ -14,7 +14,6 @@
 #include "lua_extensions/bindings/tolk/tolk.hpp"
 #include "discord/discord_presence.hpp"
 #include "hell2pomegranate/gui_prefs.hpp"
-#include "hell2pomegranate/lua_thread_check.hpp"
 #include "input/hotkey.hpp"
 #include "crash_report.h"
 #include "console.h"
@@ -86,7 +85,6 @@ namespace
 static void hook_sgg_IrisApp_Exit(void* this_)
 {
 	big::discord::service().stop();
-	h2_lua_thread_check::report(); // Hell2Pomegranate: temporary diagnostic (#101)
 	big::g_hooking->get_original<hook_sgg_IrisApp_Exit>()(this_);
 }
 
@@ -253,7 +251,6 @@ static void rom_boot()
 	hooking::detour_hook_helper::add_queue<hook_sgg_ScriptManager_InitLua>("sgg::ScriptManager::InitLua", init_lua);
 	big::hades::lua::init_hooks();
 	h2_init_plugin_files(); // scan plugins_data for packages and queue the redirect (Hell2Modding main.cpp:3207, 3330)
-	h2_lua_thread_check::init(g_file_manager.get_base_dir().string()); // temporary diagnostic, off by default (#101)
 	h2_init_lovely();       // lovely patch table and the luaL_loadbufferx hook (Hell2Modding main.cpp:2927, 3485)
 	warn_windows_native_mods();
 	h2_init_string_intern(); // larger HashGuid string tables (Hell2Modding main.cpp:2845-2876)

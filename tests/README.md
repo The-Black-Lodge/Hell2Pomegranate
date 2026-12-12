@@ -13,7 +13,7 @@ The command builds and runs all automatic tests. It fails if a test fails. It do
 | File | Tests |
 |---|---|
 | `safety.pl` | The safety rules |
-| `unit/` | Start options, paths, settings, GUI settings and the overlay key, known patterns, mod state, mod patches, TOML options, TOML text errors, probe logs, crash reports, the obstacle guard, sprite outline requests, Bink flashes and outlines, the dev data folder rules, the local data folders and the data path redirect, the project folder write warning, the thread frame allocator size, the Lua thread check table, the Lua allocator lock, the text buffers, and the text of the console files |
+| `unit/` | Start options, paths, settings, GUI settings and the overlay key, known patterns, mod state, mod patches, TOML options, TOML text errors, probe logs, crash reports, the obstacle guard, sprite outline requests, Bink flashes and outlines, the dev data folder rules, the local data folders and the data path redirect, the project folder write warning, the thread frame allocator size, the Lua allocator lock, the text buffers, and the text of the console files |
 | `memory_support.pl` | The `rom.memory` support JSON sample (core Perl only) |
 | `text_core.pl` | Em dashes and contractions in `src/core` and `src/seams/hell2pomegranate` string literals; protected log markers |
 | `text.pl` | Writing-style checks on README, glossary, ADRs, and agent docs (em dashes, contractions, long sentences, links, warnings) |
