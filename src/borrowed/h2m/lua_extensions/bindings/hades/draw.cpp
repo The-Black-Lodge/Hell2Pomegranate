@@ -9,13 +9,15 @@
 // stay "not yet supported" (data.cpp). The model-data layout below was checked against the Mac RenderCommands::Run
 // (bucket walk at 0x100125c60, mesh loops at 0x1001263d8, 0x100127a2c, 0x100128b84): identical to Windows.
 //
-// Hell2Pomegranate: cast shadows (#34). The shadow-cast branch of RenderCommands::Run (0x1001254a4, taken when the draw item's
-// flag at +0x2d is 1, the site of upstream's x86 code cave) draws one RenderMesh per item and doesn't read mesh_type,
-// so a mesh hidden here keeps its cast shadow. Upstream's cave skips cast shadows only for whole hidden entries
-// (draw_set_visible), so draw_set_mesh_visible leaves them on Windows too; on Mac draw_set_visible leaves them as well.
+// Hell2Pomegranate: how a mesh is hidden (#103). Upstream sets mesh_type to 2, which DoDraw3D skips. On Mac that change made
+// black blobs and pieces of the hidden mesh show on other models. ModelAnimation::PrepDraw and ComputeDrawBounds use only
+// type-0 meshes, so a hidden main mesh left its model with no type-0 mesh and wrong draw bounds. So mesh_type does not
+// change here. Frida probes on the three mesh checks of RenderCommands::Run skip a hidden mesh only when it is drawn (see
+// install_mesh_probes). The probes go in at the first hide, so a game that never hides a mesh runs the code as it is.
 #include "draw.hpp"
 
 #include <hades2/pdb_symbol_map.hpp>
+#include <hell2pomegranate/code_search.hpp>
 #include <hooks/hooking.hpp>
 #include <lua/lua_manager.hpp>
 #include <atomic>
@@ -106,11 +108,11 @@ namespace lua::hades::draw
 	constexpr int      kBucketWalkGuard = 32;
 	constexpr size_t   kMaxMeshesPerEntry = 128;
 
-	// Body-pass hide: DoDraw3D's case-2 branch skips body render.
-	// Shadow-pass hide: 0xFF is the shadow switch's default case.
-	constexpr uint8_t kMeshTypeHidden     = 2;
+	// Hell2Pomegranate: the values the probes put in the mesh_type register of a hidden mesh (#103). The main pass skips type 2
+	// (0x100128b90 b.eq to the next mesh). The type-0 pass skips any value that is not 0. The shadow pass draws only type 2,
+	// so 0xFF skips it.
+	constexpr uint8_t kMeshTypeMainSkip   = 2;
 	constexpr uint8_t kMeshTypeShadowSkip = 0xFF;
-	static_assert(kMeshTypeHidden != kMeshTypeShadowSkip);
 
 	// ─── SEH-protected pointer reads ──────────────────────────────────
 	// The mModelData walk touches pointers that can be null or
@@ -232,87 +234,128 @@ namespace lua::hades::draw
 	};
 	static std::unordered_set<MeshKey, MeshKeyHash> g_hidden_meshes;
 
-	// Hell2Pomegranate: the shadow pass. Upstream detours DoDrawShadow3D and, for each hidden mesh of the entry being drawn,
-	// sets mesh_type to kMeshTypeShadowSkip around the call. On Mac that function is inlined into
-	// RenderCommands::Run, so a frida probe sits on its per-mesh check instead:
-	//     ldrb w9, [x8, #0x4c]   ; mesh_type of the GrannyMeshData at x8
-	//     cmp  w9, #0x2          ; <- probe here
-	//     b.ne <next mesh>       ; the shadow pass draws only type-2 meshes
-	// and, when x8 is a mesh draw_set_mesh_visible hid, makes w9 kMeshTypeShadowSkip so the mesh is skipped. Hidden
-	// meshes are tracked by address (the GrannyMeshData vectors are filled once at load).
+	// Hell2Pomegranate: the draw-time skip (#103). Upstream detours DoDraw3D, DoDrawShadow3D and DoDraw3DThumbnail. On Mac they are
+	// inlined into RenderCommands::Run, so a frida probe sits on each per-mesh check. Each check loads mesh_type (+0x4c) of
+	// the GrannyMeshData at a register. The probe runs before the next instruction and, when that register holds a mesh
+	// that draw_set_mesh_visible or draw_set_visible hid, changes the loaded value so the pass skips the mesh. Hidden
+	// meshes are tracked by address (the GrannyMeshData vectors are filled once at load). Build 1.143476:
+	//     0x1001263d8  ldrb w9, [x8, #0x4c];  cmp w9, #0x2;  b.ne   shadow pass: only type 2 draws
+	//     0x100127a2c  ldrb w11, [x8, #0x4c]; cbnz w11              a pass that draws only type 0
+	//     0x100128b84  ldrb w9, [x22, #0x4c]; cbz w9; cmp w9, #0x2  main pass: 0 draws, 1 outline, 2 skips
+	// No branch in Run goes into the instructions after a probe site, so frida can patch them.
 	static std::unordered_set<uintptr_t> g_hidden_mesh_ptrs;
 	static std::atomic<bool> g_any_hidden_mesh{false};
 
-	static void on_shadow_mesh_check(GumInvocationContext* ic, gpointer)
+	template<int mesh_reg, int type_reg, uint8_t skip_value>
+	static void on_mesh_check(GumInvocationContext* ic, gpointer)
 	{
 		if (!g_any_hidden_mesh.load(std::memory_order_relaxed)) return;
 		auto* cpu = (GumArm64CpuContext*)ic->cpu_context;
 		std::shared_lock l(g_mutex);
-		if (g_hidden_mesh_ptrs.count((uintptr_t)cpu->x[8]))
+		if (g_hidden_mesh_ptrs.count((uintptr_t)cpu->x[mesh_reg]))
 		{
-			cpu->x[9] = kMeshTypeShadowSkip;
+			cpu->x[type_reg] = skip_value;
 		}
 	}
 
-	static void install_shadow_mesh_probe()
+	struct mesh_probe
 	{
-		static bool already_installed = false;
-		if (already_installed) return;
-		already_installed = true;
+		const char* name;
+		const h2_code_search::insn* sequence;
+		size_t length;
+		size_t site_index;
+		GumInvocationListener* (*listener)();
+	};
+
+	template<int mesh_reg, int type_reg, uint8_t skip_value>
+	static GumInvocationListener* make_listener()
+	{
+		static GumInvocationListener* listener = gum_make_probe_listener(on_mesh_check<mesh_reg, type_reg, skip_value>, nullptr, nullptr);
+		return listener;
+	}
+
+	// Returns true when all three probes are in. If one sequence is not found exactly one time, no probe goes in, and
+	// draw_set_mesh_visible reports that the hide is not available.
+	static bool install_mesh_probes()
+	{
+		static std::mutex once_mutex;
+		std::lock_guard once(once_mutex);
+		static int state = 0; // 0 not tried, 1 in, -1 failed
+		if (state != 0) return state == 1;
+		state = -1;
 
 		auto run = big::hades2_symbol_to_address["sgg::RenderCommands::Run"];
 		if (!run)
 		{
-			LOG(ERROR) << "draw: sgg::RenderCommands::Run not found; hidden meshes keep their shadows";
-			return;
+			LOG(ERROR) << "draw: sgg::RenderCommands::Run not found; meshes cannot be hidden";
+			return false;
 		}
-		// Search the function (0x6898 bytes in build 1.143476) for the sequence above; the branch offset varies.
-		constexpr uint32_t kLdrbW9X8MeshType = 0x39413109; // ldrb w9, [x8, #0x4c]
-		constexpr uint32_t kCmpW9Two         = 0x7100093f; // cmp w9, #0x2
-		constexpr uint32_t kBneMask = 0xff00001f, kBne = 0x54000001; // b.ne <imm19>
+		constexpr uint32_t kBranchCondMask = 0xff00001f; // b.cond, cbz, cbnz: keep the opcode and the register or condition
+		// ldrb w9, [x8, #0x4c]; cmp w9, #0x2; b.ne
+		static constexpr h2_code_search::insn kShadow[] = {{0x39413109}, {0x7100093f}, {0x54000001, kBranchCondMask}};
+		// ldrb w11, [x8, #0x4c]; cbnz w11
+		static constexpr h2_code_search::insn kType0[] = {{0x3941310b}, {0x3500000b, kBranchCondMask}};
+		// ldrb w9, [x22, #0x4c]; cbz w9; cmp w9, #0x2
+		static constexpr h2_code_search::insn kMain[] = {{0x394132c9}, {0x34000009, kBranchCondMask}, {0x7100093f}};
+		const mesh_probe probes[] = {
+		    {"shadow pass", kShadow, std::size(kShadow), 1, make_listener<8, 9, kMeshTypeShadowSkip>},
+		    {"type-0 pass", kType0, std::size(kType0), 1, make_listener<8, 11, kMeshTypeMainSkip>},
+		    {"main pass", kMain, std::size(kMain), 1, make_listener<22, 9, kMeshTypeMainSkip>},
+		};
+		// Search the function (0x6898 bytes in build 1.143476); the branch offsets can change in another build.
 		const auto* code = run.as<const uint32_t*>();
-		const uint32_t* site = nullptr;
-		int matches = 0;
-		for (size_t i = 0; i + 2 < 0x10000 / 4; i++)
+		const uint32_t* sites[std::size(probes)] = {};
+		for (size_t i = 0; i < std::size(probes); i++)
 		{
-			if (code[i] == kLdrbW9X8MeshType && code[i + 1] == kCmpW9Two && (code[i + 2] & kBneMask) == kBne)
+			const auto found = h2_code_search::find_unique(code, 0x10000 / 4, probes[i].sequence, probes[i].length, probes[i].site_index);
+			if (!found.site)
 			{
-				site = &code[i + 1];
-				matches++;
+				LOG(ERROR) << "draw: the " << probes[i].name << " mesh check is in RenderCommands::Run " << found.matches
+				           << " times (expected 1); meshes cannot be hidden";
+				return false;
 			}
-		}
-		if (matches != 1)
-		{
-			LOG(ERROR) << "draw: shadow-pass mesh check found " << matches << " times in RenderCommands::Run (expected 1); hidden meshes keep their shadows";
-			return;
+			sites[i] = found.site;
 		}
 
 		gum_init_embedded();
 		GumInterceptor* interceptor = gum_interceptor_obtain();
-		static GumInvocationListener* listener = gum_make_probe_listener(on_shadow_mesh_check, nullptr, nullptr);
 		gum_interceptor_begin_transaction(interceptor);
-		const auto res = gum_interceptor_attach(interceptor, (gpointer)site, listener, nullptr);
-		gum_interceptor_end_transaction(interceptor);
-		if (res != GUM_ATTACH_OK)
+		size_t attached = 0;
+		for (; attached < std::size(probes); attached++)
 		{
-			LOG(ERROR) << "draw: could not attach the shadow-pass probe (" << (int)res << "); hidden meshes keep their shadows";
-			return;
+			const auto res = gum_interceptor_attach(interceptor, (gpointer)sites[attached], probes[attached].listener(), nullptr);
+			if (res != GUM_ATTACH_OK)
+			{
+				LOG(ERROR) << "draw: could not attach the " << probes[attached].name << " probe (" << (int)res << ")";
+				break;
+			}
 		}
-		LOG(INFO) << "draw: shadow-pass probe at " << (void*)site;
+		if (attached != std::size(probes))
+		{
+			// All or none: a mesh that is hidden in one pass and drawn in another looks wrong.
+			for (size_t i = 0; i < attached; i++)
+			{
+				gum_interceptor_detach(interceptor, probes[i].listener());
+			}
+			gum_interceptor_end_transaction(interceptor);
+			LOG(ERROR) << "draw: meshes cannot be hidden";
+			return false;
+		}
+		gum_interceptor_end_transaction(interceptor);
+		for (size_t i = 0; i < std::size(probes); i++)
+		{
+			LOG(INFO) << "draw: " << probes[i].name << " probe at " << (void*)sites[i];
+		}
+		state = 1;
+		return true;
 	}
 
-	// Hell2Pomegranate: the mesh_type toggle draw_set_mesh_visible does, shared with draw_set_visible (which hides a whole
-	// entry: every mesh in it, in place of upstream's DoDraw3D detour). mesh_hash 0 means every mesh of the entry.
-	// Returns the number of meshes matched, or -1 if the entry's meshes can't be read.
+	// Hell2Pomegranate: the hide that draw_set_mesh_visible does, shared with draw_set_visible (which hides a whole entry:
+	// every mesh in it, in place of upstream's DoDraw3D detour). mesh_hash 0 means every mesh of the entry. The meshes keep
+	// their mesh_type; the probes skip them (#103). Returns the number of meshes matched, -1 if the entry's meshes can't
+	// be read, or -2 if the probes are not in.
 	static int set_entry_meshes_visible(uint32_t entry_hash, uint32_t mesh_hash, bool visible)
 	{
-		// Saved original mesh_type, keyed by (entry_hash, mesh_hash,
-		// idx).  The tuple key survives GMD vector reallocations:
-		// unlikely in Hades II's static-load model, but free to guard.
-		using SavedKey = std::tuple<uint32_t, uint32_t, size_t>;
-		static std::map<SavedKey, uint8_t> g_saved_mesh_type;
-		static std::mutex g_saved_mutex;
-
 		ModelDataNode* node = find_model_data_node(entry_hash);
 		if (!node)
 		{
@@ -323,11 +366,15 @@ namespace lua::hades::draw
 		size_t mesh_count = 0;
 		if (!get_entry_meshes(node, &meshes, &mesh_count)) return -1;
 
+		if (!visible && !install_mesh_probes())
+		{
+			return -2;
+		}
+
 		int matched = 0;
-		std::lock_guard lk(g_saved_mutex);
+		std::unique_lock l(g_mutex);
 		if (mesh_hash)
 		{
-			std::unique_lock l(g_mutex);
 			if (visible)
 				g_hidden_meshes.erase({entry_hash, mesh_hash});
 			else
@@ -341,42 +388,16 @@ namespace lua::hades::draw
 			if (!safe_read_u32(&gmd.mesh_name_hash, &gmd_mesh_hash)) continue;
 			if (mesh_hash && gmd_mesh_hash != mesh_hash) continue;
 
-			uint8_t current_type = gmd.mesh_type;
-			// Hell2Pomegranate: keyed by the mesh's own hash, so hiding an entry and one of its meshes share the saved type.
-			SavedKey key{entry_hash, gmd_mesh_hash, i};
 			if (visible)
-			{
-				auto it = g_saved_mesh_type.find(key);
-				if (it != g_saved_mesh_type.end())
-				{
-					gmd.mesh_type = it->second;
-					g_saved_mesh_type.erase(it);
-					// Hell2Pomegranate: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
-					std::unique_lock l(g_mutex);
-					g_hidden_mesh_ptrs.erase((uintptr_t)&gmd);
-				}
-				// else: already visible: no-op
-			}
+				g_hidden_mesh_ptrs.erase((uintptr_t)&gmd);
 			else
-			{
-				if (current_type != kMeshTypeHidden && !g_saved_mesh_type.count(key))
-				{
-					g_saved_mesh_type[key] = current_type;
-					gmd.mesh_type = kMeshTypeHidden;
-					// Hell2Pomegranate: shadow-pass probe bookkeeping (see on_shadow_mesh_check).
-					std::unique_lock l(g_mutex);
-					g_hidden_mesh_ptrs.insert((uintptr_t)&gmd);
-				}
-			}
+				g_hidden_mesh_ptrs.insert((uintptr_t)&gmd);
 			matched++;
 			// Don't break: toggle main+outline+shadow variants sharing
 			// the same mesh-name hash together.
 		}
 
-		{
-			std::shared_lock l(g_mutex);
-			g_any_hidden_mesh = !g_hidden_mesh_ptrs.empty();
-		}
+		g_any_hidden_mesh = !g_hidden_mesh_ptrs.empty();
 		return matched;
 	}
 
@@ -430,7 +451,7 @@ namespace lua::hades::draw
 		// Param: visible: boolean: true to show, false to hide.
 		// Toggles visibility of a model entry.  Takes effect immediately.
 		//
-		// Hell2Pomegranate: hides every mesh of the entry (and its shadow) through the mesh_type toggle; upstream skips the
+		// Hell2Pomegranate: hides every mesh of the entry (and its shadow) through the draw-time skip (#103); upstream skips the
 		// entry's DoDraw3D / DoDrawShadow3D / DoDraw3DThumbnail calls, which are inlined on Mac.
 		ns.set_function("draw_set_visible", [](const std::string& entry_name, bool visible) {
 			sgg::HashGuid guid = lookup_hash_guid(entry_name);
@@ -442,6 +463,11 @@ namespace lua::hades::draw
 				return;
 			}
 			const int matched = set_entry_meshes_visible(guid.mId, 0, visible);
+			if (matched == -2)
+			{
+				LOG(WARNING) << "draw_set_visible: '" << entry_name << "': meshes cannot be hidden on this game build (see the log above)";
+				return;
+			}
 			if (matched < 0)
 			{
 				LOG(WARNING) << "draw_set_visible: entry '" << entry_name << "' not in mModelData";
@@ -613,6 +639,11 @@ namespace lua::hades::draw
 			}
 
 			const int matched = set_entry_meshes_visible(entry_guid.mId, mesh_guid.mId, visible);
+			if (matched == -2)
+			{
+				LOG(WARNING) << "draw_set_mesh_visible: meshes cannot be hidden on this game build (see the log above)";
+				return false;
+			}
 			if (matched < 0)
 			{
 				LOG(WARNING) << "draw_set_mesh_visible: entry '" << entry << "' not in mModelData";
@@ -631,8 +662,7 @@ namespace lua::hades::draw
 			return true;
 		});
 
-		// Hell2Pomegranate: in place of upstream's DoDraw3D / DoDrawShadow3D / DoDraw3DThumbnail detours and the
-		// DoDrawShadowCast3D code cave.
-		install_shadow_mesh_probe();
+		// Hell2Pomegranate: the probes that replace upstream's DoDraw3D / DoDrawShadow3D / DoDraw3DThumbnail detours go in at the
+		// first hide (install_mesh_probes, #103).
 	}
 } // namespace lua::hades::draw

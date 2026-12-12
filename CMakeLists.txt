@@ -157,6 +157,7 @@ target_compile_options(h2_test_lua PRIVATE -w)
 add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
 	tests/unit/bits_string_tests.cpp
+	tests/unit/code_search_tests.cpp
 	tests/unit/crash_report_tests.cpp
 	tests/unit/dev_mode_status_tests.cpp
 	tests/unit/extent_filter_tests.cpp
