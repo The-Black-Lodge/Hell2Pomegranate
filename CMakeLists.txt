@@ -169,6 +169,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/package_guid_tests.cpp
 	tests/unit/hotkey_tests.cpp
 	tests/unit/loader_tests.cpp
+	tests/unit/lua_lock_tests.cpp
 	tests/unit/local_mods_tests.cpp
 	tests/unit/logger_tests.cpp
 	tests/unit/lovely_rebuild_tests.cpp
