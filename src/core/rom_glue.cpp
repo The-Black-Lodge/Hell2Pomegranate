@@ -13,6 +13,7 @@
 #include "toml_v2/config_file.hpp"
 #include "lua_extensions/bindings/tolk/tolk.hpp"
 #include "discord/discord_presence.hpp"
+#include "hell2pomegranate/extent_filter.hpp" // Debug Draw filters and colours (#121)
 #include "hell2pomegranate/gui_prefs.hpp"
 #include "input/hotkey.hpp"
 #include "crash_report.h"
@@ -463,17 +464,48 @@ void h2_rom_draw_keybinds_menu()
 	}
 }
 
+namespace
+{
+	// Hell2Modding gui.cpp:380-437: a colour picker on the same line as its checkbox.
+	void debug_draw_color(const char* id, unsigned int& color)
+	{
+		float rgb[3];
+		h2_extent::sgg_color_to_imgui(color, rgb);
+		ImGui::SameLine();
+		if (ImGui::ColorEdit3(id, rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel))
+		{
+			color = h2_extent::imgui_to_sgg_color(rgb, color);
+		}
+	}
+} // namespace
+
 void h2_rom_draw_debug_draw_menu()
 {
-	if (ImGui::Checkbox("Draw Extents", &lua::hades::extent::g_draw_extents))
+	namespace extent = lua::hades::extent;
+	if (ImGui::Checkbox("Draw Extents", &extent::g_draw_extents))
 	{
-		lua::hades::extent::set_internal_debugdraw_config();
+		extent::set_internal_debugdraw_config();
 	}
 	if (ImGui::IsItemHovered())
 	{
-		// Hell2Pomegranate: the Mac build draws the game's own extents. Hell2Modding's per-type filters and colours are not ported.
-		ImGui::SetTooltip("Draws the collision shapes of game objects. Filters and colours are not on Mac yet.");
+		// Hell2Pomegranate: the Mac build draws the game's own extents (#121). The colours, the coloured outlines,
+		// the unit AI lines and the blast circles are not ported.
+		ImGui::SetTooltip("Draws the collision shapes of game objects. The colours and the unit AI lines are not on Mac yet.");
 	}
+
+	ImGui::Checkbox("Draw Obstacle Extents", &extent::g_draw_obstacle_extents);
+	debug_draw_color("Obstacle extent color", extent::thing_color);
+
+	ImGui::Checkbox("Draw Projectile Extents", &extent::g_draw_projectile_extents);
+	debug_draw_color("Projectile polygonal extent color", extent::projectile_polygon_color);
+	debug_draw_color("Projectile elliptical extent color", extent::projectile_ellipse_color);
+
+	ImGui::Checkbox("Draw Unit Extents", &extent::g_draw_unit_extents);
+	debug_draw_color("Unit extent color", extent::unit_color);
+
+	ImGui::Checkbox("Draw Unit AI Extents", &extent::g_draw_unit_ai_extent);
+	debug_draw_color("Unit AI target vector color", extent::unit_ai_vector_color);
+	debug_draw_color("Unit AI target marker color", extent::unit_ai_target_color);
 }
 
 // Hell2Pomegranate: the dev mode overlay (#111). The DEV MODE menu sits at the right end of the main menu bar,
