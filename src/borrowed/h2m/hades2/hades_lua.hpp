@@ -2,6 +2,7 @@
 #pragma once
 
 // Hell2Pomegranate: no discord/discord_presence.hpp (Discord Rich Presence is outside the first slice).
+#include "hell2pomegranate/lua_lock.hpp" // Hell2Pomegranate: #101
 #include "fatal.h" // Hell2Pomegranate
 #include "hooks/hooking.hpp"
 #include "lua_extensions/lua_manager_extension.hpp"
@@ -150,6 +151,9 @@ namespace big::hades::lua
 
 	inline int hook_game_lua_pcallk(lua_State *L, int nargs, int nresults, int errfunc, int ctx, lua_CFunction k)
 	{
+		// Hell2Pomegranate: the lock of Hell2Modding main.cpp:1139-1141 (#101). See hell2pomegranate/lua_lock.hpp.
+		std::scoped_lock l(big::lua_manager_extension::g_manager_mutex);
+
 		if (env_to_add.has_value() && env_to_add.value().valid())
 		{
 			sol::set_environment(env_to_add.value(), sol::stack_reference(L, -1));
@@ -216,10 +220,24 @@ namespace big::hades::lua
 		return res;
 	}
 
+	// Hell2Pomegranate: the l_malloc lock of Hell2Modding main.cpp:1132-1137 (#101). See hell2pomegranate/lua_lock.hpp.
+	inline void *hook_game_l_malloc(void *ud, void *ptr, size_t osize, size_t nsize)
+	{
+		return h2_lua_lock::locked_alloc(big::lua_manager_extension::g_manager_mutex,
+		                                 big::g_hooking->get_original<hook_game_l_malloc>(),
+		                                 ud,
+		                                 ptr,
+		                                 osize,
+		                                 nsize);
+	}
+
 	// Hell2Pomegranate: no MainMenuScreen hook (it only resets Discord Rich Presence).
 
 	inline void init_hooks()
 	{
+		// Hell2Pomegranate: l_malloc is a local symbol (0x10035073c in build 1.143476), so it is found by its exact name (#101).
+		hooking::detour_hook_helper::add<hook_game_l_malloc>("l_malloc", big::hades2_symbol_to_address.find_mangled("_ZL8l_mallocPvS_mm"));
+
 		hooking::detour_hook_helper::add<hook_game_lua_pcallk>("lua_pcallk", big::hades2_symbol_to_address["lua_pcallk"]);
 
 		hooking::detour_hook_helper::add<hook_sgg_ScriptManager_Load>("ScriptManager_Load", big::hades2_symbol_to_address["sgg::ScriptManager::Load"]);

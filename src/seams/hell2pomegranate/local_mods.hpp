@@ -5,6 +5,7 @@
 #pragma once
 
 #include "lua/module_info.hpp" // big::module_info (the load path takes it by value)
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -207,10 +208,33 @@ namespace h2_local_mods
 	// - Links are never followed. A missing source, a file source, or a link source is no_installed_data, and an
 	//   empty dev data folder is made so the mod data paths stay the same on each start. A link inside the
 	//   source is skipped. A file or a link in the way of the destination is failed.
+	// - Each file is an APFS clone when the disk permits it, and a normal copy when it does not (#122). Tests set
+	//   allow_clone to false to check the normal copy.
+	// - The log has a line with the file count and the size before the copy, and a line when it is done (#122).
 	dev_data_result ensure_dev_data_folder(const std::filesystem::path& installed_data_folder,
 	                                       const std::filesystem::path& dev_data_root,
 	                                       const std::string& guid,
-	                                       std::string& problem);
+	                                       std::string& problem,
+	                                       bool allow_clone = true);
+
+	// The count of the files that one dev data copy cloned and copied (#122).
+	struct dev_data_copy_stats
+	{
+		std::uintmax_t cloned = 0;
+		std::uintmax_t copied = 0;
+	};
+
+	// The real files under a folder and their size in bytes (#122). Links are not followed and do not count, the
+	// same as the copy. Never throws; an unreadable part counts as empty.
+	struct data_tree_size
+	{
+		std::uintmax_t files = 0;
+		std::uintmax_t bytes = 0;
+	};
+	data_tree_size measure_data_tree(const std::filesystem::path& folder);
+
+	// A size for the log, with 1024 per step: "512 bytes", "1.5 KB", "5.1 GB". Pure.
+	std::string format_data_size(std::uintmax_t bytes);
 
 	// The cleanup warning (#109): the dev data folder names under dev_data_root that the local mod scan does not
 	// know. Only real folders directly under the root count; the loader never follows links. Files, links, and

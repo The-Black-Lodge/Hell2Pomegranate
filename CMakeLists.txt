@@ -160,6 +160,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/code_search_tests.cpp
 	tests/unit/crash_report_tests.cpp
 	tests/unit/dev_mode_status_tests.cpp
+	tests/unit/extent_filter_tests.cpp
 	tests/unit/game_build_tests.cpp
 	tests/unit/game_reports_tests.cpp
 	tests/unit/gui_prefs_tests.cpp
@@ -169,6 +170,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/package_guid_tests.cpp
 	tests/unit/hotkey_tests.cpp
 	tests/unit/loader_tests.cpp
+	tests/unit/lua_lock_tests.cpp
 	tests/unit/local_mods_tests.cpp
 	tests/unit/logger_tests.cpp
 	tests/unit/lovely_rebuild_tests.cpp

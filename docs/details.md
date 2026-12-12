@@ -42,7 +42,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - `rom.socket` / `require('socket')` (LuaSocket 3.1.0)
   - `rom.tolk`: speech goes to VoiceOver when VoiceOver is on; otherwise to built-in speech
   - `rom.discord`: Rich Presence over Discord's local socket
-  - `rom.gpk` and `rom.extent` (game collision extents only)
+  - `rom.gpk` and `rom.extent` (game collision extents, with the obstacle, projectile and unit filters of the Debug Draw menu. The colours and the unit AI lines are not on Mac yet.)
   - larger name table, 3D model buffers, Lua memory, thread frame allocators (20 MB), text buffers (56 MB), and a lifted Mac audio memory pool
   - the guard for obstacles with no animation (Hades 1 lights in Zagreus Journey), which stops a crash in Elysium
   - sprite outlines from `AddOutline` and `RemoveOutline`, with `HighlightTopAnimOnly`
@@ -77,7 +77,7 @@ To turn it on, set `DevMode = true` in the `[General]` section of `config/Hell2P
 
 Each project folder gives one local mod. The mod loads its scripts folder from the `[[build.copy]]` entries. A local mod with the same ID replaces the installed mod. A `lovely.toml` file or a `lovely` folder in the project adds lovely patches. An optional `./plugins_data` entry gives the `_PLUGIN` data paths.
 
-A local mod that replaces an installed mod gets a dev data folder. It sits at `dev_data/<guid>` under the Hell2Pomegranate application support folder. A project with its own `./plugins_data` entry keeps that entry instead. The loader copies the installed `plugins_data/<guid>` folder into the dev data folder, one time. If the installed mod had no data folder, the loader makes an empty dev data folder. This keeps the mod data paths the same on each start. The mod reads and writes this copy through the `_PLUGIN` data paths, and the installed folder stays untouched. The copy is the mod's persistent state, so the loader never refreshes it. When an installed mod updates and adds data, the copy can go stale. To reset, delete the dev data folder. The log warns about a dev data folder whose mod ID the scan does not know. The loader does not delete it.
+A local mod that replaces an installed mod gets a dev data folder. It sits at `dev_data/<guid>` under the Hell2Pomegranate application support folder. A project with its own `./plugins_data` entry keeps that entry instead. The loader copies the installed `plugins_data/<guid>` folder into the dev data folder, one time. On an APFS disk, each file is a clone. A clone is almost instant and uses no more disk space until the mod changes the file. On other disks, the loader makes a normal copy. The log shows the file count and the size before the copy starts, and the time when it is done. If the installed mod had no data folder, the loader makes an empty dev data folder. This keeps the mod data paths the same on each start. The mod reads and writes this copy through the `_PLUGIN` data paths, and the installed folder stays untouched. The copy is the mod's persistent state, so the loader never refreshes it. When an installed mod updates and adds data, the copy can go stale. To reset, delete the dev data folder. The log warns about a dev data folder whose mod ID the scan does not know. The loader does not delete it.
 
 The data folder of a local mod is its `./plugins_data` entry, its dev data folder, or `plugins_data/<guid>` when it has neither. The loader uses this folder in all of these places:
 
@@ -90,6 +90,8 @@ The startup scans run one time, when the game starts. After you add, remove, or 
 With DevMode on, the loader watches the project folders. A `.lua` change reloads the mod. A lovely patch file change rebuilds the lovely patch table. A new project folder needs a game restart.
 
 The search does not follow links. The loader does not write into a project folder. A mod can still write into it. The `_PLUGIN` data paths point at the `./plugins_data` entry inside the project. A mod that saves its own config or data puts those files in the project folder.
+
+Files that a mod makes when it runs also go into the project data folder. Some mods make many large files the first time they run. For example, Zagreus Journey copies about 1,700 files (about 5 GB) from the Hades install into its data folder. In a project with a `./plugins_data` entry, these files go into the repo `data/` folder. Add them to the `.gitignore` of the repo, so that git does not track them.
 
 The loader permits a write into a project folder, but it writes a warning in the log. The first write into each project folder in a game session gives a warning with the path. Later writes into the same folder go to the log at debug level only. The check covers these Lua functions, from all mods:
 
