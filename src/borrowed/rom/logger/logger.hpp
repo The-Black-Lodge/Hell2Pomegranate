@@ -2,6 +2,7 @@
 #pragma once
 #include "file_manager/file_manager.hpp"
 
+#include <ctime>
 #include <fstream>
 #include <toml_v2/config_file.hpp>
 
@@ -12,6 +13,9 @@ using namespace al;
 
 namespace big
 {
+	// Hell2Pomegranate (#132): the time at the start of each log line, HH:MM:SS.ffffff. Pure, for the unit tests.
+	std::string log_time_text(const std::tm& local_time, long long microseconds_since_epoch);
+
 #define ADD_COLOR_TO_STREAM(color) "\x1b[" << int(color) << "m"
 #define RESET_STREAM_COLOR         "\x1b[" << int(LogColor::RESET) << "m"
 #define HEX_TO_UPPER(value)        "0x" << std::hex << std::uppercase << (uint64_t)value << std::dec << std::nouppercase
