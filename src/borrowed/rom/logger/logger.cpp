@@ -12,6 +12,15 @@
 
 namespace big
 {
+	// Hell2Pomegranate (#132): HH:MM:SS.ffffff. Upstream (ReturnOfModdingBase src/logger/logger.cpp:286) takes the
+	// microseconds modulo 10,000,000, so the fraction repeated the last digit of the seconds, and it wrote no leading
+	// zeros: "22:24:5.5519641" was 22:24:05.519641.
+	std::string log_time_text(const std::tm& local_time, long long microseconds_since_epoch)
+	{
+		const long long fraction = ((microseconds_since_epoch % 1'000'000) + 1'000'000) % 1'000'000;
+		return std::format("{:02}:{:02}:{:02}.{:06}", local_time.tm_hour, local_time.tm_min, local_time.tm_sec, fraction);
+	}
+
 	namespace
 	{
 		template<typename TP>
@@ -50,17 +59,13 @@ namespace big
 		{
 			using namespace std::chrono;
 
+			// Hell2Pomegranate (#132): localtime_r, so that the call is safe on any thread.
 			const auto time_t_timestamp = system_clock::to_time_t(timestamp);
-			const auto local_time       = *std::localtime(&time_t_timestamp);
+			std::tm local_time{};
+			localtime_r(&time_t_timestamp, &local_time);
 
-			const auto mks = duration_cast<microseconds>(timestamp.time_since_epoch());
-			std::string smks = std::to_string(mks.count() % 10'000'000);
-			while (smks.size() < 7)
-			{
-				smks.insert(smks.begin(), '0');
-			}
-
-			return std::format("{}:{}:{}.{}", local_time.tm_hour, local_time.tm_min, local_time.tm_sec, smks);
+			const auto mks = duration_cast<microseconds>(timestamp.time_since_epoch()).count();
+			return log_time_text(local_time, mks);
 		}
 
 		std::string source_file_name(const LogMessagePtr& msg)

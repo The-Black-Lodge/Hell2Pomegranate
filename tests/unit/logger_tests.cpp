@@ -42,3 +42,21 @@ TEST("a successful start moves the old log into backup")
 	}
 	CHECK(found_backup);
 }
+
+TEST("the log line time is HH:MM:SS.ffffff (#132)")
+{
+	std::tm time{};
+	time.tm_hour = 22;
+	time.tm_min  = 24;
+	time.tm_sec  = 5;
+	// 1,700,000,005.519641 seconds since the epoch: the fraction is .519641. The old code wrote "22:24:5.5519641".
+	CHECK(big::log_time_text(time, 1'700'000'005'519'641LL) == "22:24:05.519641");
+	CHECK(big::log_time_text(time, 1'700'000'005'000'001LL) == "22:24:05.000001");
+
+	time.tm_hour = 0;
+	time.tm_min  = 0;
+	time.tm_sec  = 59;
+	CHECK(big::log_time_text(time, 1'700'000'059'999'999LL) == "00:00:59.999999");
+	CHECK(big::log_time_text(time, 0) == "00:00:59.000000");
+	CHECK(big::log_time_text(time, -1) == "00:00:59.999999"); // before the epoch, the fraction is still in range
+}
