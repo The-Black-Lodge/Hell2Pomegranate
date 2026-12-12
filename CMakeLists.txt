@@ -174,6 +174,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/local_mods_tests.cpp
 	tests/unit/logger_tests.cpp
 	tests/unit/logger_flush_tests.cpp
+	tests/unit/lovely_table_tests.cpp
 	tests/unit/lovely_rebuild_tests.cpp
 	tests/unit/mod_state_tests.cpp
 	tests/unit/mod_window_wrap_tests.cpp
@@ -222,7 +223,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 target_include_directories(h2_tests PRIVATE tests/unit src/seams src/borrowed/rom src/borrowed/h2m src/core)
 target_compile_definitions(h2_tests PRIVATE SOL_ALL_SAFETIES_ON=1 SOL_NO_CHECK_NUMBER_PRECISION=1)
 target_compile_options(h2_tests PRIVATE -Wno-pragma-once-outside-header)
-target_link_libraries(h2_tests PRIVATE h2_test_lua rom_deps sol2 imgui frida_gum sdl2_headers
+target_link_libraries(h2_tests PRIVATE h2_test_lua rom_deps sol2 imgui frida_gum sdl2_headers lovely_lib
 	"-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit")
 target_include_directories(h2_tests PRIVATE ${lua522_SOURCE_DIR})
 target_precompile_headers(h2_tests PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/seams/common.hpp>)
