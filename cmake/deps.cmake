@@ -78,8 +78,12 @@ add_library(sol2 INTERFACE)
 target_include_directories(sol2 INTERFACE ${sol2_SOURCE_DIR}/include)
 
 # Libraries behind the borrowed ReturnOfModdingBase code, at its pins (cmake_scripts/*.cmake @ 693360501a).
+# patches/asynclogger-flush.patch (#128): FlushQueue and the worker never run the sinks at the same time, FlushQueue never
+# waits for a new message, and Destroy cannot wait forever.
 FetchContent_Declare(asynclogger GIT_REPOSITORY https://github.com/xiaoxiao921/AsyncLogger.git
-	GIT_TAG 6a52a826cd5f615beed167aa097baa0533c122b6)
+	GIT_TAG 6a52a826cd5f615beed167aa097baa0533c122b6
+	PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH=${CMAKE_CURRENT_LIST_DIR}/patches/asynclogger-flush.patch
+		-P ${CMAKE_CURRENT_LIST_DIR}/apply-patch.cmake)
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git
 	GIT_TAG 9f40a7b454befb6e836b493b41df9e64c7a6fd63)
 FetchContent_Declare(cpp_semver GIT_REPOSITORY https://github.com/z4kn4fein/cpp-semver.git
