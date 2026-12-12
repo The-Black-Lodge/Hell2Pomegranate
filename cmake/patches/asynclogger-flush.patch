@@ -1,0 +1,145 @@
+diff --git a/include/AsyncLogger/Logger.hpp b/include/AsyncLogger/Logger.hpp
+index edad088..8fb9051 100644
+--- a/include/AsyncLogger/Logger.hpp
++++ b/include/AsyncLogger/Logger.hpp
+@@ -28,6 +28,8 @@ namespace al
+          * @brief Attempts to flush the log queue immediately until it's completely empty.
+          */
+         static void FlushQueue();
++        // Hell2Pomegranate (#128): removes every sink. Call it after Destroy, when the objects the sinks use are gone.
++        static void ClearSinks();
+ 
+     protected:
+         static void PushMessage(const eLogLevel level, std::chrono::system_clock::time_point&& timestamp, std::source_location&& location, std::string&& message) noexcept;
+@@ -55,6 +57,10 @@ namespace al
+         std::vector<LogSink> m_Sinks;
+         bool m_Running = false;
+         std::thread m_LogWorker;
++        // Hell2Pomegranate (#128): held while a thread takes messages from the queue and runs the sinks. The worker
++        // and FlushQueue take it, so the sinks never run on two threads at the same time and the lines keep their
++        // order. Recursive, so a sink can call FlushQueue.
++        std::recursive_mutex m_RunMutex;
+ 
+     };
+ 
+diff --git a/src/Logger.cpp b/src/Logger.cpp
+index 931fda9..5668611 100644
+--- a/src/Logger.cpp
++++ b/src/Logger.cpp
+@@ -29,6 +29,13 @@ namespace al
+         GetInstance().FlushQueueImpl();
+     }
+ 
++    void Logger::ClearSinks()
++    {
++        auto &logger = GetInstance();
++        std::lock_guard<std::recursive_mutex> run(logger.m_RunMutex);
++        logger.m_Sinks.clear();
++    }
++
+     void Logger::PushMessage(const eLogLevel level,
+                              std::chrono::system_clock::time_point &&timestamp,
+                              std::source_location &&location,
+@@ -48,33 +55,49 @@ namespace al
+ 
+     void Logger::DestroyImpl()
+     {
+-        m_Queue.push([this]
++        // Hell2Pomegranate (#128): stop() wakes the worker. It writes what is still in the queue, then ends. Upstream
++        // pushed a stop message, which a FlushQueue on another thread could run, so the worker waited forever.
++        if (!m_LogWorker.joinable())
+         {
+-            m_Running = false;
+-        });
++            return;
++        }
++        m_Queue.stop();
+         m_LogWorker.join();
++        m_Running = false;
+     }
+ 
+     void Logger::InitImpl()
+     {
++        if (m_LogWorker.joinable())
++        {
++            return; // Hell2Pomegranate (#128): already running
++        }
+         m_Running = true;
++        m_Queue.start();
+         m_LogWorker = std::thread([this]
+         {
+-            while (m_Running)
++            // Hell2Pomegranate (#128): take and run messages only with m_RunMutex held (see Logger.hpp).
++            while (m_Queue.wait_for_item())
+             {
++                std::lock_guard<std::recursive_mutex> run(m_RunMutex);
+                 std::function<void()> func;
+-                m_Queue.wait_and_pop(func);
+-                func();
++                while (m_Queue.try_and_pop(func))
++                {
++                    func();
++                }
+             }
+         });
+     }
+ 
+     void Logger::FlushQueueImpl()
+     {
+-        while (!m_Queue.empty())
++        // Hell2Pomegranate (#128): never waits for a new message, and never runs the sinks at the same time as the
++        // worker. Upstream called empty() and then wait_and_pop(); if the worker took the last message between the
++        // two calls, this waited until another message came.
++        std::lock_guard<std::recursive_mutex> run(m_RunMutex);
++        std::function<void()> func;
++        while (m_Queue.try_and_pop(func))
+         {
+-            std::function<void()> func;
+-            m_Queue.wait_and_pop(func);
+             func();
+         }
+     }
+diff --git a/src/concurrency/shared_queue.hpp b/src/concurrency/shared_queue.hpp
+index b3ead12..b2cc749 100644
+--- a/src/concurrency/shared_queue.hpp
++++ b/src/concurrency/shared_queue.hpp
+@@ -50,6 +50,31 @@ namespace al
+             queue_.pop();
+         }
+ 
++        // Hell2Pomegranate (#128): waits until the queue has an item or stop() is called. Returns false only when
++        // the queue is stopped and empty.
++        bool wait_for_item()
++        {
++            std::unique_lock<std::mutex> lock(m_);
++            data_cond_.wait(lock, [this] { return !queue_.empty() || stopped_; });
++            return !queue_.empty();
++        }
++
++        // Hell2Pomegranate (#128): wakes every wait_for_item() call. start() makes the queue usable again.
++        void stop()
++        {
++            {
++                std::lock_guard<std::mutex> lock(m_);
++                stopped_ = true;
++            }
++            data_cond_.notify_all();
++        }
++
++        void start()
++        {
++            std::lock_guard<std::mutex> lock(m_);
++            stopped_ = false;
++        }
++
+         bool empty() const
+         {
+             std::lock_guard<std::mutex> lock(m_);
+@@ -66,6 +91,7 @@ namespace al
+         std::queue<T> queue_;
+         mutable std::mutex m_;
+         std::condition_variable data_cond_;
++        bool stopped_ = false; // Hell2Pomegranate (#128)
+ 
+         shared_queue& operator=(const shared_queue&) = delete;
+         shared_queue(const shared_queue& other) = delete;

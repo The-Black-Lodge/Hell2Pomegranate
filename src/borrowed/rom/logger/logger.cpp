@@ -162,6 +162,9 @@ namespace big
 	void logger::destroy()
 	{
 		Logger::Destroy();
+		// Hell2Pomegranate (#128): the sinks use this object, so remove them before it goes. Upstream keeps them, and a
+		// later log line runs a sink of a destroyed logger.
+		Logger::ClearSinks();
 		close_outstreams();
 	}
 
