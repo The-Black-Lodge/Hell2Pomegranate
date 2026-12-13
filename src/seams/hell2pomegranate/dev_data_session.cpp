@@ -20,7 +20,7 @@ namespace h2_dev_data
 			try
 			{
 				// With no local mods, the decision is empty, but the cleanup warning below still runs.
-				const auto& local_mods = h2_local_mods::session_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
+				const auto& local_mods = h2_local_mods::session_local_mods(h2_dev_mode::include_paths(), h2_dev_mode::exclude_paths());
 
 				const auto plugins_path      = big::g_file_manager.get_project_folder("plugins").get_path();
 				const auto plugins_data_path = big::g_file_manager.get_project_folder("plugins_data").get_path();

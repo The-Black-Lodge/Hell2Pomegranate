@@ -112,7 +112,7 @@ static void init_lovely_table()
 	}
 
 	// Hell2Pomegranate: lovely patches from local mods (#108). h2_init_lovely always calls the new function; it
-	// passes empty lists when DevMode is off. The main folder stays the installed plugins folder: lovely-lib reads
+	// passes empty lists when dev mode is off. The main folder stays the installed plugins folder: lovely-lib reads
 	// project files only, and it deletes <parent>/lovely_dump, so a project path must never be the main folder.
 	std::vector<std::string> local_dirs;
 	std::vector<std::string> skip_names;
@@ -122,7 +122,7 @@ static void init_lovely_table()
 		// One scan per session (review fix): the loader (lua_manager.cpp load_local_mods) shares this result, and
 		// the rebuild reuses it instead of walking the search folders again on the game thread. A project folder
 		// added after the start joins the next game start, which matches the loader.
-		const auto& local_mods = h2_local_mods::session_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
+		const auto& local_mods = h2_local_mods::session_local_mods(h2_dev_mode::include_paths(), h2_dev_mode::exclude_paths());
 
 		// The skip rule (#108): when a local mod replaces an installed mod, lovely-lib must ignore the installed
 		// mod, including plugins/<guid>/lovely. The seam builds the skip list from the folder names under the
