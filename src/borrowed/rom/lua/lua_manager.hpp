@@ -48,7 +48,7 @@ namespace big
 		std::vector<std::string> m_modules_loading_order;
 
 		// Hell2Pomegranate: dev mode (#107). The local mod scan result, kept for the hot reload rebuild (#108, D1).
-		// Empty when DevMode is off or no mod project folder was found.
+		// Empty when dev mode is off or no mod project folder was found.
 		std::vector<h2_local_mods::local_mod> m_local_mods;
 
 		std::string m_version_number;
@@ -357,7 +357,7 @@ namespace big
 		static std::optional<module_info> get_module_info(const std::filesystem::path& module_path);
 
 		// Hell2Pomegranate: dev mode (#107). Merges the local mods from the project folders into the installed mod
-		// map. A local mod replaces an installed mod with the same guid. Nothing happens when DevMode is false.
+		// map. A local mod replaces an installed mod with the same guid. Nothing happens when dev mode is off.
 		void load_local_mods(std::map<std::string, module_info>& module_guid_to_module_info);
 
 		// Hell2Pomegranate: dev mode (#107 "Hot reload", #108 "Hot reload"). Watches the scripts folders of the

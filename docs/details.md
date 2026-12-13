@@ -70,10 +70,12 @@ Current patch: Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.e
 
 Dev mode loads mod projects from your own folders. It is for mod authors who test changes with the game.
 
-To turn it on, set `DevMode = true` in the `[General]` section of `config/Hell2Pomegranate-General.cfg` in the mod folder. Two settings take folder lists that use `;` as the separator:
+To turn it on, set `Enabled = true` in the `[Developer]` section of `config/Hell2Pomegranate-General.cfg` in the mod folder. Two settings take folder lists that use `;` as the separator:
 
-- `AutoImportLocalModsFromPaths`: the folders to search. The loader searches each folder and all of its subfolders for `thunderstore.toml` files.
-- `AutoImportLocalModsExcludePaths`: the folders that the search does not enter.
+- `IncludePaths`: the folders to search. The loader searches each folder and all of its subfolders for `thunderstore.toml` files.
+- `ExcludePaths`: the folders that the search does not enter.
+
+Version 0.2.0 used other names in the `[General]` section: `DevMode`, `AutoImportLocalModsFromPaths`, and `AutoImportLocalModsExcludePaths`. When the game starts, the loader moves their values to the new settings and removes the old settings. If a new setting is already in the file, the loader keeps its value.
 
 Each project folder gives one local mod. The mod loads its scripts folder from the `[[build.copy]]` entries. A local mod with the same ID replaces the installed mod. A `lovely.toml` file or a `lovely` folder in the project adds lovely patches. An optional `./plugins_data` entry gives the `_PLUGIN` data paths.
 
@@ -87,7 +89,7 @@ The data folder of a local mod is its `./plugins_data` entry, its dev data folde
 
 The startup scans run one time, when the game starts. After you add, remove, or rename a package, map, movie, or SJSON overlay file, start the game again. The scans do not follow links in a local data folder.
 
-With DevMode on, the loader watches the project folders. A `.lua` change reloads the mod. A lovely patch file change rebuilds the lovely patch table. A new project folder needs a game restart.
+With dev mode on, the loader watches the project folders. A `.lua` change reloads the mod. A lovely patch file change rebuilds the lovely patch table. A new project folder needs a game restart.
 
 The search does not follow links. The loader does not write into a project folder. A mod can still write into it. The `_PLUGIN` data paths point at the `./plugins_data` entry inside the project. A mod that saves its own config or data puts those files in the project folder.
 
@@ -103,7 +105,7 @@ The loader permits a write into a project folder, but it writes a warning in the
 
 The check compares the paths as text. It does not follow links, so a write through a link into a project folder gives no warning. Functions from other libraries, such as LuaSocket, are not checked.
 
-With DevMode on, the overlay shows a **DEV MODE** menu. It lists the watched projects and says if the watcher reloaded a mod or found an error. The **Mods** menu marks a local mod with a `[local]` tag. The **Mod Info** window shows the project root, the scripts folder, and the data and lovely folders of the project. It also shows the installed mod that the local mod replaces, when there is one. It has an **Open Project Folder** button. A crash report from a dev mode session starts with the line `Dev mode: on`, and it marks local mods with `[local]`. The report does not show project paths.
+With dev mode on, the overlay shows a **DEV MODE** menu. It lists the watched projects and says if the watcher reloaded a mod or found an error. The **Mods** menu marks a local mod with a `[local]` tag. The **Mod Info** window shows the project root, the scripts folder, and the data and lovely folders of the project. It also shows the installed mod that the local mod replaces, when there is one. It has an **Open Project Folder** button. A crash report from a dev mode session starts with the line `Dev mode: on`, and it marks local mods with `[local]`. The report does not show project paths.
 
 ### Cannot run native Windows code on macOS
 

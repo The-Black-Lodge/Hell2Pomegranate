@@ -169,7 +169,7 @@ namespace big
 
 		// One scan per session (review fix): the lovely init (hades2/lovely.cpp) calls session_local_mods first and
 		// shares this result, and the hot reload rebuild reuses it. The watcher below watches m_local_mods.
-		m_local_mods = h2_local_mods::session_local_mods(h2_dev_mode::from_paths(), h2_dev_mode::exclude_paths());
+		m_local_mods = h2_local_mods::session_local_mods(h2_dev_mode::include_paths(), h2_dev_mode::exclude_paths());
 
 		// Hell2Pomegranate: the project folder write warning (#116). The io, os, and rom write functions check
 		// their targets against these project folders and write a warning in the log. They do not stop a write.
@@ -921,7 +921,7 @@ namespace big
 		// Hell2Pomegranate: dev mode overlay (#111). The first line marks a dev mode session, so a crash report
 		// from a dev session never looks like a normal game report. The rule is the same as the DEV MODE menu:
 		// dev mode is on, or a loaded mod is local. h2_dev_mode::enabled() reads the config file on each call, so
-		// the user can set DevMode = false while the game runs, but the local mods stay loaded until the restart.
+		// the user can set Enabled = false while the game runs, but the local mods stay loaded until the restart.
 		// A report with [local] lines must always start with "Dev mode: on".
 		bool any_local_mod = false;
 		for (const auto& module : m_modules)
