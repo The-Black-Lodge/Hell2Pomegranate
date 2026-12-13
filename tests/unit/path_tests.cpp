@@ -160,41 +160,41 @@ static std::string colored(const std::string& lines)
 	return read(folder / "out");
 }
 
-TEST("the console shows error lines in red and warning lines in yellow")
+TEST("the console shows the time in gray and each level tag in its own color")
 {
-	const std::string red = "\x1b[31m", yellow = "\x1b[33m", reset = "\x1b[0m";
-	const std::string error   = "[20:36:58.8223883][ERROR/lua_manager.cpp:558] main.lua:5: on purpose\n";
-	const std::string warning = "[12:46:05.942747][WARNING/dev_data_session.cpp:71] Dev mode: no local mod\n";
-	const std::string info    = "[20:36:58.8224049][INFO/lua_module.cpp:154] Loading DevTest-HelloLocal-1.0.0\n";
-	const std::string debug   = "[12:46:05.921125][DEBUG/logger.cpp:120] Using simple logger.\n";
-	const std::string probe   = "12:46:05.887 [pid 54432] rom: installing hooks\n";
-	const std::string game_error = "2026-12-12 11:42:35 [MainThread      ]     UnixFileSystem.cpp:94     ERR| Error opening file\n";
-	const std::string game_warning = "2026-12-12 11:42:35 [MainThread      ]     Foo.cpp:1     WARN| Something\n";
-	const std::string game_info = "2026-12-12 11:42:35 [MainThread      ]       SDL2_GamePad.cpp:356   INFO| SDL Version\n";
-	const std::string steam   = "[S_API] SteamAPI_Init(): Loaded OK.\n";
-	const auto in_red    = [&](const std::string& line) { return red + line.substr(0, line.size() - 1) + reset + "\n"; };
-	const auto in_yellow = [&](const std::string& line) { return yellow + line.substr(0, line.size() - 1) + reset + "\n"; };
+	const std::string gray = "\x1b[90m", blue = "\x1b[34m", green = "\x1b[32m", yellow = "\x1b[33m", red = "\x1b[31m";
+	const std::string reset = "\x1b[0m";
+	const auto paint = [&](const std::string& color, const std::string& text) { return color + text + reset; };
 
-	CHECK(colored(error) == in_red(error));
-	CHECK(colored(warning) == in_yellow(warning));
-	CHECK(colored(game_error) == in_red(game_error));
-	CHECK(colored(game_warning) == in_yellow(game_warning));
-	// The other lines do not change.
-	for (const auto& line : {info, debug, probe, game_info, steam})
+	// The loader and mods: the time, then the tag in the color of its level. The text has no color.
+	CHECK(colored("[12:46:05.921125][DEBUG/logger.cpp:120] Using simple logger.\n")
+	      == paint(gray, "[12:46:05.921125]") + paint(blue, "[DEBUG/logger.cpp:120]") + " Using simple logger.\n");
+	CHECK(colored("[20:36:58.8224049][INFO/lua_module.cpp:154] Loading X\n")
+	      == paint(gray, "[20:36:58.8224049]") + paint(green, "[INFO/lua_module.cpp:154]") + " Loading X\n");
+	CHECK(colored("[12:46:05.942747][WARNING/dev_data_session.cpp:71] no local mod\n")
+	      == paint(gray, "[12:46:05.942747]") + paint(yellow, "[WARNING/dev_data_session.cpp:71]") + " no local mod\n");
+	CHECK(colored("[20:54:1.1994950][ERROR/lua_manager.cpp:558] main.lua:5: [x] on purpose\n")
+	      == paint(gray, "[20:54:1.1994950]") + paint(red, "[ERROR/lua_manager.cpp:558]") + " main.lua:5: [x] on purpose\n");
+
+	// The game: the date and time, then its level word.
+	CHECK(colored("2026-12-12 11:42:35 [MainThread      ]     UnixFileSystem.cpp:94     ERR| Error opening file\n")
+	      == paint(gray, "2026-12-12 11:42:35") + " [MainThread      ]     UnixFileSystem.cpp:94     " + paint(red, "ERR|")
+	             + " Error opening file\n");
+	CHECK(colored("2026-12-12 11:42:35 [MainThread      ]   SDL2_GamePad.cpp:356   INFO| SDL Version\n")
+	      == paint(gray, "2026-12-12 11:42:35") + " [MainThread      ]   SDL2_GamePad.cpp:356   " + paint(green, "INFO|") + " SDL Version\n");
+	CHECK(colored("2026-12-12 11:42:35 [Main] A.cpp:1 WARN| w\n") == paint(gray, "2026-12-12 11:42:35") + " [Main] A.cpp:1 " + paint(yellow, "WARN|") + " w\n");
+	CHECK(colored("2026-12-12 11:42:35 [Main] A.cpp:1 DBG| d\n") == paint(gray, "2026-12-12 11:42:35") + " [Main] A.cpp:1 " + paint(blue, "DBG|") + " d\n");
+
+	// The probe: the time only.
+	CHECK(colored("12:46:05.887 [pid 54432] rom: installing hooks\n") == paint(gray, "12:46:05.887") + " [pid 54432] rom: installing hooks\n");
+
+	// Other lines do not change. A level that the loader does not use keeps its tag without color.
+	for (const std::string line : {"[S_API] SteamAPI_Init(): Loaded OK.\n", "stack traceback:\n", "\t[C]: in function 'error'\n",
+	                               "Setting breakpad minidump AppID = 1145350\n", ""})
 	{
 		CHECK_FOR(colored(line) == line, line);
 	}
-	// "ERR|" in the text of a loader line is not a game error.
-	const std::string info_with_err = "[12:46:05.942562][INFO/x.cpp:60] has ERR| text\n";
-	CHECK(colored(info_with_err) == info_with_err);
-
-	// A Lua stack trace keeps the color of its error. The next line with a header, or a line without a header that is
-	// not part of a trace, ends it.
-	const std::string trace = "stack traceback:\n", frame = "\t[C]: in function 'error'\n";
-	CHECK(colored(error + trace + frame + info) == in_red(error) + in_red(trace) + in_red(frame) + info);
-	CHECK(colored(warning + frame + steam + frame) == in_yellow(warning) + in_yellow(frame) + steam + frame);
-	CHECK(colored(error + probe + frame) == in_red(error) + probe + frame);
-	CHECK(colored(info + trace) == info + trace);
+	CHECK(colored("[12:46:05.1][TRACE/x.cpp:1] t\n") == paint(gray, "[12:46:05.1]") + "[TRACE/x.cpp:1] t\n");
 }
 
 TEST("the Terminal settings only run the script")

@@ -49,26 +49,42 @@ char *h2_shell_quote(const char *text) {
 	return out;
 }
 
-// The awk program that colors the console (#141). Error lines are red, and warning lines are yellow. A line starts with
-// one of these headers:
-//   loader and mods: [12:46:05.942][WARNING/file.cpp:71] text
-//   probe:           12:46:05.887 [pid 54432] text
-//   game:            2026-12-13 12:46:06 [MainThread] File.cpp:94   ERR| text
-// A line without a header continues an error or a warning only if it is "stack traceback:" or starts with a space or
-// a tab, as a Lua stack trace does. Other lines without a header (Steam, SDL) have no color. It only adds color: the
-// log file does not change. The text goes in single quotes in the script, so it has no single quote.
+// The awk program that colors the console (#141). The time is gray, and the level tag has the color of its level, as
+// in the logger's own console colors (logger.cpp color_for): DEBUG blue, INFO green, WARNING yellow, ERROR red. The
+// text of the message has no color. A line starts with one of these headers:
+//   loader and mods: [12:46:05.942][WARNING/file.cpp:71] text      time and tag
+//   game:            2026-12-13 12:46:06 [MainThread] File.cpp:94   ERR| text      time and DBG|, INFO|, WARN|, ERR|
+//   probe:           12:46:05.887 [pid 54432] text      time only
+// Other lines (Steam, SDL, a Lua stack trace) have no color. It only adds color: the log file does not change. The
+// text goes in single quotes in the script, so it has no single quote.
 const char *const h2_console_colors =
-	"BEGIN { red = \"\\033[31m\"; yellow = \"\\033[33m\"; reset = \"\\033[0m\"; color = \"\" }\n"
+	"BEGIN {\n"
+	"\tgray = \"\\033[90m\"; reset = \"\\033[0m\"\n"
+	"\tlevel[\"DEBUG\"] = \"\\033[34m\"; level[\"DBG\"] = \"\\033[34m\"\n"
+	"\tlevel[\"INFO\"] = \"\\033[32m\"\n"
+	"\tlevel[\"WARNING\"] = \"\\033[33m\"; level[\"WARN\"] = \"\\033[33m\"\n"
+	"\tlevel[\"ERROR\"] = \"\\033[31m\"; level[\"ERR\"] = \"\\033[31m\"\n"
+	"}\n"
 	"{\n"
-	"\tlogger = $0 ~ /^\\[[0-9:.]+\\]\\[[A-Z]+\\//\n"
-	"\tgame = $0 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+ \\[/\n"
-	"\tprobe = $0 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.][0-9]+ \\[pid [0-9]+\\]/\n"
-	"\tif (logger || game || probe) {\n"
-	"\t\tcolor = \"\"\n"
-	"\t\tif ((logger && $0 ~ /^\\[[0-9:.]+\\]\\[ERROR\\//) || (game && $0 ~ / ERR[|]/)) color = red\n"
-	"\t\telse if ((logger && $0 ~ /^\\[[0-9:.]+\\]\\[WARNING\\//) || (game && $0 ~ / WARN(ING)?[|]/)) color = yellow\n"
-	"\t} else if ($0 !~ /^stack traceback:/ && $0 !~ /^[ \\t]/) color = \"\"\n"
-	"\tif (color != \"\") print color $0 reset; else print\n"
+	"\tline = $0\n"
+	"\tif (match(line, /^\\[[0-9:.]+\\]\\[[A-Z]+\\/[^]]*\\]/)) {\n"
+	"\t\thead = substr(line, 1, RLENGTH); text = substr(line, RLENGTH + 1)\n"
+	"\t\tsplit(head, part, \"]\")\n"
+	"\t\ttime = part[1] \"]\"; tag = substr(head, length(time) + 1)\n"
+	"\t\tname = substr(tag, 2); sub(/\\/.*/, \"\", name)\n"
+	"\t\tline = gray time reset ((name in level) ? level[name] tag reset : tag) text\n"
+	"\t} else if (match(line, /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+/)) {\n"
+	"\t\ttime = substr(line, 1, RLENGTH); rest = substr(line, RLENGTH + 1)\n"
+	"\t\tif (match(rest, /[A-Z]+[|]/)) {\n"
+	"\t\t\tname = substr(rest, RSTART, RLENGTH - 1)\n"
+	"\t\t\tif (name in level) rest = substr(rest, 1, RSTART - 1) level[name] substr(rest, RSTART, RLENGTH) reset substr(rest, RSTART + RLENGTH)\n"
+	"\t\t}\n"
+	"\t\tline = gray time reset rest\n"
+	"\t} else if (match(line, /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.][0-9]+ \\[pid [0-9]+\\]/)) {\n"
+	"\t\tmatch(line, /^[0-9:.]+/)\n"
+	"\t\tline = gray substr(line, 1, RLENGTH) reset substr(line, RLENGTH + 1)\n"
+	"\t}\n"
+	"\tprint line\n"
 	"\tfflush()\n"
 	"}\n";
 
