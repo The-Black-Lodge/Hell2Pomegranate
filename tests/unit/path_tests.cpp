@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdlib>
 #include <fcntl.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdexcept>
 #include <sys/stat.h>
@@ -110,8 +111,10 @@ TEST("the console script only shows its log")
 
 		// Test versions of the programs. The game isn't running, so the script ends right away.
 		const auto bin = folder / "bin";
-		make_program(bin / "tail", "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + (folder / "saving").string() + "'\n/bin/mv '"
-		                            + (folder / "saving").string() + "' '" + (folder / "tail-args").string() + "'\n");
+		// The test tail saves its arguments and its process id, and then waits, as the real tail -F does.
+		make_program(bin / "tail", "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + (folder / "saving").string() + "'\necho $$ > '"
+		                            + (folder / "tail-pid").string() + "'\n/bin/mv '" + (folder / "saving").string() + "' '"
+		                            + (folder / "tail-args").string() + "'\nexec /bin/sleep 30\n");
 		make_program(bin / "sleep", "#!/bin/bash\n"
 		                            // The script stops tail after this, so wait until tail has saved what it was given.
 		                            "for i in {1..500}; do [ -e '" + (folder / "tail-args").string() + "' ] && exit 0; /bin/sleep 0.01; done\n");
@@ -119,10 +122,79 @@ TEST("the console script only shows its log")
 		const auto script = folder / "console.command";
 		make_program(script, take(h2_console_script(log.c_str(), 99999999)));
 
-		CHECK_FOR(run({"/bin/bash", script.string()}, folder, bin) == 0, name);
-		CHECK_FOR(read(folder / "tail-args") == "-n\n+1\n-F\n" + log.string() + "\n", name);
-		CHECK_FOR(!fs::exists(folder / "bad"), name);
+		// With color, tail sends its lines to awk (#141). With NO_COLOR, there is no awk. tail gets the same arguments.
+		for (const bool no_color : {false, true})
+		{
+			fs::remove(folder / "tail-args");
+			std::vector<std::string> args{"/bin/bash", script.string()};
+			if (no_color)
+			{
+				args.insert(args.begin(), {"/usr/bin/env", "NO_COLOR=1"});
+			}
+			CHECK_FOR(run(args, folder, bin) == 0, name);
+			CHECK_FOR(read(folder / "tail-args") == "-n\n+1\n-F\n" + log.string() + "\n", name);
+			// The script stopped tail. It can take a moment to go.
+			const pid_t tail_pid = std::stoi(read(folder / "tail-pid"));
+			bool stopped = false;
+			for (int i = 0; i < 200 && !stopped; i++)
+			{
+				stopped = kill(tail_pid, 0) != 0;
+				if (!stopped)
+				{
+					usleep(10000);
+				}
+			}
+			CHECK_FOR(stopped, name);
+			CHECK_FOR(!fs::exists(folder / "bad"), name);
+		}
 	}
+}
+
+// Runs the console color program on the lines and returns what it shows.
+static std::string colored(const std::string& lines)
+{
+	const auto folder = new_folder("colors");
+	write(folder / "colors.awk", h2_console_colors);
+	write(folder / "in.log", lines);
+	CHECK(run({"/bin/bash", "-c", "/usr/bin/awk -f colors.awk in.log > out"}, folder, "/usr/bin:/bin") == 0);
+	return read(folder / "out");
+}
+
+TEST("the console shows the time in gray and each level tag in its own color")
+{
+	const std::string gray = "\x1b[90m", blue = "\x1b[34m", green = "\x1b[32m", yellow = "\x1b[33m", red = "\x1b[31m";
+	const std::string reset = "\x1b[0m";
+	const auto paint = [&](const std::string& color, const std::string& text) { return color + text + reset; };
+
+	// The loader and mods: the time, then the tag in the color of its level. The text has no color.
+	CHECK(colored("[12:46:05.921125][DEBUG/logger.cpp:120] Using simple logger.\n")
+	      == paint(gray, "[12:46:05.921125]") + paint(blue, "[DEBUG/logger.cpp:120]") + " Using simple logger.\n");
+	CHECK(colored("[20:36:58.8224049][INFO/lua_module.cpp:154] Loading X\n")
+	      == paint(gray, "[20:36:58.8224049]") + paint(green, "[INFO/lua_module.cpp:154]") + " Loading X\n");
+	CHECK(colored("[12:46:05.942747][WARNING/dev_data_session.cpp:71] no local mod\n")
+	      == paint(gray, "[12:46:05.942747]") + paint(yellow, "[WARNING/dev_data_session.cpp:71]") + " no local mod\n");
+	CHECK(colored("[20:54:1.1994950][ERROR/lua_manager.cpp:558] main.lua:5: [x] on purpose\n")
+	      == paint(gray, "[20:54:1.1994950]") + paint(red, "[ERROR/lua_manager.cpp:558]") + " main.lua:5: [x] on purpose\n");
+
+	// The game: the date and time, then its level word.
+	CHECK(colored("2026-12-12 11:42:35 [MainThread      ]     UnixFileSystem.cpp:94     ERR| Error opening file\n")
+	      == paint(gray, "2026-12-12 11:42:35") + " [MainThread      ]     UnixFileSystem.cpp:94     " + paint(red, "ERR|")
+	             + " Error opening file\n");
+	CHECK(colored("2026-12-12 11:42:35 [MainThread      ]   SDL2_GamePad.cpp:356   INFO| SDL Version\n")
+	      == paint(gray, "2026-12-12 11:42:35") + " [MainThread      ]   SDL2_GamePad.cpp:356   " + paint(green, "INFO|") + " SDL Version\n");
+	CHECK(colored("2026-12-12 11:42:35 [Main] A.cpp:1 WARN| w\n") == paint(gray, "2026-12-12 11:42:35") + " [Main] A.cpp:1 " + paint(yellow, "WARN|") + " w\n");
+	CHECK(colored("2026-12-12 11:42:35 [Main] A.cpp:1 DBG| d\n") == paint(gray, "2026-12-12 11:42:35") + " [Main] A.cpp:1 " + paint(blue, "DBG|") + " d\n");
+
+	// The probe: the time only.
+	CHECK(colored("12:46:05.887 [pid 54432] rom: installing hooks\n") == paint(gray, "12:46:05.887") + " [pid 54432] rom: installing hooks\n");
+
+	// Other lines do not change. A level that the loader does not use keeps its tag without color.
+	for (const std::string line : {"[S_API] SteamAPI_Init(): Loaded OK.\n", "stack traceback:\n", "\t[C]: in function 'error'\n",
+	                               "Setting breakpad minidump AppID = 1145350\n", ""})
+	{
+		CHECK_FOR(colored(line) == line, line);
+	}
+	CHECK(colored("[12:46:05.1][TRACE/x.cpp:1] t\n") == paint(gray, "[12:46:05.1]") + "[TRACE/x.cpp:1] t\n");
 }
 
 TEST("the Terminal settings only run the script")

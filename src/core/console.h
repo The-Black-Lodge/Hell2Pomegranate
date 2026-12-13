@@ -13,6 +13,9 @@ char *h2_format(const char *format, ...) __attribute__((format(printf, 1, 2)));
 // new lines. Those could act like keys, because Terminal types the command.
 char *h2_shell_quote(const char *text);
 
+// The awk program that colors the error and warning lines in the console. See console.c.
+extern const char *const h2_console_colors;
+
 // The script that shows the log until the game closes.
 char *h2_console_script(const char *log_path, int game_pid);
 
