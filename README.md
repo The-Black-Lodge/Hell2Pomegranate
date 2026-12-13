@@ -5,12 +5,10 @@
 
 Hell2Pomegranate is a native macOS mod loader for **Hades II**. It runs [Hell2Modding](https://github.com/SGG-Modding/Hell2Modding) mods on the Steam Mac version of the game.
 
-> [!WARNING]
-> **Work in progress.** Hell2Pomegranate is not ready for general use. The mod installer for Hell2Pomegranate and its mods is also a work in progress.
-
 Hell2Pomegranate is an independent project. It is not a fork of Hell2Modding. The Hell2Modding (H2M) team does not develop or provide support for it. Create issues in the [Hell2Pomegranate repository](https://github.com/The-Black-Lodge/Hell2Pomegranate/issues).
 
-For status, install, build, and release information, see [docs/details.md](docs/details.md).
+## Usage
+Install the [H2MacMods](https://github.com/The-Black-Lodge/h2macmods) mod loader.
 
 ## Credits
 
