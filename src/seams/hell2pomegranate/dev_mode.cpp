@@ -15,24 +15,28 @@ namespace h2_dev_mode
 		toml_v2::config_file::config_entry<std::string>* g_exclude_paths = nullptr;
 	} // namespace
 
+	// Each "\n" becomes a new "## " comment line in the file. h2macmods writes the same text when it adds the settings
+	// (h2macmods lib/profiles.pl), so change both together.
+	const char* const k_dev_mode_description =
+	    "Set to true to load mods in development from your own folders.\n"
+	    "The loader searches the folders in AutoImportLocalModsFromPaths for mod projects.\n"
+	    "A change to this setting starts when the game starts again.\n"
+	    "h2macmods reads and changes this setting.";
+	const char* const k_from_paths_description =
+	    "The folders to search for mod projects. A mod project is a folder with a thunderstore.toml file.\n"
+	    "The search includes all subfolders. Separate the paths with ';'.\n"
+	    "Each path must be absolute or start with ~ (your home folder). The loader skips other paths.\n"
+	    "Example: ~/repos;~/mods";
+	const char* const k_exclude_paths_description =
+	    "The folders that the search skips, with their subfolders.\n"
+	    "Use the same format as AutoImportLocalModsFromPaths.\n"
+	    "Example: ~/repos/old-mods";
+
 	void init()
 	{
-		g_dev_mode = big::config::general->bind("General",
-		                                        "DevMode",
-		                                        false,
-		                                        "Loads mods in development from the project folders of AutoImportLocalModsFromPaths. "
-		                                        "Off by default. h2macmods reads and changes this setting.");
-		g_from_paths = big::config::general->bind("General",
-		                                          "AutoImportLocalModsFromPaths",
-		                                          std::string{},
-		                                          "Folder paths to search for thunderstore.toml files, separated by ';'. "
-		                                          "A path that starts with ~ starts in the home folder. Paths that are not "
-		                                          "absolute are skipped.");
-		g_exclude_paths = big::config::general->bind("General",
-		                                             "AutoImportLocalModsExcludePaths",
-		                                             std::string{},
-		                                             "Folder paths the search does not enter, or their subfolders. Same format "
-		                                             "as AutoImportLocalModsFromPaths.");
+		g_dev_mode = big::config::general->bind("General", "DevMode", false, k_dev_mode_description);
+		g_from_paths = big::config::general->bind("General", "AutoImportLocalModsFromPaths", std::string{}, k_from_paths_description);
+		g_exclude_paths = big::config::general->bind("General", "AutoImportLocalModsExcludePaths", std::string{}, k_exclude_paths_description);
 	}
 
 	bool enabled()
