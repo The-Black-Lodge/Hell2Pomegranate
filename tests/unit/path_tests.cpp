@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdlib>
 #include <fcntl.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdexcept>
 #include <sys/stat.h>
@@ -110,8 +111,10 @@ TEST("the console script only shows its log")
 
 		// Test versions of the programs. The game isn't running, so the script ends right away.
 		const auto bin = folder / "bin";
-		make_program(bin / "tail", "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + (folder / "saving").string() + "'\n/bin/mv '"
-		                            + (folder / "saving").string() + "' '" + (folder / "tail-args").string() + "'\n");
+		// The test tail saves its arguments and its process id, and then waits, as the real tail -F does.
+		make_program(bin / "tail", "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + (folder / "saving").string() + "'\necho $$ > '"
+		                            + (folder / "tail-pid").string() + "'\n/bin/mv '" + (folder / "saving").string() + "' '"
+		                            + (folder / "tail-args").string() + "'\nexec /bin/sleep 30\n");
 		make_program(bin / "sleep", "#!/bin/bash\n"
 		                            // The script stops tail after this, so wait until tail has saved what it was given.
 		                            "for i in {1..500}; do [ -e '" + (folder / "tail-args").string() + "' ] && exit 0; /bin/sleep 0.01; done\n");
@@ -119,10 +122,79 @@ TEST("the console script only shows its log")
 		const auto script = folder / "console.command";
 		make_program(script, take(h2_console_script(log.c_str(), 99999999)));
 
-		CHECK_FOR(run({"/bin/bash", script.string()}, folder, bin) == 0, name);
-		CHECK_FOR(read(folder / "tail-args") == "-n\n+1\n-F\n" + log.string() + "\n", name);
-		CHECK_FOR(!fs::exists(folder / "bad"), name);
+		// With color, tail sends its lines to awk (#141). With NO_COLOR, there is no awk. tail gets the same arguments.
+		for (const bool no_color : {false, true})
+		{
+			fs::remove(folder / "tail-args");
+			std::vector<std::string> args{"/bin/bash", script.string()};
+			if (no_color)
+			{
+				args.insert(args.begin(), {"/usr/bin/env", "NO_COLOR=1"});
+			}
+			CHECK_FOR(run(args, folder, bin) == 0, name);
+			CHECK_FOR(read(folder / "tail-args") == "-n\n+1\n-F\n" + log.string() + "\n", name);
+			// The script stopped tail. It can take a moment to go.
+			const pid_t tail_pid = std::stoi(read(folder / "tail-pid"));
+			bool stopped = false;
+			for (int i = 0; i < 200 && !stopped; i++)
+			{
+				stopped = kill(tail_pid, 0) != 0;
+				if (!stopped)
+				{
+					usleep(10000);
+				}
+			}
+			CHECK_FOR(stopped, name);
+			CHECK_FOR(!fs::exists(folder / "bad"), name);
+		}
 	}
+}
+
+// Runs the console color program on the lines and returns what it shows.
+static std::string colored(const std::string& lines)
+{
+	const auto folder = new_folder("colors");
+	write(folder / "colors.awk", h2_console_colors);
+	write(folder / "in.log", lines);
+	CHECK(run({"/bin/bash", "-c", "/usr/bin/awk -f colors.awk in.log > out"}, folder, "/usr/bin:/bin") == 0);
+	return read(folder / "out");
+}
+
+TEST("the console shows error lines in red and warning lines in yellow")
+{
+	const std::string red = "\x1b[31m", yellow = "\x1b[33m", reset = "\x1b[0m";
+	const std::string error   = "[20:36:58.8223883][ERROR/lua_manager.cpp:558] main.lua:5: on purpose\n";
+	const std::string warning = "[12:46:05.942747][WARNING/dev_data_session.cpp:71] Dev mode: no local mod\n";
+	const std::string info    = "[20:36:58.8224049][INFO/lua_module.cpp:154] Loading DevTest-HelloLocal-1.0.0\n";
+	const std::string debug   = "[12:46:05.921125][DEBUG/logger.cpp:120] Using simple logger.\n";
+	const std::string probe   = "12:46:05.887 [pid 54432] rom: installing hooks\n";
+	const std::string game_error = "2026-12-12 11:42:35 [MainThread      ]     UnixFileSystem.cpp:94     ERR| Error opening file\n";
+	const std::string game_warning = "2026-12-12 11:42:35 [MainThread      ]     Foo.cpp:1     WARN| Something\n";
+	const std::string game_info = "2026-12-12 11:42:35 [MainThread      ]       SDL2_GamePad.cpp:356   INFO| SDL Version\n";
+	const std::string steam   = "[S_API] SteamAPI_Init(): Loaded OK.\n";
+	const auto in_red    = [&](const std::string& line) { return red + line.substr(0, line.size() - 1) + reset + "\n"; };
+	const auto in_yellow = [&](const std::string& line) { return yellow + line.substr(0, line.size() - 1) + reset + "\n"; };
+
+	CHECK(colored(error) == in_red(error));
+	CHECK(colored(warning) == in_yellow(warning));
+	CHECK(colored(game_error) == in_red(game_error));
+	CHECK(colored(game_warning) == in_yellow(game_warning));
+	// The other lines do not change.
+	for (const auto& line : {info, debug, probe, game_info, steam})
+	{
+		CHECK_FOR(colored(line) == line, line);
+	}
+	// "ERR|" in the text of a loader line is not a game error.
+	const std::string info_with_err = "[12:46:05.942562][INFO/x.cpp:60] has ERR| text\n";
+	CHECK(colored(info_with_err) == info_with_err);
+
+	// A Lua stack trace keeps the color of its error. The next line with a header, or a line without a header that is
+	// not part of a trace, ends it.
+	const std::string trace = "stack traceback:\n", frame = "\t[C]: in function 'error'\n";
+	CHECK(colored(error + trace + frame + info) == in_red(error) + in_red(trace) + in_red(frame) + info);
+	CHECK(colored(warning + frame + steam + frame) == in_yellow(warning) + in_yellow(frame) + steam + frame);
+	CHECK(colored(error + probe + frame) == in_red(error) + probe + frame);
+	CHECK(colored(info + trace) == info + trace);
 }
 
 TEST("the Terminal settings only run the script")

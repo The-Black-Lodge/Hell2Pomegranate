@@ -49,6 +49,32 @@ char *h2_shell_quote(const char *text) {
 	return out;
 }
 
+// The awk program that colors the console (#141). Error lines are red, and warning lines are yellow. A line starts with
+// one of these headers:
+//   loader and mods: [12:46:05.942][WARNING/file.cpp:71] text
+//   probe:           12:46:05.887 [pid 54432] text
+//   game:            2026-12-13 12:46:06 [MainThread] File.cpp:94   ERR| text
+// A line without a header continues an error or a warning only if it is "stack traceback:" or starts with a space or
+// a tab, as a Lua stack trace does. Other lines without a header (Steam, SDL) have no color. It only adds color: the
+// log file does not change. The text goes in single quotes in the script, so it has no single quote.
+const char *const h2_console_colors =
+	"BEGIN { red = \"\\033[31m\"; yellow = \"\\033[33m\"; reset = \"\\033[0m\"; color = \"\" }\n"
+	"{\n"
+	"\tlogger = $0 ~ /^\\[[0-9:.]+\\]\\[[A-Z]+\\//\n"
+	"\tgame = $0 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+ \\[/\n"
+	"\tprobe = $0 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.][0-9]+ \\[pid [0-9]+\\]/\n"
+	"\tif (logger || game || probe) {\n"
+	"\t\tcolor = \"\"\n"
+	"\t\tif ((logger && $0 ~ /^\\[[0-9:.]+\\]\\[ERROR\\//) || (game && $0 ~ / ERR[|]/)) color = red\n"
+	"\t\telse if ((logger && $0 ~ /^\\[[0-9:.]+\\]\\[WARNING\\//) || (game && $0 ~ / WARN(ING)?[|]/)) color = yellow\n"
+	"\t} else if ($0 !~ /^stack traceback:/ && $0 !~ /^[ \\t]/) color = \"\"\n"
+	"\tif (color != \"\") print color $0 reset; else print\n"
+	"\tfflush()\n"
+	"}\n";
+
+// With color, tail sends its lines to awk through a pipe. With NO_COLOR set, there is no awk. When the game closes, the
+// script stops its own child processes (pkill -P), so it stops tail and awk together. The "Terminated" lines from bash
+// go to /dev/null. ("> >(awk)" would keep $! as tail, but it needs /dev/fd, which the test sandbox blocks.)
 char *h2_console_script(const char *log_path, int game_pid) {
 	char *log = h2_shell_quote(log_path);
 	if (!log) return NULL;
@@ -56,12 +82,15 @@ char *h2_console_script(const char *log_path, int game_pid) {
 		"#!/bin/bash\n"
 		"printf '\\033]0;Hell2Pomegranate console\\007'\n"
 		"GAME_PID=%d\n"
-		"tail -n +1 -F %s &\n"
-		"TAIL=$!\n"
+		"if [ -n \"$NO_COLOR\" ]; then\n"
+		"\ttail -n +1 -F %s &\n"
+		"else\n"
+		"\ttail -n +1 -F %s | /usr/bin/awk '%s' &\n"
+		"fi\n"
 		"while kill -0 \"$GAME_PID\" 2>/dev/null; do sleep 1; done\n"
-		"sleep 1; kill \"$TAIL\" 2>/dev/null\n"
+		"sleep 1; exec 2>/dev/null; /usr/bin/pkill -P $$\n"
 		"exit 0\n", // a clean exit closes the window (see the settings file below)
-		game_pid, log);
+		game_pid, log, log, h2_console_colors);
 	free(log);
 	return out;
 }
