@@ -10,6 +10,8 @@ Hell2Pomegranate is an independent project. It is not a fork of Hell2Modding. Th
 ## Usage
 Install the [H2MacMods](https://github.com/The-Black-Lodge/h2macmods) mod loader.
 
+To see which mods operate on a Mac, read the [compatibility summary](https://github.com/The-Black-Lodge/h2macmods/blob/main/COMPATIBILITY.md).
+
 ## Credits
 
 - [Hell2Modding](https://github.com/SGG-Modding/Hell2Modding) and [ReturnOfModdingBase](https://github.com/xiaoxiao921/ReturnOfModdingBase) (MIT)
