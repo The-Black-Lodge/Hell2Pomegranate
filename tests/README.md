@@ -13,7 +13,7 @@ The command builds and runs all automatic tests. It fails if a test fails. It do
 | File | Tests |
 |---|---|
 | `safety.pl` | The safety rules |
-| `unit/` | Start options, paths, settings, GUI settings and the overlay key, known patterns, mod state, mod patches, TOML options, TOML text errors, probe logs, crash reports, the obstacle guard, sprite outline requests, Bink flashes and outlines, the dev data folder rules, the local data folders and the data path redirect, the project folder write warning, the thread frame allocator size, the Lua allocator lock, the log flush, the lovely patch table lock, the text buffers, the instruction search of the mesh hide, and the text of the console files |
+| `unit/` | Start options, paths, settings, GUI settings and the overlay key, known patterns, mod state, mod patches, TOML options, TOML text errors, probe logs, crash reports, the obstacle guard, sprite outline requests, Bink flashes and outlines, the dev data folder rules, the local data folders and the data path redirect, full mod paths and the model file list, the project folder write warning, the thread frame allocator size, the Lua allocator lock, the log flush, the lovely patch table lock, the text buffers, the instruction search of the mesh hide, and the text of the console files |
 | `memory_support.pl` | The `rom.memory` support JSON sample (core Perl only) |
 | `text_core.pl` | Em dashes and contractions in `src/core` and `src/seams/hell2pomegranate` string literals; protected log markers |
 | `text.pl` | Writing-style checks on README, glossary, ADRs, and agent docs (em dashes, contractions, long sentences, links, warnings) |
@@ -104,3 +104,17 @@ Results. All steps passed.
 5. The read through `rom.paths.plugins_data()/<guid>` found the file in the data folder of the project. The write through it went into the same folder, with the #116 debug line. The installed `plugins_data` folder got no `DevTest-WriteLocal` folder.
 
 Not tested: the #33 absolute path rule for a local data folder. No test mod opens a model or a package by its absolute path.
+
+### Full mod paths and model files (#144, #145)
+
+Results of the test on 2026-12-14, with a build of the changes for #144 and #145 installed by `scripts/install.sh`. The game build was 25481925.
+
+Setup: an automatic start-up test started the game and loaded a save, one time for each set of mods: no mods, JarlUlsfark-AspectYoungMel 1.0.13, the two SW_ZY mods together (handsomer_portrait_replacement 1.0.1 and more_comfortable_cloth 1.0.4), and NikkelM-Zagreus_Journey 1.3.0.
+
+Results. The save loaded with each set, and the loader log had no errors.
+
+1. With AspectYoungMel, `Hades II.log` had no `Failed to insert existing ModelFile` lines, no `Ran out of static vertex buffer memory` lines, and no temporary models. Version 0.3.0 gave 41, 5, and 5 of these lines.
+2. The loader found the packages of the two SW_ZY mods in their nested folders. `Hades II.log` had no `.pkg` error for them.
+3. With Zagreus_Journey, the only new lines were for `.bank` files that do not exist. The game also writes these lines for its own packages.
+
+Not tested: nobody looked at the portraits, the weapon models, or the enemies in the game. No dev mode local mod with a package was in the test.

@@ -177,6 +177,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/logger_flush_tests.cpp
 	tests/unit/lovely_table_tests.cpp
 	tests/unit/lovely_rebuild_tests.cpp
+	tests/unit/mod_files_tests.cpp
 	tests/unit/mod_state_tests.cpp
 	tests/unit/mod_window_wrap_tests.cpp
 	tests/unit/obstacle_guard_tests.cpp

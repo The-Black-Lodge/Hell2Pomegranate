@@ -10,7 +10,7 @@
 #include "hades2/plugin_file_registry.hpp"
 #include "sjson_overlay.hpp"
 #include "hell2pomegranate/dev_data_session.hpp" // Hell2Pomegranate: the data folders of the session (#117)
-#include "hell2pomegranate/local_mods.hpp"       // Hell2Pomegranate: path_in_folder (#117)
+#include "hell2pomegranate/mod_files.hpp"        // Hell2Pomegranate: full mod paths and file lists (#33, #144, #145)
 
 #include <climits>
 #include <cstring>
@@ -185,12 +185,17 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 
 	big::g_hooking->get_original<hook_fsAppendPathComponent>()(basePath, pathComponent, output);
 
-	// Hell2Pomegranate: an absolute path into the mod root is used as is (#33). The game keeps a path this redirect handed it
-	// (ReadAllGrannyFilePaths stores AspectYoungMel's .../plugins_data/.../Axe.gpk) and later joins it to a base
-	// folder again; The Forge on Mac appends it ("GR2/_Optimized//Users/..."), so the open fails with "Could not open
-	// Granny Packfile". Package and bank loads by absolute path hit the same join.
+	// Hell2Pomegranate: an absolute path into the mod root is used as is, if the file is there (#33). The game keeps a path
+	// this redirect handed it (fsGetFilesWithExtension joins each name it finds, at 0x100201470, so its *.gpk list has
+	// AspectYoungMel's .../plugins_data/.../Axe.gpk) and later joins it to a base folder again; The Forge on Mac appends it
+	// ("GR2/_Optimized//Users/..."), so the open fails with "Could not open Granny Packfile". Package and bank loads by
+	// absolute path hit the same join.
+	// If nothing is at the path, the search by file name below continues, as it does in Hell2Modding src/main.cpp:1912
+	// (#144). Some mods use plugins_data/<guid>/<guid>.pkg, but their package is one folder deeper.
 	// Hell2Pomegranate: dev mode (#117). The local data folders count as mod roots too, so a package or a bank that a
 	// local mod loads by its absolute path is used as it is.
+	bool missing_mod_path = false;
+	std::string joined_path;
 	{
 		static const std::vector<std::string> mod_roots = []
 		{
@@ -201,16 +206,19 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 			}
 			return roots;
 		}();
-		if (pathComponent && pathComponent[0] == '/')
+		switch (h2_mod_files::check_full_path(pathComponent, mod_roots))
 		{
-			for (const auto& mod_root : mod_roots)
+		case h2_mod_files::full_path_kind::there:
+			if (use_mod_path(output, pathComponent))
 			{
-				// The upstream rule compared only the start of the text. path_in_folder also needs a '/' after the root.
-				if (!mod_root.empty() && h2_local_mods::path_in_folder(pathComponent, mod_root) && use_mod_path(output, pathComponent))
-				{
-					return;
-				}
+				return;
 			}
+			break;
+		case h2_mod_files::full_path_kind::missing:
+			missing_mod_path = true;
+			joined_path      = output;
+			break;
+		case h2_mod_files::full_path_kind::not_mod_path: break;
 		}
 	}
 
@@ -318,6 +326,13 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 				use_mod_path(output, redirect_abspath);
 			}
 		}
+	}
+
+	// Hell2Pomegranate: the search found no file for the missing path. Give the game the path that the mod used, not the
+	// path joined to a base folder, so the error in Hades II.log shows the correct path (#144).
+	if (missing_mod_path && joined_path == output)
+	{
+		use_mod_path(output, pathComponent);
 	}
 }
 
@@ -446,7 +461,17 @@ static void hook_fsGetFilesWithExtension(int resourceDir, const char *subDirecto
 
 		if (has_gpk)
 		{
-			for (const auto &[filename, full_file_path] : additional_granny_files)
+			// Hell2Pomegranate: add a name only if the list does not have that file (#145). Upstream adds all of them
+			// (src/main.cpp:2080). For a mod file that replaces a game file, the list already has an entry, and the
+			// redirect made it the full path of the mod file. Thus this compares file names, not the full entries. With
+			// two entries, the game puts each model in the 10 MB static vertex pool two times, and the pool becomes full.
+			std::vector<std::string_view> listed;
+			for (const auto& f : *out)
+			{
+				listed.emplace_back(f.c_str());
+			}
+			// push_back can move the list, so the names are complete before the first one is added.
+			for (const auto& filename : h2_mod_files::names_not_in_list(listed, additional_granny_files))
 			{
 				out->push_back(filename.c_str());
 			}
