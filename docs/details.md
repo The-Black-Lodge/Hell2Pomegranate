@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.3.1` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.3.2` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
