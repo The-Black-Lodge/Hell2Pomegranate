@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.3.0` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
+**Version:** `0.3.1` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
 Related docs:
 
@@ -45,6 +45,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
   - `rom.gpk` and `rom.extent` (game collision extents, with the obstacle, projectile and unit filters of the Debug Draw menu. The colours and the unit AI lines are not on Mac yet.)
   - larger name table, 3D model buffers, Lua memory, thread frame allocators (20 MB), text buffers (56 MB), and a lifted Mac audio memory pool
   - the guard for obstacles with no animation (Hades 1 lights in Zagreus Journey), which stops a crash in Elysium
+  - a larger stack for obstacles with many attached obstacles (880, not 64), which stops a crash at the start of Asphodel in Zagreus Journey
   - sprite outlines from `AddOutline` and `RemoveOutline`, with `HighlightTopAnimOnly`
   - outlines and hit flashes on Bink animations, for example the elite outlines of Hades 1 enemies in Zagreus Journey. Outlines use the `OutlineBink` shader of the game, which loads in place of the level editor outline.
   - standard Lua libraries and `lpeg`

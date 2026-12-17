@@ -61,6 +61,7 @@ void h2_init_bink_rendering();   // borrowed hades2/bink_rendering.cpp
 void h2_init_sprite_outline();   // borrowed hades2/sprite_outline.cpp
 void h2_init_audio_memory();    // seams hell2pomegranate/audio_memory.cpp
 void h2_init_game_overrides();  // seams hell2pomegranate/game_overrides.cpp
+void h2_patch_sort_score_stack(); // seams hell2pomegranate/sort_score_stack.cpp
 
 namespace
 {
@@ -267,6 +268,7 @@ static void rom_boot()
 	h2_init_text_buffers();    // 56 MB text buffers (Hell2Modding main.cpp:622-700)
 	h2_init_fmod_event_hook(); // "event:{guid}" names FMOD accepts (Hell2Modding main.cpp:1747-1794)
 	h2_init_obstacle_guard();  // obstacles with no animation (Hell2Modding main.cpp:2318-2326, 3185-3193)
+	h2_patch_sort_score_stack(); // space for 880 attached obstacles in UpdateSortScore (Hell2Pomegranate, #86)
 	h2_init_bink_rendering();  // flashes and outlines on Bink animations (Hell2Modding hades2/hooks.hpp:32)
 	h2_init_sprite_outline();  // outline requests for things that are not 3D models (Hell2Modding hades2/hooks.hpp:31)
 	h2_init_audio_memory();    // FMOD on the system allocator instead of the game's fixed pool (Hell2Pomegranate)
