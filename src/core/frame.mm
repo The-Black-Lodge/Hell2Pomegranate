@@ -18,6 +18,7 @@
 #include "backends/imgui_impl_metal.h"
 #include "overlay.h"
 #include "overlay_font.h"
+#include "hell2pomegranate/imgui_input_reset.hpp"
 
 // Hell2Modding src/gui/renderer.cpp:701-770 merges Chinese and Cyrillic glyphs.
 // Arial Unicode is a regular file on macOS and holds both ranges.
@@ -168,6 +169,10 @@ extern "C" void h2_overlay_build_frame(void) {
 	g_last_time = now;
 	bool open = g_open;
 	h2_game_overrides_frame(open);
+	if (!g_had_frames) {
+		const int held = h2gui::release_imgui_input(io);
+		if (held) logf_("overlay: released %d key(s) that were down when the frames stopped", held);
+	}
 	io.MouseDrawCursor = open; // the game hides the OS cursor and draws its own; Hell2Modding does the same when open
 
 	ImGui::NewFrame();
