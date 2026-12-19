@@ -1,0 +1,12 @@
+# Credits
+- [Hell2Modding](https://github.com/SGG-Modding/Hell2Modding)
+- [ReturnOfModdingBase](https://github.com/xiaoxiao921/ReturnOfModdingBase) (MIT)
+- **xiaoxiao921**: code and libraries used with permission
+- BepInEx (MIT, Copyright (c) 2018 Bepis)
+- sol2_ImGui_Bindings (MIT, Copyright (c) 2020 MSeys)
+- [frida-gum](https://github.com/frida/frida-gum) (wxWindows Library Licence)
+- [lovely-lib](https://github.com/xiaoxiao921/lovely-lib) (MIT)
+- [Dear ImGui](https://github.com/ocornut/imgui) (MIT)
+- [SDL](https://github.com/libsdl-org/SDL) headers (zlib)
+- LebJe [toml.lua](https://github.com/LebJe/toml.lua) 0.4.0 (MIT)
+- Hades II is © Supergiant Games.
