@@ -1,6 +1,6 @@
 # Borrowed files
 
-Source files copied from upstream under their MIT licences (ADR 0003; terms in `CONTEXT.md`).
+Source files copied from upstream under their MIT licences (ADR 0003; terms in `h2-workspace notes/hell2pomegranate/CONTEXT.md`).
 
 - `rom/`: ReturnOfModdingBase `src/` at `693360501a`, at the same relative paths so their includes resolve unchanged. Licence: `rom/LICENSE`.
 - `h2m/`: Hell2Modding `src/` at `a800697` (its Lua layer and Lua bootstrap), same convention. Licence: `h2m/LICENSE`.

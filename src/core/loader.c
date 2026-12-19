@@ -1,5 +1,4 @@
 // Overlay prototype (ticket 11): proxy loader + frida-gum hooks on game code and SDL.
-// Grew out of prototypes/09-injection/probe.c.
 #include "frida-gum.h"
 #include "console.h"
 #include "home.h"

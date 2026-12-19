@@ -11,7 +11,7 @@
 // - Static initialisers intern strings before main(), and App::App only (re)initialises the tables while
 //   sInitialized is 0 (0x10030b544). Hell2Pomegranate boots on entry to main(), so it migrates what's there: the buffer is
 //   copied to the same offsets (every id handed out stays valid), the index is rebuilt, and gStringBuffer is
-//   re-pointed. Research: .scratch/v1-loader-spec/research/mac-symbol-map.md section 5.
+//   re-pointed. Research: h2-workspace notes/hell2pomegranate/research/mac-symbol-map.md section 5.
 #include <hades2/pdb_symbol_map.hpp>
 #include <hooks/hooking.hpp>
 

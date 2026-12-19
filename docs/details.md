@@ -12,27 +12,20 @@ This document has the status, install, build, and release information for Hell2P
 
 **Version:** `0.3.2` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
-Related docs:
-
-- Tested game versions: [docs/tested-versions.md](tested-versions.md)
-- `rom.memory` support file: [docs/rom-memory-support.md](rom-memory-support.md)
-- Mod state line: [docs/mod-state.md](mod-state.md)
-- Writing style: [docs/writing-style.md](writing-style.md)
-
 **Release packaging:** `./make-release` builds, tests, and publishes a release. `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish.
 
 **Prototype.** These Hell2Modding mods have run on Mac: JowdayDamageMeter, BoonBuddy, Perfectoinist, BanManager, PonyMenu, WeaponFusion, AspectYoungMel, and Zagreus Journey. Core template libraries and their ImGui menus also run.
 
 Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
-- **Loading:** Hell2Pomegranate loads as a proxy of a bundled library. The game runs normally ([ADR 0001](adr/0001-load-via-proxy-dylib.md)).
+- **Loading:** Hell2Pomegranate loads as a proxy of a bundled library. The game runs normally.
 - **Hooking:** [frida-gum](https://github.com/frida/frida-gum) hooks game functions and SDL. The game is not killed for code signing.
-- **ImGui:** An overlay draws over the Metal frame. Toggle it with F10 after a save loads. You can change the key ([ADR 0002](adr/0002-imgui-overlay.md)). The overlay uses the macOS clipboard. It also loads a system font for Chinese and Cyrillic text.
+- **ImGui:** An overlay draws over the Metal frame. Toggle it with F10 after a save loads. You can change the key. The overlay uses the macOS clipboard. It also loads a system font for Chinese and Cyrillic text.
 - **Lua:** Hell2Pomegranate uses the game's Lua state through sol2. It does not load a second Lua copy.
-- **Mods:** The Lua API comes from ReturnOfModdingBase and Hell2Modding sources, with macOS seams ([ADR 0003](adr/0003-borrow-upstream-lua-api.md)).
+- **Mods:** The Lua API comes from ReturnOfModdingBase and Hell2Modding sources, with macOS seams.
 - **Console:** An optional log window follows the loader log and the game output.
 
-### What mods get (v1 contract, [ADR 0005](adr/0005-v1-rom-api-contract.md))
+### What mods get (v1 contract)
 
 - **Works as on Windows:**
   - `rom.mods`, `rom.on_import`, `rom.game`, `rom.path`, `rom.paths`, `rom.log`, `rom.gui`, `ImGui`, `rom.toml`, `rom.config`, `rom.inputs`, and the SJSON hooks
@@ -63,7 +56,7 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
 ### Mod-specific patches
 
-Some mods check for Windows-only paths in their own Lua. Hell2Pomegranate can patch one file as it loads ([ADR 0006](adr/0006-known-mod-patches.md)).
+Some mods check for Windows-only paths in their own Lua. Hell2Pomegranate can patch one file as it loads.
 
 Current patch: Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.exe` without the patch. With the patch it finds Steam's Mac Hades 1. If a mod update changes the file, the patch is skipped and the log says so.
 
@@ -112,7 +105,7 @@ With dev mode on, the overlay shows a **DEV MODE** menu. It lists the watched pr
 
 Mods that ship `.asi`, `.dll`, or `.exe` files cannot run that code on a Mac. That includes TheNormalnijMods-Hades2ModExtension and mods built on it (Coop, AGON). It also includes tools such as CG3HBuilder. Hell2Pomegranate still loads their Lua and warns that parts will not work. Those parts need Mac builds from their authors.
 
-Development is tracked in GitHub issues. See the wayfinder map (issue #1), [docs/adr](adr/), and [.scratch/v1-loader-spec/research](../.scratch/v1-loader-spec/research/).
+Development is tracked in GitHub issues. See the wayfinder map (issue #1).
 
 ## Install with h2macmods
 
@@ -124,7 +117,7 @@ Install Hell2Pomegranate and mods with [h2macmods](https://github.com/The-Black-
 2. Select a mod.
 3. Choose **Install this mod**. Cancel is selected first.
 
-Mods go in `~/Library/Application Support/Hell2Pomegranate/plugins/` ([ADR 0004](adr/0004-mod-root-in-application-support.md)). In Finder, use Go → Go to Folder… and paste that path. Hell2Pomegranate makes this folder when the game starts with it. If the folder is not there, start Hades II one time, then close it. You can also make the `plugins` folder yourself.
+Mods go in `~/Library/Application Support/Hell2Pomegranate/plugins/`. In Finder, use Go → Go to Folder… and paste that path. Hell2Pomegranate makes this folder when the game starts with it. If the folder is not there, start Hades II one time, then close it. You can also make the `plugins` folder yourself.
 
 Then launch Hades II from Steam.
 
@@ -134,7 +127,7 @@ Hell2Pomegranate replaces one bundled library with a proxy library. The original
 
 The build does not upload a game library. It does not change mods or saves by itself.
 
-When mods are on, the game does not send crash reports, metrics or bug reports to Supergiant ([ADR 0008](adr/0008-no-game-reports-with-mods.md)). When mods are off (`rom_enabled=false`), the game sends them as usual.
+When mods are on, the game does not send crash reports, metrics or bug reports to Supergiant. When mods are off (`rom_enabled=false`), the game sends them as usual.
 
 ## Known limits
 
@@ -254,11 +247,8 @@ This restores the right original library. It does not delete a game file, so `li
 | `cmake/` | Third-party dependencies at pinned versions |
 | `tests/` | Automatic tests and test mods |
 | `run-tests` | Builds and runs the automatic tests |
-| `prototypes/` | Earlier throwaway prototypes |
-| `docs/adr/` | Architecture decision records |
-| `CONTEXT.md` | Glossary of project terms |
-| `.scratch/v1-loader-spec/research/` | Research notes linked from issues |
-| `docs/agents/` | Configuration for AI agent skills |
+| `data/` | The `rom.memory` support sample that the tests and release build use |
+| `make-release` | Builds, tests, and publishes a release |
 
 ## Licenses and LGPL source
 
@@ -278,4 +268,4 @@ That package includes the exact frida-gum source pin from `cmake/lgpl-sources.tx
 
 ## Security
 
-For a security problem, read the [security instructions](../SECURITY.md). Do not make the details public.
+For a security problem, send a [private report](https://github.com/The-Black-Lodge/Hell2Pomegranate/security/advisories/new). Do not make the details public.

@@ -378,13 +378,10 @@ cp "$REPO/src/borrowed/h2m/lua_extensions/bindings/hades/tethers.hpp" bad-notice
 printf 'x' > bad-notices/LICENSE
 check "check-notices stops when LICENSE is wrong" 1 "notice does not match" \
 	"$REPO/scripts/check-notices.sh" "$PWD/bad-notices"
-for script in install uninstall; do
-	check "the old $script prototype doesn't run" 1 "did not change any files" "$REPO/prototypes/09-injection/$script.sh"
-done
 
 # No script can delete folders, and the loader can't delete everything in one. Only these files can delete at all.
 # This is a text search. It can miss a delete that is built at run time, or that uses a different spelling.
-shell="$(find "$REPO/scripts" "$REPO/tests" "$REPO/prototypes" "$REPO/cmake" "$REPO/run-tests" "$REPO/make-release" -type f)"
+shell="$(find "$REPO/scripts" "$REPO/tests" "$REPO/cmake" "$REPO/run-tests" "$REPO/make-release" -type f)"
 check "scripts never delete folders" 1 "" /usr/bin/xargs /usr/bin/grep -nE '(^|[^A-Za-z_])rm +(-[A-Za-z-]+ +)*-[A-Za-z]*[rR]|[-]delete|REMOVE[_]RECURSE|git +clean|rsyn[c]' <<< "$shell"
 check "scripts never use recursive delete helpers" 1 "" /usr/bin/grep -rnE 'remove[_]tree|rmtree|File::Path' "$REPO/scripts"
 check "the loader never deletes folders" 1 "" /usr/bin/grep -rnE 'filesystem::remove[_]all|system\([^)]*rm' "$REPO/src"

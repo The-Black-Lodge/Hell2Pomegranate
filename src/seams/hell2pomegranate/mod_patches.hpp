@@ -1,4 +1,4 @@
-// Hell2Pomegranate: Known mod patches (CONTEXT.md). A few mods check for Windows-only things (an .exe, a Windows folder
+// Hell2Pomegranate: Known mod patches (h2-workspace notes/hell2pomegranate/CONTEXT.md). A few mods check for Windows-only things (an .exe, a Windows folder
 // layout) in their own Lua. For those, Hell2Pomegranate keeps a table of small text patches, each tied to one mod file, which
 // are applied when that file is loaded through loadfile. A patch whose anchor text isn't found exactly once is not
 // applied: the error is logged and the file loads unchanged, as it would on Windows.

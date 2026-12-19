@@ -63,29 +63,18 @@ sub read_utf8 {
 
 # ---- Project Markdown ----
 my %warnings = (
-	'SECURITY.md' => ['Warning: do not put a security problem in a public issue or on Discord.'],
 	'docs/details.md' => [
 		'Warning: make a backup of your saves before you install or remove mods.',
 		'Do not share a build from scripts/make-release.sh or scripts/build-clean.sh until you test it in the game.',
 	],
 );
-my %allowed = (
-	'docs/writing-style.md' => [q{not "don't"}],
-);
+my %allowed = ();
 
 my @paths = (
 	'README.md',
-	'SECURITY.md',
-	'CLAUDE.md',
-	'CONTEXT.md',
-	'docs/writing-style.md',
 	'docs/details.md',
-	'docs/mod-state.md',
-	'docs/rom-memory-support.md',
-	'docs/tested-versions.md',
-	glob("$repo/docs/agents/*.md"),
-	glob("$repo/docs/adr/*.md"),
 );
+push @paths, 'CLAUDE.md' if -f "$repo/CLAUDE.md"; # local only, not in git
 for my $full (@paths) {
 	my $path = $full;
 	$path =~ s{^\Q$repo\E/}{};
@@ -104,11 +93,11 @@ for my $full (@paths) {
 	}
 }
 
-# ---- CLAUDE.md must point at the writing style ----
-{
+# ---- CLAUDE.md must point at the writing style (CLAUDE.md is local only, not in git) ----
+if (-f "$repo/CLAUDE.md") {
 	my $claude = read_utf8("$repo/CLAUDE.md");
-	if ($claude !~ /docs\/writing-style\.md/) {
-		print "CLAUDE.md: missing link to docs/writing-style.md\n";
+	if ($claude !~ /writing-style\.md/) {
+		print "CLAUDE.md: missing pointer to writing-style.md\n";
 		$failed = 1;
 	}
 }
