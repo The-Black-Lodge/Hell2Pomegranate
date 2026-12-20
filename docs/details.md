@@ -56,9 +56,14 @@ Verified in-game on 2026-11-28/29 (Steam build 1.143476, Apple Silicon):
 
 ### Mod-specific patches
 
-Some mods check for Windows-only paths in their own Lua. Hell2Pomegranate can patch one file as it loads.
+Some mods use Windows-only paths or Windows-only code in their own Lua. Hell2Pomegranate can patch one file as it loads.
 
-Current patch: Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.exe` without the patch. With the patch it finds Steam's Mac Hades 1. If a mod update changes the file, the patch is skipped and the log says so.
+Current patches:
+
+- Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.exe` without the patch. With the patch it finds Steam's Mac Hades 1.
+- MelSkin 1.25.0 laurel cinder hue. This code uses addresses in the Windows game, and without the patch MelSkin does not load. With the patch MelSkin loads, and the cinders of the laurel crown keep their usual color.
+
+If a mod update changes the file, the patch is skipped and the log says so.
 
 ### Development: local mod projects
 

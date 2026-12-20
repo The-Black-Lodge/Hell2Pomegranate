@@ -49,12 +49,28 @@ namespace hell2pomegranate::mod_patches
 
 )LUA";
 
+		// zerp-MelSkin 1.25.0, memory_patches.lua: mod.UpdateCustomLaurelHue sets the hue of the laurel cinders. It
+		// reads and writes game memory at fixed addresses in the Windows Hades2.exe (base + 0x550cf0, base + 0xA6C50),
+		// and uses its fallback only on the Microsoft Store build. On macOS, rom.memory.get_module_base_address raises,
+		// and the error stops MelSkin's on_ready (#152). This uses the fallback of the file on macOS: the cinders keep
+		// their usual color.
+		constexpr const char* kMelSkinNoLaurelHue = R"LUA(-- Hell2Pomegranate (known mod patch, #152): the code below uses addresses in the Windows game. Use the fallback.
+function mod.UpdateCustomLaurelHue(hue) end
+do return end
+
+)LUA";
+
 		const known_mod_patch g_patches[] = {
 		    {"NikkelM-Zagreus_Journey",
 		     "Scripts/Meta/FileHandling.lua",
 		     "\tfor _, candidateFolder in ipairs(candidateFolders) do\n\t\t-- Steam and Epic ship the executable in an x64 subfolder",
 		     kZagreusJourneyMacHades,
 		     "NikkelM-Zagreus_Journey 1.3.0: accept Steam's Mac Hades 1 install (#15)"},
+		    {"zerp-MelSkin",
+		     "memory_patches.lua",
+		     "local isMicrosoftStore = rom.paths.GameInstall() ~= rom.paths.Ship()",
+		     kMelSkinNoLaurelHue,
+		     "zerp-MelSkin 1.25.0: skip the Windows memory addresses for the laurel cinder hue (#152)"},
 		};
 
 		bool ends_with(const std::string& s, const std::string& suffix)
