@@ -297,7 +297,7 @@ TEST("a mod patch needs its exact file and text")
 	}
 }
 
-TEST("the MelSkin patch skips the Windows memory code")
+TEST("the MelSkin patch replaces the Windows memory code")
 {
 	const std::string anchor = "local isMicrosoftStore = rom.paths.GameInstall() ~= rom.paths.Ship()";
 	for (const auto& name : special_names())
@@ -308,8 +308,8 @@ TEST("the MelSkin patch skips the Windows memory code")
 
 		write(file, anchor + "\nlocal base_address = rom.memory.get_module_base_address()\n");
 		CHECK_FOR(hell2pomegranate::mod_patches::apply(file.string(), out), name);
-		const auto skip = out.find("function mod.UpdateCustomLaurelHue(hue) end\ndo return end\n");
-		CHECK_FOR(skip != std::string::npos && skip < out.find(anchor), name);
+		const auto skip = out.find("hell2pomegranate.set_animation_hue(name, hue)");
+		CHECK_FOR(skip != std::string::npos && skip < out.find(anchor) && out.find("\treturn\nend\n") < out.find(anchor), name);
 		CHECK_FOR(out.ends_with(anchor + "\nlocal base_address = rom.memory.get_module_base_address()\n"), name);
 
 		write(file, "a different version");

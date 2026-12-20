@@ -61,7 +61,7 @@ Some mods use Windows-only paths or Windows-only code in their own Lua. Hell2Pom
 Current patches:
 
 - Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.exe` without the patch. With the patch it finds Steam's Mac Hades 1.
-- MelSkin 1.25.0 laurel cinder hue. This code uses addresses in the Windows game, and without the patch MelSkin does not load. With the patch MelSkin loads, and the cinders of the laurel crown keep their usual color.
+- MelSkin 1.25.0 laurel cinder hue. This code uses addresses in the Windows game, and without the patch MelSkin does not load. With the patch, Hell2Pomegranate sets the same hue on macOS, so the burning laurel crown gets the crown color.
 
 If a mod update changes the file, the patch is skipped and the log says so.
 

@@ -3,7 +3,15 @@
 
 #include "logger/logger.hpp"
 
+extern "C"
+{
+#include "lauxlib.h"
+#include "lua.h"
+}
+
+#include <cstring>
 #include <fstream>
+#include <map>
 #include <sstream>
 
 namespace hell2pomegranate::mod_patches
@@ -17,6 +25,7 @@ namespace hell2pomegranate::mod_patches
 			const char* anchor;     // text that must occur exactly once
 			const char* insert_before_anchor;
 			const char* source;
+			const char* private_functions = nullptr; // a name given to register_private, or nullptr
 		};
 
 		// NikkelM-Zagreus_Journey 1.3.0, Scripts/Meta/FileHandling.lua (mod.ConfirmHadesInstallation): it accepts a
@@ -52,11 +61,21 @@ namespace hell2pomegranate::mod_patches
 		// zerp-MelSkin 1.25.0, memory_patches.lua: mod.UpdateCustomLaurelHue sets the hue of the laurel cinders. It
 		// reads and writes game memory at fixed addresses in the Windows Hades2.exe (base + 0x550cf0, base + 0xA6C50),
 		// and uses its fallback only on the Microsoft Store build. On macOS, rom.memory.get_module_base_address raises,
-		// and the error stops MelSkin's on_ready (#152). This uses the fallback of the file on macOS: the cinders keep
-		// their usual color.
-		constexpr const char* kMelSkinNoLaurelHue = R"LUA(-- Hell2Pomegranate (known mod patch, #152): the code below uses addresses in the Windows game. Use the fallback.
-function mod.UpdateCustomLaurelHue(hue) end
-do return end
+		// and the error stops MelSkin's on_ready (#152). This sets the same hue with the private set_animation_hue
+		// (animation_hue_lua.cpp), and skips the Windows code.
+		constexpr const char* kMelSkinLaurelHue = R"LUA(-- Hell2Pomegranate (known mod patch, #152): the code below uses addresses in the Windows game. This sets the same hue.
+do
+	local hell2pomegranateNames = {
+		"CustomLaurelBurnA", "CustomLaurelBurnB", "CustomLaurelBurnC", "CustomLaurelBurnD",
+		"CustomLaurelBurnA_Ambient", "CustomLaurelBurnB_Ambient", "CustomLaurelBurnC_Ambient", "CustomLaurelBurnD_Ambient",
+	}
+	function mod.UpdateCustomLaurelHue(hue)
+		for _, name in ipairs(hell2pomegranateNames) do
+			hell2pomegranate.set_animation_hue(name, hue)
+		end
+	end
+	return
+end
 
 )LUA";
 
@@ -69,49 +88,162 @@ do return end
 		    {"zerp-MelSkin",
 		     "memory_patches.lua",
 		     "local isMicrosoftStore = rom.paths.GameInstall() ~= rom.paths.Ship()",
-		     kMelSkinNoLaurelHue,
-		     "zerp-MelSkin 1.25.0: skip the Windows memory addresses for the laurel cinder hue (#152)"},
+		     kMelSkinLaurelHue,
+		     "zerp-MelSkin 1.25.0: set the laurel cinder hue without the Windows memory addresses (#152)",
+		     "animation_hue"},
 		};
 
 		bool ends_with(const std::string& s, const std::string& suffix)
 		{
 			return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
 		}
+
+		std::map<std::string, const luaL_Reg*>& private_registry()
+		{
+			static std::map<std::string, const luaL_Reg*> registry;
+			return registry;
+		}
+
+		std::mutex& private_mutex()
+		{
+			static std::mutex mutex;
+			return mutex;
+		}
+
+		const luaL_Reg* find_private(const char* name)
+		{
+			std::lock_guard lock(private_mutex());
+			const auto found = private_registry().find(name);
+			return found == private_registry().end() ? nullptr : found->second;
+		}
+
+		// The patches that apply to `path`, in `out`. `private_functions` is the name of the private functions that
+		// they use, or nullptr.
+		bool apply_patches(const std::string& path, std::string& out, const char*& private_functions)
+		{
+			private_functions = nullptr;
+			bool loaded  = false;
+			bool patched = false;
+			for (const auto& p : g_patches)
+			{
+				if (!ends_with(path, std::string("/") + p.mod_folder + "/" + p.file))
+				{
+					continue;
+				}
+				if (!loaded)
+				{
+					std::ifstream file(path, std::ios::binary);
+					if (!file)
+					{
+						return false;
+					}
+					std::stringstream buffer;
+					buffer << file.rdbuf();
+					out    = buffer.str();
+					loaded = true;
+				}
+				const auto at = out.find(p.anchor);
+				if (at == std::string::npos || out.find(p.anchor, at + 1) != std::string::npos)
+				{
+					LOG(ERROR) << "Known mod patch not applied (" << p.source << "): " << p.file
+					           << " does not contain the expected text exactly once. The mod may have been updated.";
+					return false;
+				}
+				out.insert(at, p.insert_before_anchor);
+				patched = true;
+				if (p.private_functions)
+				{
+					private_functions = p.private_functions;
+				}
+				LOG(INFO) << "Known mod patch applied: " << p.source;
+			}
+			return patched;
+		}
+
+		int push_load_error(lua_State* L)
+		{
+			lua_pushnil(L);
+			lua_insert(L, -2);
+			return 2; // nil, message (as loadfile)
+		}
+
+		// Sets the _ENV upvalue of the function on top of the stack, found by its name.
+		void set_env(lua_State* L, int env_index)
+		{
+			for (int i = 1;; i++)
+			{
+				const char* name = lua_getupvalue(L, -1, i);
+				if (!name)
+				{
+					return;
+				}
+				lua_pop(L, 1);
+				if (std::strcmp(name, "_ENV") == 0)
+				{
+					lua_pushvalue(L, env_index);
+					lua_setupvalue(L, -2, i);
+					return;
+				}
+			}
+		}
 	} // namespace
 
 	bool apply(const std::string& path, std::string& out)
 	{
-		bool loaded  = false;
-		bool patched = false;
-		for (const auto& p : g_patches)
+		const char* private_functions = nullptr;
+		return apply_patches(path, out, private_functions);
+	}
+
+	void register_private(const char* name, const luaL_Reg* functions)
+	{
+		std::lock_guard lock(private_mutex());
+		private_registry()[name] = functions;
+	}
+
+	int load(lua_State* L, const std::string& path, const char* mode, int env_index)
+	{
+		std::string patched;
+		const char* private_name = nullptr;
+		if (!apply_patches(path, patched, private_name))
 		{
-			if (!ends_with(path, std::string("/") + p.mod_folder + "/" + p.file))
-			{
-				continue;
-			}
-			if (!loaded)
-			{
-				std::ifstream file(path, std::ios::binary);
-				if (!file)
-				{
-					return false;
-				}
-				std::stringstream buffer;
-				buffer << file.rdbuf();
-				out    = buffer.str();
-				loaded = true;
-			}
-			const auto at = out.find(p.anchor);
-			if (at == std::string::npos || out.find(p.anchor, at + 1) != std::string::npos)
-			{
-				LOG(ERROR) << "Known mod patch not applied (" << p.source << "): " << p.file
-				           << " does not contain the expected text exactly once. The mod may have been updated.";
-				return false;
-			}
-			out.insert(at, p.insert_before_anchor);
-			patched = true;
-			LOG(INFO) << "Known mod patch applied: " << p.source;
+			return -1;
 		}
-		return patched;
+		const std::string chunk_name = "@" + path;
+		if (!private_name)
+		{
+			if (luaL_loadbufferx(L, patched.data(), patched.size(), chunk_name.c_str(), mode) != LUA_OK)
+			{
+				return push_load_error(L);
+			}
+			if (env_index)
+			{
+				set_env(L, env_index);
+			}
+			return 1;
+		}
+
+		const luaL_Reg* functions = find_private(private_name);
+		if (!functions)
+		{
+			LOG(ERROR) << "Known mod patch not applied: Hell2Pomegranate has no private functions named " << private_name
+			           << ". " << path << " loads unchanged.";
+			return -1;
+		}
+		const std::string wrapped = "local hell2pomegranate = ...; return function(...) " + patched + "\nend";
+		if (luaL_loadbufferx(L, wrapped.data(), wrapped.size(), chunk_name.c_str(), mode) != LUA_OK)
+		{
+			return push_load_error(L);
+		}
+		lua_newtable(L);
+		luaL_setfuncs(L, functions, 0);
+		if (lua_pcall(L, 1, 1, 0) != LUA_OK)
+		{
+			return push_load_error(L);
+		}
+		if (env_index)
+		{
+			set_env(L, env_index);
+		}
+		return 1;
 	}
 } // namespace hell2pomegranate::mod_patches
