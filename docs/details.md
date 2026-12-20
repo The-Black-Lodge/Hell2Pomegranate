@@ -10,7 +10,7 @@ This document has the status, install, build, and release information for Hell2P
 
 ## Status
 
-**Version:** `0.3.2` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
+**Version:** `1.0.0` (SemVer). Do not change it by hand. `./make-release` sets it in `src/core/version.h` and in this line. A release version has three numbers only, such as `0.1.0`. The Hell2Modding identity that mods see stays separate.
 
 **Release packaging:** `./make-release` builds, tests, and publishes a release. `scripts/make-release.sh` builds a checked package from a clean commit. It can also use `--from-dylib` in tests. It writes notices, the LGPL source package, memory-support JSON, and optional signed release data. It does not publish.
 
