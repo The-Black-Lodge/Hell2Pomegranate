@@ -7,6 +7,7 @@
 #include "bindings/hades/data.hpp"
 #include <lua/bindings/memory.hpp>
 #include <hell2pomegranate/mod_patches.hpp>
+#include <hell2pomegranate/animation_hue.hpp>
 #include "bindings/hades/draw.hpp"
 #include "bindings/hades/tethers.hpp"
 #include "bindings/hades/audio.hpp"
@@ -237,7 +238,7 @@ namespace big::lua_manager_extension
 	}
 
 	// Hell2Pomegranate: loadfile with Mod path normalisation, plus Known mod patches (hell2pomegranate/mod_patches.hpp): a listed mod
-	// file is read, patched and compiled here with luaL_loadbufferx, keeping loadfile's chunk name, mode and env.
+	// file is read, patched and compiled by mod_patches::load, keeping loadfile's chunk name, mode and env.
 	// Upvalue 1: the original loadfile.
 	static int h2_loadfile_wrapper(lua_State* L)
 	{
@@ -247,27 +248,10 @@ namespace big::lua_manager_extension
 			lua_pushlstring(L, path.data(), path.size());
 			lua_replace(L, 1);
 
-			std::string patched;
-			if (hell2pomegranate::mod_patches::apply(path, patched))
+			const int pushed = hell2pomegranate::mod_patches::load(L, path, luaL_optstring(L, 2, "bt"), lua_isnone(L, 3) ? 0 : 3);
+			if (pushed >= 0)
 			{
-				const char* mode       = luaL_optstring(L, 2, "bt");
-				const bool has_env     = !lua_isnone(L, 3);
-				const std::string name = "@" + path;
-				if (luaL_loadbufferx(L, patched.data(), patched.size(), name.c_str(), mode) != LUA_OK)
-				{
-					lua_pushnil(L);
-					lua_insert(L, -2);
-					return 2; // nil, message (as loadfile)
-				}
-				if (has_env)
-				{
-					lua_pushvalue(L, 3);
-					if (!lua_setupvalue(L, -2, 1)) // the chunk's first upvalue is _ENV
-					{
-						lua_pop(L, 1);
-					}
-				}
-				return 1;
+				return pushed; // the chunk, or nil and a message (as loadfile)
 			}
 		}
 		const int nargs = lua_gettop(L);
@@ -342,6 +326,7 @@ namespace big::lua_manager_extension
 		wrap_mod_path_function(L, "io", "output", 1, h2_write_kind::first_arg);
 		wrap_mod_path_function(L, "os", "remove", 1, h2_write_kind::first_arg);
 		wrap_mod_path_function(L, "os", "rename", 2, h2_write_kind::os_rename);
+		hell2pomegranate::animation_hue::register_private_functions(); // for the MelSkin known mod patch (#152)
 		lua_getglobal(L, "loadfile");
 		if (lua_isfunction(L, -1))
 		{

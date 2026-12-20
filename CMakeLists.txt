@@ -156,6 +156,7 @@ target_compile_options(h2_test_lua PRIVATE -w)
 # normal build. They don't need the game's library either.
 add_executable(h2_tests EXCLUDE_FROM_ALL
 	tests/unit/main.cpp
+	tests/unit/animation_hue_tests.cpp
 	tests/unit/bits_string_tests.cpp
 	tests/unit/code_search_tests.cpp
 	tests/unit/crash_report_tests.cpp
@@ -211,6 +212,7 @@ add_executable(h2_tests EXCLUDE_FROM_ALL
 	src/borrowed/rom/input/hotkey.cpp
 	src/borrowed/rom/logger/logger.cpp
 	src/borrowed/rom/lua/bindings/toml/utilities/utilities.cpp
+	src/seams/hell2pomegranate/animation_hue.cpp
 	src/seams/hell2pomegranate/dev_mode.cpp
 	src/seams/hell2pomegranate/dev_mode_status.cpp
 	src/seams/hell2pomegranate/game_overrides.cpp
