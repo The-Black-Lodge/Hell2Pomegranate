@@ -1,7 +1,8 @@
 // Hell2Pomegranate: Known mod patches (h2-workspace notes/hell2pomegranate/CONTEXT.md). A few mods check for Windows-only things (an .exe, a Windows folder
 // layout) in their own Lua. For those, Hell2Pomegranate keeps a table of small text patches, each tied to one mod file, which
 // are applied when that file is loaded through loadfile. A patch whose anchor text isn't found exactly once is not
-// applied: the error is logged and the file loads unchanged, as it would on Windows.
+// applied: the error is logged and the file loads unchanged, as it would on Windows. A file can have more than one patch.
+// Then it loads unchanged unless all of them apply.
 //
 // A patch can use private functions of Hell2Pomegranate. They are not part of the rom API: only the patched file gets
 // them, as the local `hell2pomegranate` (see load).
