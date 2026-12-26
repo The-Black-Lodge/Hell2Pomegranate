@@ -13,6 +13,7 @@ extern "C"
 #include <fstream>
 #include <map>
 #include <sstream>
+#include <vector>
 
 namespace hell2pomegranate::mod_patches
 {
@@ -79,6 +80,44 @@ end
 
 )LUA";
 
+		// zerp-AmbientLightingRando 0.0.1, imgui.lua: SetMapAmbientLight, GetMapAmbientLight and ResetMapAmbientLight
+		// read and write the ambient light of the current map at fixed addresses in the Windows Hades2.exe (the
+		// sgg::World pointer at base + 0x4DCC1B0). On macOS, rom.memory.get_module_base_address raises, and the error
+		// stops imgui.lua, so the mod has no window and changes no light (#154). Two patches: the first puts the
+		// Windows code in a block that does not run, the second ends the block and adds the same three functions with
+		// the private ambient_light functions (ambient_light_lua.cpp). The rest of the file runs as before.
+		constexpr const char* kAmbientLightSkipWindows = R"LUA(-- Hell2Pomegranate (known mod patch, #154): the code from here to the ImGui window uses addresses in the Windows game. It does not run.
+if false then
+)LUA";
+
+		constexpr const char* kAmbientLightMacFunctions = R"LUA(end
+-- Hell2Pomegranate (known mod patch, #154): the same functions, for the light of the current map on macOS.
+function SetMapAmbientLight(vector)
+	vector = vector or {}
+	local r, g, b = hell2pomegranate.get_map_ambient_light()
+	if r == nil then
+		return
+	end
+	hell2pomegranate.set_map_ambient_light(vector[1] or r, vector[2] or g, vector[3] or b)
+end
+
+function GetMapAmbientLight()
+	local r, g, b = hell2pomegranate.get_map_ambient_light()
+	if r == nil then
+		return { 0, 0, 0 }
+	end
+	return { r, g, b }
+end
+
+function ResetMapAmbientLight()
+	local r, g, b = hell2pomegranate.get_map_default_ambient_light()
+	if r ~= nil then
+		SetMapAmbientLight({ r, g, b })
+	end
+end
+
+)LUA";
+
 		const known_mod_patch g_patches[] = {
 		    {"NikkelM-Zagreus_Journey",
 		     "Scripts/Meta/FileHandling.lua",
@@ -91,6 +130,18 @@ end
 		     kMelSkinLaurelHue,
 		     "zerp-MelSkin 1.25.0: set the laurel cinder hue without the Windows memory addresses (#152)",
 		     "animation_hue"},
+		    {"zerp-AmbientLightingRando",
+		     "imgui.lua",
+		     "local base_address = rom.memory.get_module_base_address()",
+		     kAmbientLightSkipWindows,
+		     "zerp-AmbientLightingRando 0.0.1: do not run the Windows memory code (#154)",
+		     "ambient_light"},
+		    {"zerp-AmbientLightingRando",
+		     "imgui.lua",
+		     "rom.gui.add_imgui(function ()",
+		     kAmbientLightMacFunctions,
+		     "zerp-AmbientLightingRando 0.0.1: get and set the ambient light of the map on macOS (#154)",
+		     "ambient_light"},
 		};
 
 		bool ends_with(const std::string& s, const std::string& suffix)
@@ -123,6 +174,7 @@ end
 		{
 			private_functions = nullptr;
 			bool loaded  = false;
+			std::vector<const char*> applied; // logged only when all patches of the file apply
 			bool patched = false;
 			for (const auto& p : g_patches)
 			{
@@ -155,7 +207,11 @@ end
 				{
 					private_functions = p.private_functions;
 				}
-				LOG(INFO) << "Known mod patch applied: " << p.source;
+				applied.push_back(p.source);
+			}
+			for (const char* source : applied)
+			{
+				LOG(INFO) << "Known mod patch applied: " << source;
 			}
 			return patched;
 		}
