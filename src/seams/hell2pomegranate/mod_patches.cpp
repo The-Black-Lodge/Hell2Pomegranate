@@ -118,11 +118,12 @@ end
 
 )LUA";
 
-		// zerp-MelModelSwap 0.1.1, granny_anim_swap.lua: two things with fixed addresses in the Windows Hades2.exe. A
-		// dynamic_hook on sgg::GrannyAnimation::Create (base + 0x1AD6E0) gives Melinoë the animations of her new model,
-		// and GrowStaticVertexBuffer makes the 10 MB static vertex buffer of shader effect 34 into 20 MB. On macOS,
-		// rom.memory.get_module_base_address raises, and the error stops main.lua before on_ready, so no model is added
-		// (#156). Five patches with the private model_swap functions (model_swap_lua.cpp):
+		// zerp-MelModelSwap 0.1.2, granny_anim_swap.lua: two things with fixed addresses in the Windows Hades2.exe. A
+		// dynamic_hook on sgg::GrannyAnimation::Create (base + 0x1AD6E0) gives Melinoë the animations of her new model
+		// and puts the staff in her hand, and GrowStaticVertexBuffer makes the 10 MB static vertex buffer of shader
+		// effect 34 into 20 MB (without it, meshes can show as pink cylinders). On macOS,
+		// rom.memory.get_module_base_address raises. 0.1.2 catches the error and skips the rest of the file (0.1.1 did
+		// not load) (#156). Five patches with the private model_swap functions (model_swap_lua.cpp):
 		// 1. get the Mac address of GrannyAnimation::Create, then start a block that does not run;
 		// 2. end that block before the animation table;
 		// 3. and 4. hook only if the address was found, then start a second block that does not run;
@@ -179,33 +180,33 @@ end
 		     "ambient_light"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
-		     "local base_address = rom.memory.get_module_base_address()",
+		     "local ok, base_address = pcall(rom.memory.get_module_base_address)",
 		     kModelSwapAddress,
-		     "zerp-MelModelSwap 0.1.1: hook sgg::GrannyAnimation::Create at its Mac address (#156)",
+		     "zerp-MelModelSwap 0.1.2: hook sgg::GrannyAnimation::Create at its Mac address (#156)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "local ani_swap_lookup = {",
 		     kModelSwapEndAddress,
-		     "zerp-MelModelSwap 0.1.1: keep the animation table (#156)",
+		     "zerp-MelModelSwap 0.1.2: keep the animation table (#156)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "rom.memory.dynamic_hook(\"granny_anim_Create_hook\"",
 		     kModelSwapHookIfFound,
-		     "zerp-MelModelSwap 0.1.1: hook only if the Mac address was found (#156)",
+		     "zerp-MelModelSwap 0.1.2: hook only if the Mac address was found (#156)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "-- TODO: remove once this is part of h2m",
 		     kModelSwapSkipBuffer,
-		     "zerp-MelModelSwap 0.1.1: do not run the Windows buffer code (#156)",
+		     "zerp-MelModelSwap 0.1.2: do not run the Windows buffer code (#156)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "GrowStaticVertexBuffer(34, 0x1400000, 0xA00000)",
 		     kModelSwapMacBuffer,
-		     "zerp-MelModelSwap 0.1.1: grow the static vertex buffer of shader effect 34 on macOS (#156)",
+		     "zerp-MelModelSwap 0.1.2: grow the static vertex buffer of shader effect 34 on macOS (#156)",
 		     "model_swap"},
 		};
 

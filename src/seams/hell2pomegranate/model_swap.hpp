@@ -1,5 +1,5 @@
 // Hell2Pomegranate: a larger static vertex buffer for one shader effect, for the MelModelSwap known mod patch (#156).
-// MelModelSwap 0.1.1 makes the 10 MB buffer of shader effect 34 into a 20 MB buffer with fixed addresses in the Windows
+// MelModelSwap 0.1.2 makes the 10 MB buffer of shader effect 34 into a 20 MB buffer with fixed addresses in the Windows
 // game (GrowStaticVertexBuffer in granny_anim_swap.lua). These are the Mac equivalents. Only the size of a shader
 // effect is different from Windows. Research: h2-workspace notes/hell2pomegranate/research/mel-model-swap.md.
 #pragma once

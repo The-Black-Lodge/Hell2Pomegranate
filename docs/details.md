@@ -63,7 +63,7 @@ Current patches:
 - Zagreus Journey 1.3.0 Hades 1 detection. It only accepts `Hades.exe` without the patch. With the patch it finds Steam's Mac Hades 1.
 - MelSkin 1.25.0 laurel cinder hue. This code uses addresses in the Windows game, and without the patch MelSkin does not load. With the patch, Hell2Pomegranate sets the same hue on macOS, so the burning laurel crown gets the crown color.
 - AmbientLightingRando 0.0.1 light functions. This code uses addresses in the Windows game, and without the patch the mod has no window and changes no light. With the patch, Hell2Pomegranate gets and sets the ambient light of the current map on macOS.
-- MelModelSwap 0.1.1 animations and vertex buffer. This code uses addresses in the Windows game, and without the patch the mod does not load. With the patch, Hell2Pomegranate changes the animations of Melinoë for her new model, and makes the static vertex buffer of shader effect 34 larger, as the mod does on Windows.
+- MelModelSwap 0.1.2 animations and vertex buffer. This code uses addresses in the Windows game, and without the patch the mod skips it: the new models keep the animations of Melinoë, and the staff can be away from the hand. With the patch, Hell2Pomegranate changes the animations of Melinoë for her new model, as the mod does on Windows. It also makes the static vertex buffer of shader effect 34 larger.
 
 If a mod update changes the file, the patch is skipped and the log says so.
 

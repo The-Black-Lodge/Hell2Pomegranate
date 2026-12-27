@@ -186,15 +186,20 @@ namespace
 	    {nullptr, nullptr},
 	};
 
-	// granny_anim_swap.lua in MelModelSwap 0.1.1, with most of the animation table cut out. The file has no line end
+	// granny_anim_swap.lua in MelModelSwap 0.1.2, with most of the animation table cut out. The file has no line end
 	// at its end.
 	const std::string kAnimSwap = R"LUA(local isMicrosoftStore = rom.paths.GameInstall() ~= rom.paths.Ship()
 
 if isMicrosoftStore then
+    rom.log.warning("MS Store install detected, proportions might be incorrect and pink cylinders might appear.")
     return
 end
 
-local base_address = rom.memory.get_module_base_address()
+local ok, base_address = pcall(rom.memory.get_module_base_address)
+if not ok then
+    rom.log.warning("Unable to get base_address, possibly being run using H2Pom. Skipping rom.memory patches.")
+    return
+end
 
 -- TODO: get address using scan_pattern
 local granny_anim_create_addr = base_address:add(0x1AD6E0)
@@ -364,7 +369,7 @@ TEST("the MelModelSwap patch loads unchanged unless all of its anchors are found
 	const auto file = new_folder("model-swap-changed") / "plugins" / "zerp-MelModelSwap" / "granny_anim_swap.lua";
 	std::string out;
 	for (const char* anchor : {
-	         "local base_address = rom.memory.get_module_base_address()",
+	         "local ok, base_address = pcall(rom.memory.get_module_base_address)",
 	         "local ani_swap_lookup = {",
 	         "rom.memory.dynamic_hook(\"granny_anim_Create_hook\"",
 	         "-- TODO: remove once this is part of h2m",
