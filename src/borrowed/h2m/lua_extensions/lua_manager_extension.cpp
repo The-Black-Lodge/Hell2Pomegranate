@@ -9,6 +9,7 @@
 #include <hell2pomegranate/mod_patches.hpp>
 #include <hell2pomegranate/animation_hue.hpp>
 #include <hell2pomegranate/ambient_light.hpp>
+#include <hell2pomegranate/model_swap.hpp>
 #include "bindings/hades/draw.hpp"
 #include "bindings/hades/tethers.hpp"
 #include "bindings/hades/audio.hpp"
@@ -329,6 +330,7 @@ namespace big::lua_manager_extension
 		wrap_mod_path_function(L, "os", "rename", 2, h2_write_kind::os_rename);
 		hell2pomegranate::animation_hue::register_private_functions(); // for the MelSkin known mod patch (#152)
 		hell2pomegranate::ambient_light::register_private_functions(); // for the AmbientLightingRando known mod patch (#154)
+		hell2pomegranate::model_swap::register_private_functions(); // for the MelModelSwap known mod patch (#156)
 		lua_getglobal(L, "loadfile");
 		if (lua_isfunction(L, -1))
 		{

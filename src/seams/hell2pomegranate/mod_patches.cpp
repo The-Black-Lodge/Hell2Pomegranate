@@ -118,6 +118,41 @@ end
 
 )LUA";
 
+		// zerp-MelModelSwap 0.1.1, granny_anim_swap.lua: two things with fixed addresses in the Windows Hades2.exe. A
+		// dynamic_hook on sgg::GrannyAnimation::Create (base + 0x1AD6E0) gives Melinoë the animations of her new model,
+		// and GrowStaticVertexBuffer makes the 10 MB static vertex buffer of shader effect 34 into 20 MB. On macOS,
+		// rom.memory.get_module_base_address raises, and the error stops main.lua before on_ready, so no model is added
+		// (#156). Five patches with the private model_swap functions (model_swap_lua.cpp):
+		// 1. get the Mac address of GrannyAnimation::Create, then start a block that does not run;
+		// 2. end that block before the animation table;
+		// 3. and 4. hook only if the address was found, then start a second block that does not run;
+		// 5. end that block, and give GrowStaticVertexBuffer the Mac layout. The mod's own call then runs it.
+		constexpr const char* kModelSwapAddress = R"LUA(-- Hell2Pomegranate (known mod patch, #156): the code below uses addresses in the Windows game. This uses the Mac function.
+local granny_anim_create_addr = hell2pomegranate.granny_animation_create_address()
+if granny_anim_create_addr then
+    granny_anim_create_addr = rom.memory.pointer.new(granny_anim_create_addr)
+end
+if false then
+)LUA";
+
+		constexpr const char* kModelSwapEndAddress = "end\n\n";
+
+		constexpr const char* kModelSwapHookIfFound = "if granny_anim_create_addr then\n";
+
+		constexpr const char* kModelSwapSkipBuffer = R"LUA(end
+
+-- Hell2Pomegranate (known mod patch, #156): the code from here to the call of GrowStaticVertexBuffer uses addresses in the Windows game. It does not run.
+if false then
+)LUA";
+
+		constexpr const char* kModelSwapMacBuffer = R"LUA(end
+-- Hell2Pomegranate (known mod patch, #156): the same function, with the Mac layout.
+function GrowStaticVertexBuffer(effect, new_size, old_size)
+    return hell2pomegranate.grow_static_vertex_buffer(effect, new_size, old_size)
+end
+
+)LUA";
+
 		const known_mod_patch g_patches[] = {
 		    {"NikkelM-Zagreus_Journey",
 		     "Scripts/Meta/FileHandling.lua",
@@ -142,6 +177,36 @@ end
 		     kAmbientLightMacFunctions,
 		     "zerp-AmbientLightingRando 0.0.1: get and set the ambient light of the map on macOS (#154)",
 		     "ambient_light"},
+		    {"zerp-MelModelSwap",
+		     "granny_anim_swap.lua",
+		     "local base_address = rom.memory.get_module_base_address()",
+		     kModelSwapAddress,
+		     "zerp-MelModelSwap 0.1.1: hook sgg::GrannyAnimation::Create at its Mac address (#156)",
+		     "model_swap"},
+		    {"zerp-MelModelSwap",
+		     "granny_anim_swap.lua",
+		     "local ani_swap_lookup = {",
+		     kModelSwapEndAddress,
+		     "zerp-MelModelSwap 0.1.1: keep the animation table (#156)",
+		     "model_swap"},
+		    {"zerp-MelModelSwap",
+		     "granny_anim_swap.lua",
+		     "rom.memory.dynamic_hook(\"granny_anim_Create_hook\"",
+		     kModelSwapHookIfFound,
+		     "zerp-MelModelSwap 0.1.1: hook only if the Mac address was found (#156)",
+		     "model_swap"},
+		    {"zerp-MelModelSwap",
+		     "granny_anim_swap.lua",
+		     "-- TODO: remove once this is part of h2m",
+		     kModelSwapSkipBuffer,
+		     "zerp-MelModelSwap 0.1.1: do not run the Windows buffer code (#156)",
+		     "model_swap"},
+		    {"zerp-MelModelSwap",
+		     "granny_anim_swap.lua",
+		     "GrowStaticVertexBuffer(34, 0x1400000, 0xA00000)",
+		     kModelSwapMacBuffer,
+		     "zerp-MelModelSwap 0.1.1: grow the static vertex buffer of shader effect 34 on macOS (#156)",
+		     "model_swap"},
 		};
 
 		bool ends_with(const std::string& s, const std::string& suffix)
