@@ -1,4 +1,4 @@
-// The larger static vertex buffer and the MelModelSwap known mod patch (#156).
+// The larger static vertex buffer and the MelModelSwap known mod patch (#156, #160).
 #include "test.hpp"
 
 #include "hell2pomegranate/mod_patches.hpp"
@@ -186,7 +186,7 @@ namespace
 	    {nullptr, nullptr},
 	};
 
-	// granny_anim_swap.lua in MelModelSwap 0.1.2, with most of the animation table cut out. The file has no line end
+	// granny_anim_swap.lua in MelModelSwap 0.2.0, with most of the animation table cut out. The file has no line end
 	// at its end.
 	const std::string kAnimSwap = R"LUA(local isMicrosoftStore = rom.paths.GameInstall() ~= rom.paths.Ship()
 
@@ -201,9 +201,6 @@ if not ok then
     return
 end
 
--- TODO: get address using scan_pattern
-local granny_anim_create_addr = base_address:add(0x1AD6E0)
-
 local ani_swap_lookup = {
     ["Axe_Weapon_Base_DashAntic_N_02"] = true,
 }
@@ -212,31 +209,50 @@ local prefix_map = {
     Zagreus_Melinoe_Mesh = "Zagreus_",
 }
 
-rom.memory.dynamic_hook("granny_anim_Create_hook", "void", {"uint64_t", "uint32_t", "uint32_t", "uint32_t", "bool"}, granny_anim_create_addr, {
-    function (_, this, name, grannyAnim, modelFileName, reverse)
-        local g = grannyAnim:get()
-        if prefix_map[modelFileName:get()] and ani_swap_lookup[g] then
-            grannyAnim:set(prefix_map[modelFileName:get()] .. g)
-        end
-        return true
-    end,
-    nil
-})
-
--- TODO: remove once this is part of h2m
-local g_shader_effects = base_address:add(0x171AB70)
-local g_static_draw_buffers = base_address:add(0x171A290)
-
-local add_resource_addr = base_address:add(0x3F7F0)
-
-local add_resource_call = rom.memory.dynamic_call("void", {"uint64_t", "uint64_t"}, add_resource_addr)
-
-function GrowStaticVertexBuffer(effect, new_size, old_size)
-    local fx = g_shader_effects:add(effect * 0xf28)
-    local desc = rom.memory.allocate(0x88)
+local granny_anim_create_addr = rom.memory.scan_pattern("48 89 5C 24 10 48 89 7C 24 18 55 48 8D 6C 24 B1")
+if not granny_anim_create_addr:is_null() then
+    rom.memory.dynamic_hook("granny_anim_create_hook", "void", {"uint64_t", "uint32_t", "uint32_t", "uint32_t", "bool"}, granny_anim_create_addr, {
+        function (_, this, name, grannyAnim, modelFileName, reverse)
+            local g = grannyAnim:get()
+            if prefix_map[modelFileName:get()] and ani_swap_lookup[g] then
+                grannyAnim:set(prefix_map[modelFileName:get()] .. g)
+            end
+            return true
+        end,
+        nil
+    })
 end
 
-GrowStaticVertexBuffer(34, 0x1400000, 0xA00000))LUA";
+-- TODO: remove once this is part of h2m
+
+-- sgg::ForgeEffectData sgg::gShaderEffects[40]
+local g_shader_effects = base_address:add(0x171AB70)
+
+local add_resource_addr = rom.memory.scan_pattern("40 55 53 56 41 54 41 56 48 8D 6C 24 E0 48 81 EC 20 01 00 00")
+if not add_resource_addr:is_null() then
+    local add_resource_call = rom.memory.dynamic_call("void", {"uint64_t", "uint64_t"}, add_resource_addr)
+
+    function GrowStaticVertexBuffer(effect, new_size, old_size)
+        local fx = g_shader_effects:add(effect * 0xf28) -- &sgg::gShaderEffects[effect]
+        local desc = rom.memory.allocate(0x88)
+    end
+
+    GrowStaticVertexBuffer(34, 0x1400000, 0xA00000)
+end
+
+-- TODO: remove once we can ship sdb alongside the gpk
+local log_offset_addr_table = {
+    [0x1AC784] = {
+        expected = 0xE6CBF7E8,
+        msg = "String database remap failed for %s"
+    },
+}
+
+for offset, patch in pairs(log_offset_addr_table) do
+    if base_address:add(offset):get_dword() == patch.expected then
+        base_address:add(offset):patch_byte(0x90):apply()
+    end
+end)LUA";
 
 	// A Lua state with an environment table at index 1, with a rom that raises in the Windows-only memory functions,
 	// as on macOS. dynamic_hook keeps the target and the callback in the environment.
@@ -248,13 +264,17 @@ GrowStaticVertexBuffer(34, 0x1400000, 0xA00000))LUA";
 		const char* setup = R"LUA(
 			local env = ...
 			local function windows_only() error("Windows only") end
+			local function pointer(address)
+				return { address = address, is_null = function(self) return self.address == 0 end }
+			end
 			env.rom = {
 				paths = { GameInstall = function() return "/game" end, Ship = function() return "/game" end },
 				memory = {
 					get_module_base_address = windows_only,
 					dynamic_call = windows_only,
 					allocate = windows_only,
-					pointer = { new = function(address) return { address = address } end },
+					scan_pattern = function() return pointer(0) end, -- unknown pattern
+					pointer = { new = pointer },
 					dynamic_hook = function(name, ret, params, target, callbacks)
 						env.hook_name, env.hook_target, env.hook_pre = name, target, callbacks[1]
 					end,
@@ -327,7 +347,7 @@ TEST("the MelModelSwap patch hooks the Mac function and grows the buffer with th
 		g_grow_args.clear();
 		lua_State* L = new_state_with_env();
 		CHECK_FOR(load_and_run(L, file), name); // the Windows code would raise
-		CHECK_FOR(run(L, "ok = hook_name == 'granny_anim_Create_hook' and hook_target.address == 0x1001566fc"), name);
+		CHECK_FOR(run(L, "ok = hook_name == 'granny_anim_create_hook' and hook_target.address == 0x1001566fc"), name);
 		CHECK_FOR(env_is_true(L, "ok"), name);
 		CHECK_FOR(g_grow_args == std::vector<double>({34, 0x1400000, 0xA00000}), name);
 
@@ -371,9 +391,10 @@ TEST("the MelModelSwap patch loads unchanged unless all of its anchors are found
 	for (const char* anchor : {
 	         "local ok, base_address = pcall(rom.memory.get_module_base_address)",
 	         "local ani_swap_lookup = {",
-	         "rom.memory.dynamic_hook(\"granny_anim_Create_hook\"",
+	         "if not granny_anim_create_addr:is_null() then",
 	         "-- TODO: remove once this is part of h2m",
 	         "GrowStaticVertexBuffer(34, 0x1400000, 0xA00000)",
+	         "-- TODO: remove once we can ship sdb alongside the gpk",
 	     })
 	{
 		std::string changed = kAnimSwap;

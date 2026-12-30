@@ -118,39 +118,43 @@ end
 
 )LUA";
 
-		// zerp-MelModelSwap 0.1.2, granny_anim_swap.lua: two things with fixed addresses in the Windows Hades2.exe. A
-		// dynamic_hook on sgg::GrannyAnimation::Create (base + 0x1AD6E0) gives Melinoë the animations of her new model
-		// and puts the staff in her hand, and GrowStaticVertexBuffer makes the 10 MB static vertex buffer of shader
-		// effect 34 into 20 MB (without it, meshes can show as pink cylinders). On macOS,
-		// rom.memory.get_module_base_address raises. 0.1.2 catches the error and skips the rest of the file (0.1.1 did
-		// not load) (#156). Five patches with the private model_swap functions (model_swap_lua.cpp):
-		// 1. get the Mac address of GrannyAnimation::Create, then start a block that does not run;
-		// 2. end that block before the animation table;
-		// 3. and 4. hook only if the address was found, then start a second block that does not run;
-		// 5. end that block, and give GrowStaticVertexBuffer the Mac layout. The mod's own call then runs it.
-		constexpr const char* kModelSwapAddress = R"LUA(-- Hell2Pomegranate (known mod patch, #156): the code below uses addresses in the Windows game. This uses the Mac function.
-local granny_anim_create_addr = hell2pomegranate.granny_animation_create_address()
-if granny_anim_create_addr then
-    granny_anim_create_addr = rom.memory.pointer.new(granny_anim_create_addr)
-end
+		// zerp-MelModelSwap 0.2.0, granny_anim_swap.lua: a dynamic_hook on sgg::GrannyAnimation::Create gives Melinoë the
+		// animations of her new model and puts the staff in her hand. GrowStaticVertexBuffer makes the 10 MB static
+		// vertex buffer of shader effect 34 into 20 MB (without it, meshes can show as pink cylinders). Both need
+		// patterns, offsets or addresses of the Windows Hades2.exe. On macOS, rom.memory.get_module_base_address raises,
+		// and the mod catches the error and skips the rest of the file (#156, #160). Six patches with the private
+		// model_swap functions (model_swap_lua.cpp):
+		// 1. and 2. do not run the base address check, which returns from the file;
+		// 3. use the Mac address of GrannyAnimation::Create. The mod does not hook if it is null;
+		// 4. start a block that does not run, before the Windows buffer code;
+		// 5. end that block, and give GrowStaticVertexBuffer the Mac layout. The mod's own call then runs it. The call is
+		//    in an if block of the mod, so this ends that block too, and starts a new one for the mod's own `end`;
+		// 6. return before the last part, which writes to the Windows code to stop two log errors.
+		constexpr const char* kModelSwapSkipBaseAddress = R"LUA(-- Hell2Pomegranate (known mod patch, #160): macOS has no Windows base address. This check does not run.
 if false then
 )LUA";
 
-		constexpr const char* kModelSwapEndAddress = "end\n\n";
+		constexpr const char* kModelSwapEndBaseAddress = "end\n\n";
 
-		constexpr const char* kModelSwapHookIfFound = "if granny_anim_create_addr then\n";
+		constexpr const char* kModelSwapAddress = R"LUA(-- Hell2Pomegranate (known mod patch, #160): the Mac address of the same function.
+granny_anim_create_addr = rom.memory.pointer.new(hell2pomegranate.granny_animation_create_address() or 0)
+)LUA";
 
-		constexpr const char* kModelSwapSkipBuffer = R"LUA(end
-
--- Hell2Pomegranate (known mod patch, #156): the code from here to the call of GrowStaticVertexBuffer uses addresses in the Windows game. It does not run.
+		constexpr const char* kModelSwapSkipBuffer = R"LUA(-- Hell2Pomegranate (known mod patch, #160): the code from here to the call of GrowStaticVertexBuffer uses addresses in the Windows game. It does not run.
 if false then
 )LUA";
 
 		constexpr const char* kModelSwapMacBuffer = R"LUA(end
--- Hell2Pomegranate (known mod patch, #156): the same function, with the Mac layout.
+end
+-- Hell2Pomegranate (known mod patch, #160): the same function, with the Mac layout.
 function GrowStaticVertexBuffer(effect, new_size, old_size)
     return hell2pomegranate.grow_static_vertex_buffer(effect, new_size, old_size)
 end
+do
+    )LUA";
+
+		constexpr const char* kModelSwapSkipLogPatch = R"LUA(-- Hell2Pomegranate (known mod patch, #160): the code below writes to the code of the Windows game. It does not run.
+do return end
 
 )LUA";
 
@@ -181,32 +185,38 @@ end
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "local ok, base_address = pcall(rom.memory.get_module_base_address)",
-		     kModelSwapAddress,
-		     "zerp-MelModelSwap 0.1.2: hook sgg::GrannyAnimation::Create at its Mac address (#156)",
+		     kModelSwapSkipBaseAddress,
+		     "zerp-MelModelSwap 0.2.0: do not stop at the Windows base address (#160)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "local ani_swap_lookup = {",
-		     kModelSwapEndAddress,
-		     "zerp-MelModelSwap 0.1.2: keep the animation table (#156)",
+		     kModelSwapEndBaseAddress,
+		     "zerp-MelModelSwap 0.2.0: keep the animation table (#160)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
-		     "rom.memory.dynamic_hook(\"granny_anim_Create_hook\"",
-		     kModelSwapHookIfFound,
-		     "zerp-MelModelSwap 0.1.2: hook only if the Mac address was found (#156)",
+		     "if not granny_anim_create_addr:is_null() then",
+		     kModelSwapAddress,
+		     "zerp-MelModelSwap 0.2.0: hook sgg::GrannyAnimation::Create at its Mac address (#160)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "-- TODO: remove once this is part of h2m",
 		     kModelSwapSkipBuffer,
-		     "zerp-MelModelSwap 0.1.2: do not run the Windows buffer code (#156)",
+		     "zerp-MelModelSwap 0.2.0: do not run the Windows buffer code (#160)",
 		     "model_swap"},
 		    {"zerp-MelModelSwap",
 		     "granny_anim_swap.lua",
 		     "GrowStaticVertexBuffer(34, 0x1400000, 0xA00000)",
 		     kModelSwapMacBuffer,
-		     "zerp-MelModelSwap 0.1.2: grow the static vertex buffer of shader effect 34 on macOS (#156)",
+		     "zerp-MelModelSwap 0.2.0: grow the static vertex buffer of shader effect 34 on macOS (#160)",
+		     "model_swap"},
+		    {"zerp-MelModelSwap",
+		     "granny_anim_swap.lua",
+		     "-- TODO: remove once we can ship sdb alongside the gpk",
+		     kModelSwapSkipLogPatch,
+		     "zerp-MelModelSwap 0.2.0: do not write to the Windows code (#160)",
 		     "model_swap"},
 		};
 
